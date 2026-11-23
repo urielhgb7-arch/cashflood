@@ -1,6 +1,6 @@
 /**
  * @file TransactionView.cpp
- * @brief Implémentation de la vue des transactions (F1, F5).
+ * @brief Implémentation soignée de la vue des transactions (F1, F5).
  * @author Groupe 08
  */
 
@@ -13,35 +13,59 @@
 #include "services/TransactionService.h"
 #include "views/FilterBar.h"
 #include "views/TransactionDialog.h"
+#include "views/UiIcons.h"
 
+#include <QFrame>
 #include <QHBoxLayout>
 #include <QHeaderView>
+#include <QLabel>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QTableView>
 #include <QVBoxLayout>
+#include <QVariant>
 
 TransactionView::TransactionView(AppContext &context, QWidget *parent)
     : QWidget(parent)
     , m_context(context)
 {
     auto *layout = new QVBoxLayout(this);
-    layout->setContentsMargins(16, 16, 16, 16);
-    layout->setSpacing(12);
+    layout->setContentsMargins(24, 20, 24, 20);
+    layout->setSpacing(14);
 
-    auto *toolbar = new QHBoxLayout();
-    auto *addBtn = new QPushButton(QStringLiteral("+ Nouvelle transaction"), this);
-    addBtn->setProperty("primary", true);
+    // En-tête éditorial de page
+    auto *headerRow = new QHBoxLayout();
+    auto *titleCol = new QVBoxLayout();
+    titleCol->setSpacing(2);
+    auto *title = new QLabel(QStringLiteral("Transactions"), this);
+    title->setProperty("pageTitle", true);
+    auto *subtitle = new QLabel(QStringLiteral("Recherchez, filtrez et gérez tous vos revenus et dépenses."), this);
+    subtitle->setProperty("pageSubtitle", true);
+    titleCol->addWidget(title);
+    titleCol->addWidget(subtitle);
+
     auto *editBtn = new QPushButton(QStringLiteral("Modifier"), this);
+    editBtn->setCursor(Qt::PointingHandCursor);
     auto *deleteBtn = new QPushButton(QStringLiteral("Supprimer"), this);
     deleteBtn->setProperty("danger", true);
+    deleteBtn->setCursor(Qt::PointingHandCursor);
+    auto *addBtn = new QPushButton(QStringLiteral("  Nouvelle transaction"), this);
+    addBtn->setProperty("primary", true);
+    addBtn->setIcon(UiIcons::icon(UiIcons::Kind::Plus, QColor(Qt::white), 16));
+    addBtn->setCursor(Qt::PointingHandCursor);
 
-    toolbar->addWidget(addBtn);
-    toolbar->addWidget(editBtn);
-    toolbar->addWidget(deleteBtn);
-    toolbar->addStretch();
+    headerRow->addLayout(titleCol, 1);
+    headerRow->addWidget(editBtn);
+    headerRow->addWidget(deleteBtn);
+    headerRow->addWidget(addBtn);
 
-    m_filterBar = new FilterBar(m_context, this);
+    // Carte dédiée aux filtres multicritères
+    auto *filterCard = new QFrame(this);
+    filterCard->setProperty("card", true);
+    auto *filterLayout = new QVBoxLayout(filterCard);
+    filterLayout->setContentsMargins(14, 12, 14, 12);
+    m_filterBar = new FilterBar(m_context, filterCard);
+    filterLayout->addWidget(m_filterBar);
 
     m_model = new TransactionTableModel(m_context, this);
     m_proxy = new TransactionFilterProxyModel(this);
@@ -52,14 +76,16 @@ TransactionView::TransactionView(AppContext &context, QWidget *parent)
     m_table->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_table->setSelectionMode(QAbstractItemView::SingleSelection);
     m_table->setAlternatingRowColors(true);
+    m_table->setShowGrid(false);
     m_table->setSortingEnabled(true);
     m_table->verticalHeader()->setVisible(false);
+    m_table->verticalHeader()->setDefaultSectionSize(38);
     m_table->horizontalHeader()->setStretchLastSection(false);
     m_table->horizontalHeader()->setSectionResizeMode(TransactionTableModel::DescriptionColumn, QHeaderView::Stretch);
     m_table->setEditTriggers(QAbstractItemView::NoEditTriggers);
 
-    layout->addLayout(toolbar);
-    layout->addWidget(m_filterBar);
+    layout->addLayout(headerRow);
+    layout->addWidget(filterCard);
     layout->addWidget(m_table, 1);
 
     connect(m_filterBar, &FilterBar::filterChanged, m_model, &TransactionTableModel::setFilter);

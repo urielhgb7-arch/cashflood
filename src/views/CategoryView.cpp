@@ -1,6 +1,6 @@
 /**
  * @file CategoryView.cpp
- * @brief Implémentation de la vue des catégories (F3, B4).
+ * @brief Implémentation soignée de la vue des catégories (F3, B4).
  * @author Groupe 08
  */
 
@@ -10,33 +10,49 @@
 #include "services/AppContext.h"
 #include "services/CategoryService.h"
 #include "views/CategoryDialog.h"
+#include "views/UiIcons.h"
 
 #include <QHBoxLayout>
 #include <QHeaderView>
+#include <QLabel>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QTableView>
 #include <QVBoxLayout>
+#include <QVariant>
 
 CategoryView::CategoryView(AppContext &context, QWidget *parent)
     : QWidget(parent)
     , m_context(context)
 {
     auto *layout = new QVBoxLayout(this);
-    layout->setContentsMargins(16, 16, 16, 16);
-    layout->setSpacing(12);
+    layout->setContentsMargins(24, 20, 24, 20);
+    layout->setSpacing(14);
 
-    auto *toolbar = new QHBoxLayout();
-    auto *addBtn = new QPushButton(QStringLiteral("+ Nouvelle catégorie"), this);
-    addBtn->setProperty("primary", true);
+    auto *headerRow = new QHBoxLayout();
+    auto *titleCol = new QVBoxLayout();
+    titleCol->setSpacing(2);
+    auto *title = new QLabel(QStringLiteral("Catégories"), this);
+    title->setProperty("pageTitle", true);
+    auto *subtitle = new QLabel(QStringLiteral("Organisez vos flux avec des catégories colorées (revenus, dépenses ou mixtes)."), this);
+    subtitle->setProperty("pageSubtitle", true);
+    titleCol->addWidget(title);
+    titleCol->addWidget(subtitle);
+
     auto *editBtn = new QPushButton(QStringLiteral("Modifier"), this);
+    editBtn->setCursor(Qt::PointingHandCursor);
     auto *deleteBtn = new QPushButton(QStringLiteral("Supprimer"), this);
     deleteBtn->setProperty("danger", true);
+    deleteBtn->setCursor(Qt::PointingHandCursor);
+    auto *addBtn = new QPushButton(QStringLiteral("  Nouvelle catégorie"), this);
+    addBtn->setProperty("primary", true);
+    addBtn->setIcon(UiIcons::icon(UiIcons::Kind::Plus, QColor(Qt::white), 16));
+    addBtn->setCursor(Qt::PointingHandCursor);
 
-    toolbar->addWidget(addBtn);
-    toolbar->addWidget(editBtn);
-    toolbar->addWidget(deleteBtn);
-    toolbar->addStretch();
+    headerRow->addLayout(titleCol, 1);
+    headerRow->addWidget(editBtn);
+    headerRow->addWidget(deleteBtn);
+    headerRow->addWidget(addBtn);
 
     m_model = new CategoryTableModel(m_context, this);
     m_table = new QTableView(this);
@@ -44,11 +60,13 @@ CategoryView::CategoryView(AppContext &context, QWidget *parent)
     m_table->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_table->setSelectionMode(QAbstractItemView::SingleSelection);
     m_table->setAlternatingRowColors(true);
+    m_table->setShowGrid(false);
     m_table->verticalHeader()->setVisible(false);
+    m_table->verticalHeader()->setDefaultSectionSize(38);
     m_table->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
     m_table->setEditTriggers(QAbstractItemView::NoEditTriggers);
 
-    layout->addLayout(toolbar);
+    layout->addLayout(headerRow);
     layout->addWidget(m_table, 1);
 
     connect(addBtn, &QPushButton::clicked, this, &CategoryView::onAdd);

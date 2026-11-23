@@ -1,6 +1,6 @@
 /**
  * @file CategoryPieChart.h
- * @brief Graphique camembert de répartition des montants par catégorie via Qt Charts (B2).
+ * @brief Graphique camembert de répartition des montants par catégorie adaptatif clair/sombre (B2).
  * @author Groupe 08
  */
 
@@ -8,6 +8,7 @@
 #define CASHFLOOD_VIEWS_CATEGORYPIECHART_H
 
 #include "models/CategoryTotal.h"
+#include "models/Enums.h"
 
 #include <QList>
 #include <QString>
@@ -27,10 +28,12 @@ public:
 
     void setData(const QList<CategoryTotal> &totals,
                  const QString &title = QStringLiteral("Répartition par catégorie"));
+    void applyTheme(ThemeMode mode);
 
 private:
     QtCharts::QChart *m_chart = nullptr;
     QtCharts::QChartView *m_chartView = nullptr;
+    ThemeMode m_themeMode = ThemeMode::Light;
 };
 
 #endif // CASHFLOOD_VIEWS_CATEGORYPIECHART_H

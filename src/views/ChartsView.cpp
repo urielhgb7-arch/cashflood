@@ -1,6 +1,6 @@
 /**
  * @file ChartsView.cpp
- * @brief Implémentation de la vue des graphiques analytiques (B2).
+ * @brief Implémentation soignée de la vue des graphiques analytiques adaptatifs clair/sombre (B2).
  * @author Groupe 08
  */
 
@@ -9,6 +9,7 @@
 #include "services/AccountService.h"
 #include "services/AppContext.h"
 #include "services/BudgetService.h"
+#include "services/SettingsService.h"
 #include "services/StatisticsService.h"
 #include "services/TransactionService.h"
 #include "views/BalanceLineChart.h"
@@ -17,48 +18,78 @@
 
 #include <QComboBox>
 #include <QDateEdit>
+#include <QFrame>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QVBoxLayout>
+#include <QVariant>
+
+namespace {
+
+QFrame *wrapChartCard(QWidget *chartWidget, QWidget *parent)
+{
+    auto *card = new QFrame(parent);
+    card->setProperty("card", true);
+    auto *lay = new QVBoxLayout(card);
+    lay->setContentsMargins(10, 10, 10, 10);
+    chartWidget->setParent(card);
+    lay->addWidget(chartWidget);
+    return card;
+}
+
+} // namespace
 
 ChartsView::ChartsView(AppContext &context, QWidget *parent)
     : QWidget(parent)
     , m_context(context)
 {
     auto *layout = new QVBoxLayout(this);
-    layout->setContentsMargins(16, 16, 16, 16);
-    layout->setSpacing(12);
+    layout->setContentsMargins(24, 20, 24, 20);
+    layout->setSpacing(14);
 
-    auto *controls = new QHBoxLayout();
-    m_fromEdit = new QDateEdit(QDate::currentDate().addMonths(-5), this);
+    auto *title = new QLabel(QStringLiteral("Graphiques & Analyses"), this);
+    title->setProperty("pageTitle", true);
+    auto *subtitle = new QLabel(QStringLiteral("Analysez la répartition de vos dépenses, la tendance de votre solde et vos budgets."), this);
+    subtitle->setProperty("pageSubtitle", true);
+
+    auto *controlsCard = new QFrame(this);
+    controlsCard->setProperty("card", true);
+    auto *controls = new QHBoxLayout(controlsCard);
+    controls->setContentsMargins(14, 10, 14, 10);
+    controls->setSpacing(10);
+
+    m_fromEdit = new QDateEdit(QDate::currentDate().addMonths(-5), controlsCard);
     m_fromEdit->setCalendarPopup(true);
     m_fromEdit->setDisplayFormat(QStringLiteral("dd/MM/yyyy"));
 
-    m_toEdit = new QDateEdit(QDate::currentDate(), this);
+    m_toEdit = new QDateEdit(QDate::currentDate(), controlsCard);
     m_toEdit->setCalendarPopup(true);
     m_toEdit->setDisplayFormat(QStringLiteral("dd/MM/yyyy"));
 
-    m_accountCombo = new QComboBox(this);
+    m_accountCombo = new QComboBox(controlsCard);
 
-    controls->addWidget(new QLabel(QStringLiteral("Du :"), this));
+    controls->addWidget(new QLabel(QStringLiteral("Du :"), controlsCard));
     controls->addWidget(m_fromEdit);
-    controls->addWidget(new QLabel(QStringLiteral("Au :"), this));
+    controls->addWidget(new QLabel(QStringLiteral("Au :"), controlsCard));
     controls->addWidget(m_toEdit);
-    controls->addWidget(new QLabel(QStringLiteral("Compte :"), this));
+    controls->addWidget(new QLabel(QStringLiteral("Compte :"), controlsCard));
     controls->addWidget(m_accountCombo);
     controls->addStretch();
 
     auto *grid = new QGridLayout();
+    grid->setSpacing(14);
     m_pieChart = new CategoryPieChart(this);
     m_lineChart = new BalanceLineChart(this);
     m_barChart = new BudgetBarChart(this);
 
-    grid->addWidget(m_pieChart, 0, 0);
-    grid->addWidget(m_lineChart, 0, 1);
-    grid->addWidget(m_barChart, 1, 0, 1, 2);
+    grid->addWidget(wrapChartCard(m_pieChart, this), 0, 0);
+    grid->addWidget(wrapChartCard(m_lineChart, this), 0, 1);
+    grid->addWidget(wrapChartCard(m_barChart, this), 1, 0, 1, 2);
 
-    layout->addLayout(controls);
+    layout->addWidget(title);
+    layout->addWidget(subtitle);
+    layout->addWidget(controlsCard);
     layout->addLayout(grid, 1);
 
     connect(m_fromEdit, &QDateEdit::dateChanged, this, &ChartsView::refresh);
@@ -68,6 +99,11 @@ ChartsView::ChartsView(AppContext &context, QWidget *parent)
     connect(&m_context.budgets(), &BudgetService::budgetsChanged, this, &ChartsView::refresh);
     connect(&m_context.accounts(), &AccountService::accountsChanged, this, &ChartsView::refresh);
     connect(&m_context, &AppContext::dataReset, this, &ChartsView::refresh);
+    connect(&m_context.settings(), &SettingsService::themeModeChanged, this, [this](ThemeMode mode) {
+        m_pieChart->applyTheme(mode);
+        m_lineChart->applyTheme(mode);
+        m_barChart->applyTheme(mode);
+    });
 
     refresh();
 }
@@ -94,4 +130,9 @@ void ChartsView::refresh()
     m_lineChart->setData(m_context.statistics().balanceHistory(accountId, from, to),
                          QStringLiteral("Évolution du solde"));
     m_barChart->setData(m_context.budgets().allStatuses(to));
+
+    const ThemeMode mode = m_context.settings().themeMode();
+    m_pieChart->applyTheme(mode);
+    m_lineChart->applyTheme(mode);
+    m_barChart->applyTheme(mode);
 }

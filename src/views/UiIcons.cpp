@@ -1,0 +1,147 @@
+/**
+ * @file UiIcons.cpp
+ * @brief Implémentation des icônes vectorielles QPainter pour une interface cohérente et nette.
+ * @author Groupe 08
+ */
+
+#include "views/UiIcons.h"
+
+#include <QPainter>
+#include <QPainterPath>
+#include <QPen>
+#include <QPixmap>
+
+QIcon UiIcons::icon(Kind kind, const QColor &color, int size)
+{
+    QPixmap pix(size, size);
+    pix.fill(Qt::transparent);
+
+    QPainter p(&pix);
+    p.setRenderHint(QPainter::Antialiasing, true);
+
+    QPen pen(color, size * 0.095, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
+    p.setPen(pen);
+    p.setBrush(Qt::NoBrush);
+
+    // Coordonnées normalisées sur une grille 24x24
+    const qreal s = size / 24.0;
+    p.scale(s, s);
+
+    switch (kind) {
+    case Kind::Dashboard:
+        p.drawRoundedRect(QRectF(3, 3, 7.5, 7.5), 1.8, 1.8);
+        p.drawRoundedRect(QRectF(13.5, 3, 7.5, 7.5), 1.8, 1.8);
+        p.drawRoundedRect(QRectF(3, 13.5, 7.5, 7.5), 1.8, 1.8);
+        p.drawRoundedRect(QRectF(13.5, 13.5, 7.5, 7.5), 1.8, 1.8);
+        break;
+    case Kind::Transactions:
+        p.drawLine(QPointF(4, 8), QPointF(20, 8));
+        p.drawLine(QPointF(16, 4), QPointF(20, 8));
+        p.drawLine(QPointF(16, 12), QPointF(20, 8));
+        p.drawLine(QPointF(20, 16), QPointF(4, 16));
+        p.drawLine(QPointF(8, 12), QPointF(4, 16));
+        p.drawLine(QPointF(8, 20), QPointF(4, 16));
+        break;
+    case Kind::Accounts:
+        p.drawRoundedRect(QRectF(3, 5, 18, 14), 2.5, 2.5);
+        p.drawLine(QPointF(3, 10), QPointF(21, 10));
+        p.drawLine(QPointF(7, 15), QPointF(11, 15));
+        break;
+    case Kind::Categories: {
+        QPainterPath path;
+        path.moveTo(4, 4);
+        path.lineTo(12, 4);
+        path.lineTo(20, 12);
+        path.lineTo(12, 20);
+        path.lineTo(4, 12);
+        path.closeSubpath();
+        p.drawPath(path);
+        p.setBrush(color);
+        p.drawEllipse(QPointF(8.5, 8.5), 1.2, 1.2);
+        break;
+    }
+    case Kind::Budgets:
+        p.drawArc(QRectF(4, 4, 16, 16), 0, 180 * 16);
+        p.drawLine(QPointF(12, 14), QPointF(16.5, 9.5));
+        p.drawLine(QPointF(4, 18), QPointF(20, 18));
+        break;
+    case Kind::Recurring:
+        p.drawArc(QRectF(4, 4, 16, 16), 30 * 16, 260 * 16);
+        p.drawLine(QPointF(17, 4), QPointF(20, 7));
+        p.drawLine(QPointF(20, 7), QPointF(16, 9));
+        break;
+    case Kind::Charts:
+        p.drawLine(QPointF(4, 19), QPointF(20, 19));
+        p.drawRoundedRect(QRectF(6, 12, 3, 7), 1, 1);
+        p.drawRoundedRect(QRectF(11, 7, 3, 12), 1, 1);
+        p.drawRoundedRect(QRectF(16, 10, 3, 9), 1, 1);
+        break;
+    case Kind::Stocks: {
+        QPainterPath line;
+        line.moveTo(3, 16);
+        line.lineTo(8, 11);
+        line.lineTo(12.5, 14);
+        line.lineTo(20, 6);
+        p.drawPath(line);
+        p.drawLine(QPointF(15, 6), QPointF(20, 6));
+        p.drawLine(QPointF(20, 6), QPointF(20, 11));
+        break;
+    }
+    case Kind::Sun:
+        p.drawEllipse(QPointF(12, 12), 4.2, 4.2);
+        p.drawLine(QPointF(12, 2.5), QPointF(12, 5));
+        p.drawLine(QPointF(12, 19), QPointF(12, 21.5));
+        p.drawLine(QPointF(2.5, 12), QPointF(5, 12));
+        p.drawLine(QPointF(19, 12), QPointF(21.5, 12));
+        p.drawLine(QPointF(5.3, 5.3), QPointF(7.1, 7.1));
+        p.drawLine(QPointF(16.9, 16.9), QPointF(18.7, 18.7));
+        p.drawLine(QPointF(18.7, 5.3), QPointF(16.9, 7.1));
+        p.drawLine(QPointF(7.1, 16.9), QPointF(5.3, 18.7));
+        break;
+    case Kind::Moon: {
+        QPainterPath moon;
+        moon.moveTo(19, 14.5);
+        moon.cubicTo(17.5, 17.8, 14.2, 20, 10.5, 20);
+        moon.cubicTo(6, 20, 3.5, 16.5, 3.5, 12.2);
+        moon.cubicTo(3.5, 8.2, 6.2, 4.8, 10.2, 4);
+        moon.cubicTo(8.5, 7.5, 9.8, 12, 13.5, 14);
+        moon.cubicTo(15.5, 15, 17.5, 15, 19, 14.5);
+        p.drawPath(moon);
+        break;
+    }
+    case Kind::Plus:
+        p.drawLine(QPointF(12, 5), QPointF(12, 19));
+        p.drawLine(QPointF(5, 12), QPointF(19, 12));
+        break;
+    case Kind::Edit: {
+        QPainterPath penPath;
+        penPath.moveTo(4, 20);
+        penPath.lineTo(8, 19);
+        penPath.lineTo(19, 8);
+        penPath.lineTo(16, 5);
+        penPath.lineTo(5, 16);
+        penPath.closeSubpath();
+        p.drawPath(penPath);
+        break;
+    }
+    case Kind::Trash:
+        p.drawLine(QPointF(4, 7), QPointF(20, 7));
+        p.drawLine(QPointF(9, 4), QPointF(15, 4));
+        p.drawRoundedRect(QRectF(6, 7, 12, 13), 1.5, 1.5);
+        p.drawLine(QPointF(10, 11), QPointF(10, 16));
+        p.drawLine(QPointF(14, 11), QPointF(14, 16));
+        break;
+    case Kind::ArrowUp:
+        p.drawLine(QPointF(12, 19), QPointF(12, 5));
+        p.drawLine(QPointF(7, 10), QPointF(12, 5));
+        p.drawLine(QPointF(17, 10), QPointF(12, 5));
+        break;
+    case Kind::ArrowDown:
+        p.drawLine(QPointF(12, 5), QPointF(12, 19));
+        p.drawLine(QPointF(7, 14), QPointF(12, 19));
+        p.drawLine(QPointF(17, 14), QPointF(12, 19));
+        break;
+    }
+
+    return QIcon(pix);
+}

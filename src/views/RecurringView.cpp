@@ -1,6 +1,6 @@
 /**
  * @file RecurringView.cpp
- * @brief Implémentation de la vue des transactions récurrentes (B5).
+ * @brief Implémentation soignée de la vue des transactions récurrentes (B5).
  * @author Groupe 08
  */
 
@@ -11,35 +11,52 @@
 #include "services/AppContext.h"
 #include "services/RecurrenceService.h"
 #include "views/RecurringDialog.h"
+#include "views/UiIcons.h"
 
 #include <QHBoxLayout>
 #include <QHeaderView>
+#include <QLabel>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QTableView>
 #include <QVBoxLayout>
+#include <QVariant>
 
 RecurringView::RecurringView(AppContext &context, QWidget *parent)
     : QWidget(parent)
     , m_context(context)
 {
     auto *layout = new QVBoxLayout(this);
-    layout->setContentsMargins(16, 16, 16, 16);
-    layout->setSpacing(12);
+    layout->setContentsMargins(24, 20, 24, 20);
+    layout->setSpacing(14);
 
-    auto *toolbar = new QHBoxLayout();
-    auto *addBtn = new QPushButton(QStringLiteral("+ Nouvelle récurrence"), this);
-    addBtn->setProperty("primary", true);
+    auto *headerRow = new QHBoxLayout();
+    auto *titleCol = new QVBoxLayout();
+    titleCol->setSpacing(2);
+    auto *title = new QLabel(QStringLiteral("Récurrences"), this);
+    title->setProperty("pageTitle", true);
+    auto *subtitle = new QLabel(QStringLiteral("Automatisez loyers, salaires et abonnements avec génération à l'échéance."), this);
+    subtitle->setProperty("pageSubtitle", true);
+    titleCol->addWidget(title);
+    titleCol->addWidget(subtitle);
+
+    auto *generateBtn = new QPushButton(QStringLiteral("Générer les échéances dues"), this);
+    generateBtn->setCursor(Qt::PointingHandCursor);
     auto *editBtn = new QPushButton(QStringLiteral("Modifier"), this);
+    editBtn->setCursor(Qt::PointingHandCursor);
     auto *deleteBtn = new QPushButton(QStringLiteral("Supprimer"), this);
     deleteBtn->setProperty("danger", true);
-    auto *generateBtn = new QPushButton(QStringLiteral("Générer les échéances dues"), this);
+    deleteBtn->setCursor(Qt::PointingHandCursor);
+    auto *addBtn = new QPushButton(QStringLiteral("  Nouvelle récurrence"), this);
+    addBtn->setProperty("primary", true);
+    addBtn->setIcon(UiIcons::icon(UiIcons::Kind::Plus, QColor(Qt::white), 16));
+    addBtn->setCursor(Qt::PointingHandCursor);
 
-    toolbar->addWidget(addBtn);
-    toolbar->addWidget(editBtn);
-    toolbar->addWidget(deleteBtn);
-    toolbar->addStretch();
-    toolbar->addWidget(generateBtn);
+    headerRow->addLayout(titleCol, 1);
+    headerRow->addWidget(generateBtn);
+    headerRow->addWidget(editBtn);
+    headerRow->addWidget(deleteBtn);
+    headerRow->addWidget(addBtn);
 
     m_model = new RecurringTableModel(m_context, this);
     m_table = new QTableView(this);
@@ -47,11 +64,13 @@ RecurringView::RecurringView(AppContext &context, QWidget *parent)
     m_table->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_table->setSelectionMode(QAbstractItemView::SingleSelection);
     m_table->setAlternatingRowColors(true);
+    m_table->setShowGrid(false);
     m_table->verticalHeader()->setVisible(false);
+    m_table->verticalHeader()->setDefaultSectionSize(38);
     m_table->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
     m_table->setEditTriggers(QAbstractItemView::NoEditTriggers);
 
-    layout->addLayout(toolbar);
+    layout->addLayout(headerRow);
     layout->addWidget(m_table, 1);
 
     connect(addBtn, &QPushButton::clicked, this, &RecurringView::onAdd);
