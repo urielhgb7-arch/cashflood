@@ -1,0 +1,223 @@
+/**
+ * @file tst_services.cpp
+ * @brief Tests unitaires complets de la couche métier src/services/ (socle F1-F6 + bonus B1-B7).
+ * @author Groupe 08
+ */
+
+#include "services/AccountService.h"
+#include "services/AppContext.h"
+#include "services/BudgetService.h"
+#include "services/CategoryService.h"
+#include "services/FileQuoteProvider.h"
+#include "services/ImportExportService.h"
+#include "services/RecurrenceService.h"
+#include "services/ReportService.h"
+#include "services/SettingsService.h"
+#include "services/StatisticsService.h"
+#include "services/StockService.h"
+#include "services/TagService.h"
+#include "services/TransactionService.h"
+
+#include <QFile>
+#include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QtTest>
+
+class ServicesTest : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void testAccountBalancesAndProtectedDelete()
+    {
+        AppContext ctx;
+        QVERIFY2(ctx.initialize(QStringLiteral(":memory:")), qPrintable(ctx.lastError()));
+
+        Account acc;
+        acc.name = QStringLiteral("Compte Principal");
+        acc.initialBalance = 50000;
+        QVERIFY(ctx.accounts().create(acc));
+
+        Category catSal;
+        catSal.name = QStringLiteral("Salaire");
+        catSal.kind = CategoryKind::Income;
+        QVERIFY(ctx.categories().create(catSal));
+
+        Category catFood;
+        catFood.name = QStringLiteral("Repas");
+        catFood.kind = CategoryKind::Expense;
+        QVERIFY(ctx.categories().create(catFood));
+
+        // Validation : revenu interdit dans une catégorie de dépense
+        Transaction invalidTx;
+        invalidTx.accountId = acc.id;
+        invalidTx.categoryId = catFood.id;
+        invalidTx.kind = TransactionKind::Income;
+        invalidTx.amount = 1000;
+        invalidTx.date = QDate(2026, 11, 1);
+        QVERIFY(!ctx.transactions().add(invalidTx));
+
+        Transaction inc;
+        inc.accountId = acc.id;
+        inc.categoryId = catSal.id;
+        inc.kind = TransactionKind::Income;
+        inc.amount = 100000;
+        inc.date = QDate(2026, 11, 2);
+        QVERIFY(ctx.transactions().add(inc));
+
+        Transaction exp;
+        exp.accountId = acc.id;
+        exp.categoryId = catFood.id;
+        exp.kind = TransactionKind::Expense;
+        exp.amount = 25000;
+        exp.date = QDate(2026, 11, 5);
+        QVERIFY(ctx.transactions().add(exp));
+
+        QCOMPARE(ctx.accounts().balanceOf(acc.id), qint64(125000));
+        QCOMPARE(ctx.accounts().totalBalance(), qint64(125000));
+
+        // Suppression refusée tant que deleteTransactions == false
+        QVERIFY(!ctx.accounts().remove(acc.id, false));
+        QVERIFY(ctx.accounts().remove(acc.id, true));
+        QCOMPARE(ctx.accounts().findAll().size(), 0);
+    }
+
+    void testBudgetStatusAndExceededSignal()
+    {
+        AppContext ctx;
+        QVERIFY(ctx.initialize(QStringLiteral(":memory:")));
+
+        Account acc;
+        acc.name = QStringLiteral("Courant");
+        QVERIFY(ctx.accounts().create(acc));
+
+        Category cat;
+        cat.name = QStringLiteral("Sorties");
+        cat.kind = CategoryKind::Expense;
+        QVERIFY(ctx.categories().create(cat));
+
+        Budget b;
+        b.name = QStringLiteral("Plafond Sorties");
+        b.limitAmount = 20000;
+        b.period = BudgetPeriod::Monthly;
+        b.startDate = QDate(2026, 11, 1);
+        b.categoryIds = {cat.id};
+        QVERIFY(ctx.budgets().create(b));
+
+        QSignalSpy spy(&ctx.budgets(), &BudgetService::budgetExceeded);
+
+        Transaction tx;
+        tx.accountId = acc.id;
+        tx.categoryId = cat.id;
+        tx.kind = TransactionKind::Expense;
+        tx.amount = 25000;
+        tx.date = QDate(2026, 11, 12);
+        QVERIFY(ctx.transactions().add(tx));
+
+        QCOMPARE(spy.count(), 1);
+        QCOMPARE(spy.at(0).at(0).toInt(), b.id);
+
+        const BudgetStatus st = ctx.budgets().status(b.id, QDate(2026, 11, 15));
+        QCOMPARE(st.spent, qint64(25000));
+        QVERIFY(st.overLimit);
+        QCOMPARE(st.percentUsed, 1.25);
+    }
+
+    void testRecurrenceCatchUpAndMonthEndHandling()
+    {
+        // Vérifie la gestion des fins de mois (31 janvier -> 28 février en année non bissextile)
+        QCOMPARE(RecurrenceService::nextOccurrence(QDate(2026, 1, 31), RecurrenceFrequency::Monthly),
+                 QDate(2026, 2, 28));
+
+        AppContext ctx;
+        QVERIFY(ctx.initialize(QStringLiteral(":memory:")));
+
+        Account acc;
+        acc.name = QStringLiteral("Banque");
+        QVERIFY(ctx.accounts().create(acc));
+
+        Category cat;
+        cat.name = QStringLiteral("Abonnement");
+        cat.kind = CategoryKind::Expense;
+        QVERIFY(ctx.categories().create(cat));
+
+        RecurringTransaction rec;
+        rec.accountId = acc.id;
+        rec.categoryId = cat.id;
+        rec.kind = TransactionKind::Expense;
+        rec.amount = 5000;
+        rec.description = QStringLiteral("Internet fibre");
+        rec.frequency = RecurrenceFrequency::Monthly;
+        rec.nextDue = QDate(2026, 9, 1);
+        rec.endDate = QDate(2026, 11, 1);
+        rec.active = true;
+        QVERIFY(ctx.recurrences().create(rec));
+
+        // Doit générer 3 occurrences : sept, oct, nov, puis désactiver la règle (endDate atteinte)
+        const int created = ctx.recurrences().generateDue(QDate(2026, 11, 20));
+        QCOMPARE(created, 3);
+        QCOMPARE(ctx.transactions().search().size(), 3);
+        QCOMPARE(ctx.recurrences().findAll().first().active, false);
+    }
+
+    void testCsvJsonImportExportAndPdfReport()
+    {
+        AppContext ctx;
+        QVERIFY(ctx.initialize(QStringLiteral(":memory:")));
+        QVERIFY(ctx.loadDemoData());
+
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+
+        const QString csvPath = dir.filePath(QStringLiteral("export.csv"));
+        QVERIFY2(ctx.importExport().exportCsv(csvPath), qPrintable(ctx.importExport().lastError()));
+        QVERIFY(QFile::exists(csvPath));
+
+        const QString jsonPath = dir.filePath(QStringLiteral("export.json"));
+        QVERIFY2(ctx.importExport().exportJson(jsonPath), qPrintable(ctx.importExport().lastError()));
+        QVERIFY(QFile::exists(jsonPath));
+
+        // Test d'import CSV contenant 1 ligne valide et 1 ligne invalide
+        const QString mixedCsvPath = dir.filePath(QStringLiteral("mixed.csv"));
+        {
+            QFile f(mixedCsvPath);
+            QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Text));
+            f.write("date;compte;categorie;type;montant;description\n"
+                    "2026-11-21;Compte Courant;Alimentation;expense;4500;Achat fruits\n"
+                    "date-invalide;Compte Courant;Alimentation;expense;-10;Ligne cassee\n");
+        }
+        const int targetAccountId = ctx.accounts().findAll().first().id;
+        const ImportResult res = ctx.importExport().importCsv(mixedCsvPath, targetAccountId);
+        QCOMPARE(res.imported, 1);
+        QCOMPARE(res.skipped, 1);
+        QCOMPARE(res.errors.size(), 1);
+
+        // Export PDF mensuel (B6)
+        const QString pdfPath = dir.filePath(QStringLiteral("rapport_2026_11.pdf"));
+        QVERIFY2(ctx.reports().exportMonthlyPdf(QDate(2026, 11, 1), pdfPath),
+                 qPrintable(ctx.reports().lastError()));
+        QVERIFY(QFileInfo(pdfPath).size() > 1000);
+    }
+
+    void testSettingsAndOfflineStockQuotes()
+    {
+        AppContext ctx;
+        QVERIFY(ctx.initialize(QStringLiteral(":memory:")));
+
+        QSignalSpy themeSpy(&ctx.settings(), &SettingsService::themeModeChanged);
+        QVERIFY(ctx.settings().setThemeMode(ThemeMode::Dark));
+        QCOMPARE(ctx.settings().themeMode(), ThemeMode::Dark);
+        QCOMPARE(themeSpy.count(), 1);
+
+        // Vérification hors ligne du fournisseur local FileQuoteProvider
+        FileQuoteProvider localProvider;
+        StockService stockService(&localProvider, &ctx.settings());
+        QSignalSpy stockSpy(&stockService, &StockService::quotesUpdated);
+        stockService.refresh(QStringLiteral("AAPL"));
+        QCOMPARE(stockSpy.count(), 1);
+        QVERIFY(stockService.quotes(QStringLiteral("AAPL")).size() >= 5);
+    }
+};
+
+QTEST_MAIN(ServicesTest)
+#include "tst_services.moc"
