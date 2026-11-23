@@ -54,6 +54,27 @@ public:
     static QString initSqlResourcePath();
 
     /**
+     * @brief Renvoie le chemin virtuel Qt de la migration SQL des extensions (B1, B4, B5).
+     * @return Chemin de ressource Qt (":/sql/002_extensions.sql").
+     */
+    static QString extensionsSqlResourcePath();
+
+    /**
+     * @brief Renvoie le chemin virtuel Qt du script SQL de données de démonstration.
+     * @return Chemin de ressource Qt (":/sql/demo_data.sql").
+     */
+    static QString demoDataSqlResourcePath();
+
+    /**
+     * @brief Formate un montant entier (ex. XOF sans décimales) avec séparateurs de milliers.
+     * @param amount Montant entier (positif, nul ou négatif).
+     * @param currency Code devise affiché (par défaut "XOF" ; omis s'il est vide).
+     * @return Chaîne lisible (ex. "125 000 XOF" ou "-15 000 XOF").
+     */
+    static QString formatAmount(qint64 amount,
+                                const QString& currency = QStringLiteral("XOF"));
+
+    /**
      * @brief Convertit un montant entier (en centimes / plus petite unité) en texte lisible.
      *        On travaille exclusivement en entiers 64 bits pour éliminer les erreurs d'arrondi flottant.
      * @param amountCents Montant en centimes (positif, nul ou négatif).

@@ -20,6 +20,16 @@ const QString kKindIncome = QStringLiteral("income");
 const QString kKindExpense = QStringLiteral("expense");
 const QString kKindBoth = QStringLiteral("both");
 
+// Constantes textuelles stockées dans budgets.period et recurring_transactions.frequency
+const QString kPeriodDaily = QStringLiteral("daily");
+const QString kPeriodWeekly = QStringLiteral("weekly");
+const QString kPeriodMonthly = QStringLiteral("monthly");
+const QString kPeriodYearly = QStringLiteral("yearly");
+
+// Constantes textuelles stockées dans settings (clé theme)
+const QString kThemeLight = QStringLiteral("light");
+const QString kThemeDark = QStringLiteral("dark");
+
 /**
  * @brief Renseigne le booléen de statut si l'appelant a fourni un pointeur non nul.
  * @param ok Pointeur de sortie optionnel.
@@ -27,7 +37,6 @@ const QString kKindBoth = QStringLiteral("both");
  */
 void setConversionStatus(bool *ok, bool success)
 {
-    // On vérifie la présence du pointeur pour permettre un appel simple sans paramètre ok
     if (ok != nullptr) {
         *ok = success;
     }
@@ -35,14 +44,8 @@ void setConversionStatus(bool *ok, bool success)
 
 } // namespace
 
-/**
- * @brief Traduit un AccountType vers sa représentation SQLite en minuscules.
- * @param type Type de compte à convertir.
- * @return Identifiant textuel pour la base de données.
- */
 QString toString(AccountType type)
 {
-    // Correspondance directe et explicite avec les valeurs persistées dans la table accounts
     switch (type) {
     case AccountType::MobileMoney:
         return kAccountMobileMoney;
@@ -55,20 +58,11 @@ QString toString(AccountType type)
     case AccountType::Other:
         return kAccountOther;
     }
-
-    // Repli défensif si une valeur entière hors énumération est passée
     return kAccountOther;
 }
 
-/**
- * @brief Analyse une chaîne SQLite pour reconstruire un AccountType.
- * @param text Texte lu en base.
- * @param ok Reçoit false si la chaîne ne correspond à aucun type de compte connu.
- * @return Valeur AccountType reconnue, ou AccountType::Other par défaut.
- */
 AccountType accountTypeFromString(const QString &text, bool *ok)
 {
-    // Chaque cas valide confirme immédiatement la réussite et retourne l'énumération associée
     if (text == kAccountMobileMoney) {
         setConversionStatus(ok, true);
         return AccountType::MobileMoney;
@@ -90,19 +84,12 @@ AccountType accountTypeFromString(const QString &text, bool *ok)
         return AccountType::Other;
     }
 
-    // Une valeur corrompue ou inconnue est signalée via ok sans faire planter l'application
     setConversionStatus(ok, false);
     return AccountType::Other;
 }
 
-/**
- * @brief Traduit un CategoryKind vers sa représentation SQLite soumise au CHECK SQL.
- * @param kind Type de catégorie à convertir.
- * @return "income", "expense" ou "both".
- */
 QString toString(CategoryKind kind)
 {
-    // Correspondance avec la contrainte CHECK (kind IN ('income', 'expense', 'both'))
     switch (kind) {
     case CategoryKind::Income:
         return kKindIncome;
@@ -111,19 +98,11 @@ QString toString(CategoryKind kind)
     case CategoryKind::Both:
         return kKindBoth;
     }
-
     return kKindBoth;
 }
 
-/**
- * @brief Analyse une chaîne SQLite pour reconstruire un CategoryKind.
- * @param text Texte lu dans la colonne categories.kind.
- * @param ok Reçoit false si le texte n'est pas reconnu.
- * @return Valeur CategoryKind reconnue, ou CategoryKind::Both par défaut.
- */
 CategoryKind categoryKindFromString(const QString &text, bool *ok)
 {
-    // Vérification explicite des trois seules valeurs autorisées par le schéma SQL
     if (text == kKindIncome) {
         setConversionStatus(ok, true);
         return CategoryKind::Income;
@@ -137,38 +116,23 @@ CategoryKind categoryKindFromString(const QString &text, bool *ok)
         return CategoryKind::Both;
     }
 
-    // Repli sur Both (compatible revenus et dépenses) si la chaîne est invalide
     setConversionStatus(ok, false);
     return CategoryKind::Both;
 }
 
-/**
- * @brief Traduit un TransactionKind vers sa représentation SQLite soumise au CHECK SQL.
- * @param kind Sens de l'opération à convertir.
- * @return "income" ou "expense".
- */
 QString toString(TransactionKind kind)
 {
-    // Correspondance avec la contrainte CHECK (kind IN ('income', 'expense'))
     switch (kind) {
     case TransactionKind::Income:
         return kKindIncome;
     case TransactionKind::Expense:
         return kKindExpense;
     }
-
     return kKindExpense;
 }
 
-/**
- * @brief Analyse une chaîne SQLite pour reconstruire un TransactionKind.
- * @param text Texte lu dans la colonne transactions.kind.
- * @param ok Reçoit false si le texte n'est ni "income" ni "expense".
- * @return Valeur TransactionKind reconnue, ou TransactionKind::Expense par défaut.
- */
 TransactionKind transactionKindFromString(const QString &text, bool *ok)
 {
-    // Une transaction est strictement soit un revenu soit une dépense ("both" y est interdit)
     if (text == kKindIncome) {
         setConversionStatus(ok, true);
         return TransactionKind::Income;
@@ -178,7 +142,102 @@ TransactionKind transactionKindFromString(const QString &text, bool *ok)
         return TransactionKind::Expense;
     }
 
-    // Repli conservateur sur Expense tout en signalant l'anomalie à l'appelant
     setConversionStatus(ok, false);
     return TransactionKind::Expense;
+}
+
+QString toString(BudgetPeriod period)
+{
+    switch (period) {
+    case BudgetPeriod::Weekly:
+        return kPeriodWeekly;
+    case BudgetPeriod::Monthly:
+        return kPeriodMonthly;
+    case BudgetPeriod::Yearly:
+        return kPeriodYearly;
+    }
+    return kPeriodMonthly;
+}
+
+BudgetPeriod budgetPeriodFromString(const QString &text, bool *ok)
+{
+    if (text == kPeriodWeekly) {
+        setConversionStatus(ok, true);
+        return BudgetPeriod::Weekly;
+    }
+    if (text == kPeriodMonthly) {
+        setConversionStatus(ok, true);
+        return BudgetPeriod::Monthly;
+    }
+    if (text == kPeriodYearly) {
+        setConversionStatus(ok, true);
+        return BudgetPeriod::Yearly;
+    }
+
+    setConversionStatus(ok, false);
+    return BudgetPeriod::Monthly;
+}
+
+QString toString(RecurrenceFrequency frequency)
+{
+    switch (frequency) {
+    case RecurrenceFrequency::Daily:
+        return kPeriodDaily;
+    case RecurrenceFrequency::Weekly:
+        return kPeriodWeekly;
+    case RecurrenceFrequency::Monthly:
+        return kPeriodMonthly;
+    case RecurrenceFrequency::Yearly:
+        return kPeriodYearly;
+    }
+    return kPeriodMonthly;
+}
+
+RecurrenceFrequency recurrenceFrequencyFromString(const QString &text, bool *ok)
+{
+    if (text == kPeriodDaily) {
+        setConversionStatus(ok, true);
+        return RecurrenceFrequency::Daily;
+    }
+    if (text == kPeriodWeekly) {
+        setConversionStatus(ok, true);
+        return RecurrenceFrequency::Weekly;
+    }
+    if (text == kPeriodMonthly) {
+        setConversionStatus(ok, true);
+        return RecurrenceFrequency::Monthly;
+    }
+    if (text == kPeriodYearly) {
+        setConversionStatus(ok, true);
+        return RecurrenceFrequency::Yearly;
+    }
+
+    setConversionStatus(ok, false);
+    return RecurrenceFrequency::Monthly;
+}
+
+QString toString(ThemeMode mode)
+{
+    switch (mode) {
+    case ThemeMode::Light:
+        return kThemeLight;
+    case ThemeMode::Dark:
+        return kThemeDark;
+    }
+    return kThemeLight;
+}
+
+ThemeMode themeModeFromString(const QString &text, bool *ok)
+{
+    if (text == kThemeLight) {
+        setConversionStatus(ok, true);
+        return ThemeMode::Light;
+    }
+    if (text == kThemeDark) {
+        setConversionStatus(ok, true);
+        return ThemeMode::Dark;
+    }
+
+    setConversionStatus(ok, false);
+    return ThemeMode::Light;
 }

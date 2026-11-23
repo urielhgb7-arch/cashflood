@@ -2,5 +2,12 @@
 <RCC version="1.0">
     <qresource prefix="/">
         <file>sql/001_init.sql</file>
+        <file>sql/002_extensions.sql</file>
+        <file>sql/demo_data.sql</file>
+        <file>themes/light.qss</file>
+        <file>themes/dark.qss</file>
+        <file>stocks/AAPL.csv</file>
+        <file>stocks/MSFT.csv</file>
+        <file>stocks/GOOG.csv</file>
     </qresource>
 </RCC>

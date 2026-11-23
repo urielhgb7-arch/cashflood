@@ -75,6 +75,42 @@ QString AppInfo::initSqlResourcePath()
     return QStringLiteral(":/sql/001_init.sql");
 }
 
+QString AppInfo::extensionsSqlResourcePath()
+{
+    // Chemin virtuel de la migration 002 (étiquettes, récurrences, paramètres)
+    return QStringLiteral(":/sql/002_extensions.sql");
+}
+
+QString AppInfo::demoDataSqlResourcePath()
+{
+    // Chemin virtuel du jeu de données fictives de démonstration
+    return QStringLiteral(":/sql/demo_data.sql");
+}
+
+QString AppInfo::formatAmount(qint64 amount, const QString& currency)
+{
+    // Travail strictement en entiers : séparation manuelle par groupes de 3 chiffres pour lisibilité
+    const bool isNegative = (amount < 0);
+    const QString digits = QString::number(isNegative ? -amount : amount);
+
+    QString grouped;
+    grouped.reserve(digits.size() + digits.size() / 3 + 1);
+    const int len = digits.size();
+    for (int i = 0; i < len; ++i) {
+        if (i > 0 && ((len - i) % 3 == 0)) {
+            grouped.append(QLatin1Char(' '));
+        }
+        grouped.append(digits.at(i));
+    }
+
+    const QString signedValue = isNegative ? (QStringLiteral("-") + grouped) : grouped;
+    const QString cleanedCurrency = currency.trimmed();
+    if (cleanedCurrency.isEmpty()) {
+        return signedValue;
+    }
+    return QStringLiteral("%1 %2").arg(signedValue, cleanedCurrency);
+}
+
 /**
  * @brief Formate un montant stocké en centimes (qint64) sans jamais passer par un double.
  * @param amountCents Montant en plus petite unité monétaire.

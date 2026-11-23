@@ -42,11 +42,44 @@ enum class TransactionKind
     Expense ///< Sortie d'argent qui diminue le solde ("expense" en base, valeur de repli)
 };
 
+/**
+ * @brief Périodicité d'évaluation d'un budget (F4).
+ */
+enum class BudgetPeriod
+{
+    Weekly,  ///< Budget hebdomadaire ("weekly" en base)
+    Monthly, ///< Budget mensuel ("monthly" en base, valeur de repli)
+    Yearly   ///< Budget annuel ("yearly" en base)
+};
+
+/**
+ * @brief Fréquence de génération d'une transaction récurrente (B5).
+ */
+enum class RecurrenceFrequency
+{
+    Daily,   ///< Tous les jours ("daily" en base)
+    Weekly,  ///< Toutes les semaines ("weekly" en base)
+    Monthly, ///< Tous les mois ("monthly" en base, valeur de repli)
+    Yearly   ///< Tous les ans ("yearly" en base)
+};
+
+/**
+ * @brief Mode d'apparence visuelle de l'interface graphique (B1).
+ */
+enum class ThemeMode
+{
+    Light, ///< Thème clair ("light" en base, valeur de repli)
+    Dark   ///< Thème sombre ("dark" en base)
+};
+
 } // namespace CashfloodEnums
 
 // Exposition dans l'espace de noms global tout en isolant l'ADL de QTest::toString dans QCOMPARE
 using CashfloodEnums::AccountType;
+using CashfloodEnums::BudgetPeriod;
 using CashfloodEnums::CategoryKind;
+using CashfloodEnums::RecurrenceFrequency;
+using CashfloodEnums::ThemeMode;
 using CashfloodEnums::TransactionKind;
 
 /**
@@ -93,5 +126,50 @@ QString toString(TransactionKind kind);
  * @return Type de transaction correspondant, ou TransactionKind::Expense si le texte est inconnu.
  */
 TransactionKind transactionKindFromString(const QString &text, bool *ok = nullptr);
+
+/**
+ * @brief Convertit une périodicité de budget en identifiant textuel pour SQLite.
+ * @param period Valeur de l'énumération BudgetPeriod.
+ * @return Chaîne normalisée ("weekly", "monthly" ou "yearly").
+ */
+QString toString(BudgetPeriod period);
+
+/**
+ * @brief Convertit un texte SQLite en valeur BudgetPeriod.
+ * @param text Chaîne lue en base de données.
+ * @param ok Pointeur optionnel mis à true si le texte est reconnu, false sinon.
+ * @return Période correspondante, ou BudgetPeriod::Monthly si le texte est inconnu.
+ */
+BudgetPeriod budgetPeriodFromString(const QString &text, bool *ok = nullptr);
+
+/**
+ * @brief Convertit une fréquence de récurrence en identifiant textuel pour SQLite.
+ * @param frequency Valeur de l'énumération RecurrenceFrequency.
+ * @return Chaîne normalisée ("daily", "weekly", "monthly" ou "yearly").
+ */
+QString toString(RecurrenceFrequency frequency);
+
+/**
+ * @brief Convertit un texte SQLite en valeur RecurrenceFrequency.
+ * @param text Chaîne lue en base de données.
+ * @param ok Pointeur optionnel mis à true si le texte est reconnu, false sinon.
+ * @return Fréquence correspondante, ou RecurrenceFrequency::Monthly si le texte est inconnu.
+ */
+RecurrenceFrequency recurrenceFrequencyFromString(const QString &text, bool *ok = nullptr);
+
+/**
+ * @brief Convertit un mode de thème en identifiant textuel pour la table settings.
+ * @param mode Valeur de l'énumération ThemeMode.
+ * @return Chaîne normalisée ("light" ou "dark").
+ */
+QString toString(ThemeMode mode);
+
+/**
+ * @brief Convertit un texte issu de settings en valeur ThemeMode.
+ * @param text Chaîne lue dans les paramètres.
+ * @param ok Pointeur optionnel mis à true si le texte est reconnu, false sinon.
+ * @return Mode de thème correspondant, ou ThemeMode::Light si le texte est inconnu.
+ */
+ThemeMode themeModeFromString(const QString &text, bool *ok = nullptr);
 
 #endif // CASHFLOOD_MODELS_ENUMS_H
