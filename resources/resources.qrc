@@ -9,5 +9,7 @@
         <file>stocks/AAPL.csv</file>
         <file>stocks/MSFT.csv</file>
         <file>stocks/GOOG.csv</file>
+        <file>icons/app_icon.png</file>
+        <file>icons/app_icon.svg</file>
     </qresource>
 </RCC>

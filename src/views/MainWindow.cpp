@@ -28,6 +28,7 @@
 
 #include <QAction>
 #include <QHBoxLayout>
+#include <QIcon>
 #include <QListWidget>
 #include <QMenu>
 #include <QMenuBar>
@@ -43,6 +44,7 @@ MainWindow::MainWindow(AppContext &context, QWidget *parent)
 {
     setWindowTitle(QStringLiteral("%1 — Gestion financière personnelle")
                        .arg(AppInfo::displayName()));
+    setWindowIcon(QIcon(QStringLiteral(":/icons/app_icon.png")));
     resize(1160, 740);
     setMinimumSize(900, 580);
 

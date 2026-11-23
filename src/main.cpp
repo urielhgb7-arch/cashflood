@@ -10,6 +10,7 @@
 #include "views/MainWindow.h"
 
 #include <QApplication>
+#include <QIcon>
 #include <QMessageBox>
 
 /**
@@ -21,10 +22,11 @@ int main(int argc, char *argv[])
     QApplication app(argc, argv);
     AppInfo::ensureResourcesLoaded();
 
-    // Identité utilisée par QStandardPaths pour localiser cashflood.db
+    // Identité utilisée par QStandardPaths pour localiser cashflood.db + icône globale
     QCoreApplication::setApplicationName(AppInfo::appName());
     QCoreApplication::setApplicationVersion(AppInfo::version());
     QCoreApplication::setOrganizationName(AppInfo::organizationName());
+    app.setWindowIcon(QIcon(QStringLiteral(":/icons/app_icon.png")));
 
     AppContext context;
     if (!context.initialize()) {

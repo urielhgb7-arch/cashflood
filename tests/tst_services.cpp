@@ -9,6 +9,7 @@
 #include "services/BudgetService.h"
 #include "services/CategoryService.h"
 #include "services/FileQuoteProvider.h"
+#include "services/HttpQuoteProvider.h"
 #include "services/ImportExportService.h"
 #include "services/RecurrenceService.h"
 #include "services/ReportService.h"
@@ -216,6 +217,17 @@ private slots:
         stockService.refresh(QStringLiteral("AAPL"));
         QCOMPARE(stockSpy.count(), 1);
         QVERIFY(stockService.quotes(QStringLiteral("AAPL")).size() >= 5);
+
+        // Vérification du parseur JSON Yahoo Finance (cotations réelles)
+        const QByteArray sampleYahoo =
+            "{\"chart\":{\"result\":[{\"meta\":{\"symbol\":\"AAPL\"},"
+            "\"timestamp\":[1730419200,1730505600],"
+            "\"indicators\":{\"quote\":[{\"close\":[225.5,null]}]}}]}}";
+        const QList<StockQuote> parsed =
+            HttpQuoteProvider::parseYahooChartJson(sampleYahoo, QStringLiteral("AAPL"));
+        QCOMPARE(parsed.size(), 1);
+        QCOMPARE(parsed.at(0).symbol, QStringLiteral("AAPL"));
+        QCOMPARE(parsed.at(0).close, 225.5);
     }
 };
 

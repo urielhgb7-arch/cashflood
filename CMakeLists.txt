@@ -52,7 +52,12 @@ file(GLOB_RECURSE VIEW_FILES CONFIGURE_DEPENDS
     ${CMAKE_SOURCE_DIR}/src/views/*.cpp
     ${CMAKE_SOURCE_DIR}/src/views/*.ui)
 
-add_executable(Cashflood ${CMAKE_SOURCE_DIR}/src/main.cpp ${VIEW_FILES})
+set(APP_ICON_RESOURCE "")
+if(WIN32)
+    set(APP_ICON_RESOURCE ${CMAKE_SOURCE_DIR}/resources/cashflood.rc)
+endif()
+
+add_executable(Cashflood ${CMAKE_SOURCE_DIR}/src/main.cpp ${VIEW_FILES} ${APP_ICON_RESOURCE})
 target_link_libraries(Cashflood PRIVATE cashflood_core Qt5::Widgets Qt5::Charts Qt5::PrintSupport)
 
 # Sous Windows : pas de console noire derriere la fenetre

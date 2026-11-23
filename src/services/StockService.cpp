@@ -71,11 +71,9 @@ void StockService::refresh(const QString &symbol)
         return;
     }
 
-    const QDate to = QDate::currentDate();
-    const QDate from = to.addMonths(-3);
-
+    // Ne filtre pas par l'horloge locale : le fournisseur distant renvoie déjà les 3 derniers mois réels
     if (m_provider != nullptr) {
-        m_provider->request(clean, from, to);
+        m_provider->request(clean, QDate(), QDate());
     } else {
         m_fallbackProvider->request(clean, QDate(), QDate());
     }
