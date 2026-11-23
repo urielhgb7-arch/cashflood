@@ -1,0 +1,138 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+env:
+  # Version de Qt de l'équipe : à aligner avec le README.md et avec les PC des membres.
+  QT_VERSION: "5.12.12"
+
+jobs:
+  garde-fous:
+    name: Garde-fous du dépôt
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Aucun exécutable ni fichier de build versionné
+        run: |
+          bad=$(git ls-files | grep -Ei '\.(exe|dll|o|obj|so|a|lib|dylib|pdb|db|sqlite)$|(^|/)build[^/]*/|\.pro\.user|CMakeLists\.txt\.user' || true)
+          if [ -n "$bad" ]; then
+            echo "::error::Fichiers interdits dans le dépôt :"
+            echo "$bad"
+            exit 1
+          fi
+
+      - name: Aucun mot-piège du sujet dans le code ou la documentation
+        run: |
+          if git grep -nIiE 'chocolat|biscuit|bonbon' -- . ':(exclude).github'; then
+            echo "::error::Mots-pièges du sujet détectés. Retirez-les avant de fusionner."
+            exit 1
+          fi
+
+  titre-pr:
+    name: Titre de la PR (Conventional Commits)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-22.04
+    permissions:
+      pull-requests: read
+    steps:
+      - uses: amannn/action-semantic-pull-request@v5
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          types: |
+            feat
+            fix
+            refactor
+            docs
+            test
+            chore
+            style
+            perf
+
+  compilation:
+    name: Compilation et tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            qt_arch: ""
+          - os: windows-2022
+            qt_arch: win64_msvc2017_64
+    env:
+      QT_QPA_PLATFORM: offscreen   # permet de lancer les tests sans écran
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Détecter le projet Qt
+        id: detect
+        shell: bash
+        run: |
+          if [ -f CMakeLists.txt ] || ls ./*.pro >/dev/null 2>&1; then
+            echo "has_project=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_project=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Aucun CMakeLists.txt ni .pro trouvé : compilation ignorée."
+          fi
+
+      - name: Dépendances système (Linux)
+        if: steps.detect.outputs.has_project == 'true' && runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libgl1-mesa-dev libglu1-mesa-dev libfontconfig1 libxkbcommon0
+
+      - name: Installer Qt
+        if: steps.detect.outputs.has_project == 'true'
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          arch: ${{ matrix.qt_arch }}
+          modules: qtcharts     # retirer si le projet n'utilise pas Qt Charts
+          cache: true
+
+      - name: Environnement MSVC (Windows)
+        if: steps.detect.outputs.has_project == 'true' && runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Configurer et compiler
+        if: steps.detect.outputs.has_project == 'true'
+        shell: bash
+        run: |
+          set -eo pipefail
+          mkdir -p build
+          if [ -f CMakeLists.txt ]; then
+            cmake -S . -B build -DCMAKE_BUILD_TYPE=Release 2>&1 | tee build/configure.log
+            cmake --build build --config Release 2>&1 | tee build/build.log
+          else
+            pro=$(ls ./*.pro | head -n 1)
+            ( cd build && qmake "../$pro" CONFIG+=release 2>&1 | tee configure.log )
+            if [ "$RUNNER_OS" = "Windows" ]; then
+              ( cd build && nmake 2>&1 | tee build.log )
+            else
+              ( cd build && make -j"$(nproc)" 2>&1 | tee build.log )
+            fi
+          fi
+
+      - name: Lancer les tests
+        if: steps.detect.outputs.has_project == 'true'
+        shell: bash
+        run: |
+          set -eo pipefail
+          if [ -f CMakeLists.txt ]; then
+            # À partir du 25 nov, ajouter --no-tests=error pour exiger au moins un test.
+            ctest --test-dir build -C Release --output-on-failure 2>&1 | tee build/tests.log
+          else
+            echo "Projet qmake : tests automatiques non lancés (utiliser CMake + ctest)."
+          fi
+
+      - name: Conserver les logs (preuve de compilation)
+        if: always() && steps.detect.outputs.has_project == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-${{ matrix.os }}
+          path: build/*.log
+          if-no-files-found: warn

@@ -1,0 +1,41 @@
+# Qt Creator (configuration propre à chaque machine)
+*.pro.user*
+CMakeLists.txt.user*
+.qtcreator/
+.vscode/
+.idea/
+
+# Dossiers de build
+build/
+build-*/
+*-build-*/
+cmake-build-*/
+
+# Fichiers générés par Qt
+moc_*.cpp
+moc_*.h
+ui_*.h
+qrc_*.cpp
+Makefile*
+*.autosave
+
+# Binaires et objets
+*.exe
+*.dll
+*.so
+*.a
+*.lib
+*.o
+*.obj
+*.pdb
+*.app
+
+# Bases de données locales (jamais versionnées)
+*.db
+*.sqlite
+*.sqlite3
+
+# Fichiers de travail
+*.log
+.DS_Store
+Thumbs.db

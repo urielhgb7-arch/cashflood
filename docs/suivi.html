@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ca$hfl00d – Suivi des tâches</title>
+<style>
+  :root {
+    --bg: #f7f6f3; --card: #ffffff; --text: #2b2a27; --muted: #6b6a64;
+    --line: #e4e2dc; --accent: #1f7a5a; --accent-soft: #e3f2ec; --warn: #b4540a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #1c1b19; --card: #262522; --text: #ecebe6; --muted: #a09e96;
+      --line: #3a3935; --accent: #4cc596; --accent-soft: #1f3a30; --warn: #e8914a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+  h1 { margin: 0 0 .25rem; font-size: 1.6rem; }
+  h2 { margin: 0; font-size: 1.15rem; }
+  h3 { margin: 1rem 0 .25rem; font-size: .8rem; letter-spacing: .06em;
+       text-transform: uppercase; color: var(--muted); }
+  p { margin: .25rem 0; }
+  .muted { color: var(--muted); font-size: .9rem; }
+
+  .panel { background: var(--card); border: 1px solid var(--line);
+           border-radius: 12px; padding: 1rem 1.1rem; margin-top: 1rem; }
+  .meet ol { margin: .5rem 0 0; padding-left: 1.2rem; }
+  .meet li { margin: .15rem 0; }
+
+  .bar { height: 10px; background: var(--line); border-radius: 99px; overflow: hidden; }
+  .bar > span { display: block; height: 100%; width: 0; background: var(--accent);
+                transition: width .25s ease; }
+  .global { display: flex; align-items: center; gap: .75rem; }
+  .global .bar { flex: 1; }
+  .global strong { min-width: 3.2rem; text-align: right; }
+
+  .grid { display: grid; gap: 1rem; grid-template-columns: 1fr; margin-top: 1rem; }
+  @media (min-width: 800px) { .grid { grid-template-columns: 1fr 1fr; } }
+  .role header { display: flex; justify-content: space-between; align-items: baseline;
+                 gap: .5rem; margin-bottom: .4rem; }
+  .role .sub { color: var(--muted); font-size: .85rem; }
+  .role .pct { font-weight: 600; color: var(--accent); }
+
+  ul { list-style: none; margin: 0; padding: 0; }
+  li.task { margin: 0; }
+  li.task label { display: flex; gap: .6rem; align-items: flex-start;
+                  padding: .4rem .3rem; border-radius: 8px; cursor: pointer; }
+  li.task label:hover { background: var(--accent-soft); }
+  li.task input { margin-top: .25rem; width: 1.1rem; height: 1.1rem;
+                  accent-color: var(--accent); flex: none; }
+  li.task input:checked + span { color: var(--muted); text-decoration: line-through; }
+
+  .tools { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
+  button { font: inherit; padding: .45rem .8rem; border-radius: 8px; cursor: pointer;
+           border: 1px solid var(--line); background: var(--card); color: var(--text); }
+  button:hover { border-color: var(--accent); }
+  button.danger:hover { border-color: var(--warn); color: var(--warn); }
+  textarea { width: 100%; min-height: 5rem; margin-top: .6rem; font: .85rem/1.4 ui-monospace, monospace;
+             background: var(--bg); color: var(--text); border: 1px solid var(--line);
+             border-radius: 8px; padding: .5rem; }
+  #msg { min-height: 1.3rem; color: var(--accent); font-size: .9rem; margin-top: .4rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Ca$hfl00d – Suivi des tâches</h1>
+  <p class="muted">Socle fonctionnel le 25 nov · Bonus du 26 nov au 2 déc · Gel du code le 7 déc · Livraison prête le 8 déc à 23h59</p>
+
+  <section class="panel meet" aria-labelledby="meet-title">
+    <h2 id="meet-title">Meet quotidien – 30 minutes</h2>
+    <ol>
+      <li><strong>3 min</strong> – État de <code>main</code> : compile-t-il ? CI verte ? PR en attente de relecture ?</li>
+      <li><strong>20 min</strong> – Tour de table, 5 min chacun : hier / aujourd’hui / blocage.</li>
+      <li><strong>5 min</strong> – Décisions à prendre et blocages à résoudre ensemble.</li>
+      <li><strong>2 min</strong> – Récap : qui fait quoi d’ici demain, cases cochées.</li>
+    </ol>
+    <p class="muted">Un message <code>[Projet]</code> dans le groupe avant le meet remplace le tour de table pour qui est absent.</p>
+  </section>
+
+  <section class="panel" aria-label="Avancement global">
+    <div class="global">
+      <strong id="gpct">0 %</strong>
+      <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="gbar"><span id="gfill"></span></div>
+      <span class="muted" id="gcount">0 / 0</span>
+    </div>
+    <div class="tools">
+      <button id="btn-export" type="button">Exporter l’état</button>
+      <button id="btn-import" type="button">Importer l’état</button>
+      <button id="btn-reset" type="button" class="danger">Tout décocher</button>
+    </div>
+    <textarea id="io" placeholder="L’état exporté apparaît ici. Pour importer : colle ici l’état d’un autre membre, puis clique sur Importer." aria-label="Zone d’import et d’export"></textarea>
+    <div id="msg" role="status"></div>
+    <p class="muted">Les cases sont enregistrées dans ce navigateur uniquement. Pour partager l’avancement : exportez et collez l’état dans le groupe, ou cochez aussi la tâche dans les Issues GitHub, qui restent la référence de l’équipe.</p>
+  </section>
+
+  <div class="grid" id="roles"></div>
+</main>
+
+<script>
+// Liste des tâches : une entrée par rôle, avec des phases ; chaque tâche a un identifiant stable.
+var ROLES = [
+  { id: 'architecte', nom: 'L’Architecte', sous: 'Architecture et base de données', phases: [
+    { titre: 'Socle · 21 → 25 nov', taches: [
+      ['a1', 'Squelette Qt qui compile, CI verte'],
+      ['a2', 'Énumérations et structures de données dans src/models'],
+      ['a3', 'DatabaseManager (ouverture, schéma, réinitialisation) + test tst_database'],
+      ['a4', 'Repositories comptes, catégories, transactions + tests'],
+      ['a5', 'BudgetRepository + réinitialisation des données (F6) + tests'],
+      ['a6', 'Jeu de données de démonstration'],
+      ['a7', 'Intégration : fusion des PR et résolution des conflits (24 nov)'],
+      ['a8', 'Compilation validée sur les 4 machines (24 nov)'],
+      ['a9', 'Tag v0.1-socle (25 nov)']
+    ]},
+    { titre: 'Bonus · 26 nov → 2 déc', taches: [
+      ['a10', 'Transactions récurrentes et échéances'],
+      ['a11', 'Migrations du schéma (002_…)']
+    ]},
+    { titre: 'Stabilisation · 3 → 8 déc', taches: [
+      ['a12', 'Diagrammes UML finaux'],
+      ['a13', 'Gel du code (7 déc)'],
+      ['a14', 'Archive Groupe_XX.zip et test final sur les 4 machines (8 déc)']
+    ]}
+  ]},
+  { id: 'tresorier', nom: 'Le Trésorier', sous: 'Transactions (F1) et recherche (F5)', phases: [
+    { titre: 'Socle · 21 → 25 nov', taches: [
+      ['t1', 'Maquette de l’écran des transactions'],
+      ['t2', 'TransactionTableModel'],
+      ['t3', 'TransactionDialog : création et modification'],
+      ['t4', 'Suppression avec confirmation'],
+      ['t5', 'Branchement sur la base (repository réel)'],
+      ['t6', 'Recherche et filtres : texte, dates, compte, catégorie, type, montants, tri'],
+      ['t7', 'Validation des saisies et tests des cas limites'],
+      ['t8', 'Captures d’écran pour le manuel']
+    ]},
+    { titre: 'Bonus · 26 nov → 2 déc', taches: [
+      ['t9', 'Étiquettes (tags) sur les transactions'],
+      ['t10', 'Filtres avancés enregistrés']
+    ]},
+    { titre: 'Stabilisation · 3 → 8 déc', taches: [
+      ['t11', 'Corrections et section « Transactions » du manuel']
+    ]}
+  ]},
+  { id: 'gardien', nom: 'Le Gardien', sous: 'Comptes (F2), catégories (F3), budgets (F4)', phases: [
+    { titre: 'Socle · 21 → 25 nov', taches: [
+      ['g1', 'Maquettes : comptes, catégories, budgets'],
+      ['g2', 'Écran des comptes : création, modification, suppression'],
+      ['g3', 'Réorganisation des comptes par glisser-déposer'],
+      ['g4', 'Écran des catégories avec couleurs'],
+      ['g5', 'Écran des budgets : plafond, barre de progression, alerte de dépassement'],
+      ['g6', 'AccountService : calcul du solde'],
+      ['g7', 'Règles de suppression d’un compte et d’une catégorie utilisée'],
+      ['g8', 'Captures d’écran pour le manuel']
+    ]},
+    { titre: 'Bonus · 26 nov → 2 déc', taches: [
+      ['g9', 'Catégories personnalisables avec codes couleurs'],
+      ['g10', 'Alertes de budget plus fines']
+    ]},
+    { titre: 'Stabilisation · 3 → 8 déc', taches: [
+      ['g11', 'Corrections et section « Comptes et budgets » du manuel']
+    ]}
+  ]},
+  { id: 'joaillier', nom: 'Le Joaillier', sous: 'Bonus, qualité et documentation', phases: [
+    { titre: 'Socle · 21 → 25 nov', taches: [
+      ['j1', 'Diagramme commun mis en commun (draw.io) dans docs/uml'],
+      ['j2', 'Issues du socle créées et assignées'],
+      ['j3', 'MainWindow et navigation entre les écrans'],
+      ['j4', 'Style de base et icônes'],
+      ['j5', 'Tests automatiques (ctest) de la base et des services'],
+      ['j6', 'Scénarios de test manuels écrits pour chaque fonctionnalité'],
+      ['j7', 'Tests croisés des écrans des autres'],
+      ['j8', 'Début du manuel d’utilisation avec captures'],
+      ['j9', 'Relecture des preuves de compilation et de tests dans les PR']
+    ]},
+    { titre: 'Bonus · 26 nov → 2 déc', taches: [
+      ['j10', 'Thème clair / sombre'],
+      ['j11', 'Graphiques : camembert par catégorie, évolution du solde, budget contre dépensé'],
+      ['j12', 'Import / export CSV et JSON'],
+      ['j13', 'Rapport mensuel en PDF']
+    ]},
+    { titre: 'Stabilisation · 3 → 8 déc', taches: [
+      ['j14', 'Rapport final : membres, fonctionnalités, UML, manuel']
+    ]}
+  ]}
+];
+
+var CLE = 'cashflood-suivi-v1';
+var coches = {}; // identifiant de tâche -> true quand la case est cochée
+
+// Lecture de l’état sauvegardé : le stockage peut être indisponible, on reste donc prudent
+function charger() {
+  try {
+    var brut = localStorage.getItem(CLE);
+    if (brut) { coches = JSON.parse(brut) || {}; }
+  } catch (e) { coches = {}; }
+}
+
+// Écriture de l’état : si le stockage échoue, la page continue de fonctionner
+function sauvegarder() {
+  try { localStorage.setItem(CLE, JSON.stringify(coches)); } catch (e) { /* ignoré */ }
+}
+
+// Construit le HTML d’un rôle avec ses phases et ses cases à cocher
+function rendreRole(r) {
+  var h = '<section class="panel role" aria-labelledby="t-' + r.id + '">'
+        + '<header><div><h2 id="t-' + r.id + '">' + r.nom + '</h2><div class="sub">' + r.sous + '</div></div>'
+        + '<span class="pct" id="p-' + r.id + '">0 %</span></header>'
+        + '<div class="bar"><span id="b-' + r.id + '"></span></div>';
+  r.phases.forEach(function (ph) {
+    h += '<h3>' + ph.titre + '</h3><ul>';
+    ph.taches.forEach(function (t) {
+      h += '<li class="task"><label><input type="checkbox" data-id="' + t[0] + '"><span>' + t[1] + '</span></label></li>';
+    });
+    h += '</ul>';
+  });
+  return h + '</section>';
+}
+
+// Met à jour les barres de progression et les compteurs
+function majProgression() {
+  var total = 0, faits = 0;
+  ROLES.forEach(function (r) {
+    var n = 0, f = 0;
+    r.phases.forEach(function (ph) { ph.taches.forEach(function (t) { n++; if (coches[t[0]]) { f++; } }); });
+    total += n; faits += f;
+    var pct = n ? Math.round(100 * f / n) : 0;
+    document.getElementById('p-' + r.id).textContent = pct + ' %';
+    document.getElementById('b-' + r.id).style.width = pct + '%';
+  });
+  var g = total ? Math.round(100 * faits / total) : 0;
+  document.getElementById('gpct').textContent = g + ' %';
+  document.getElementById('gfill').style.width = g + '%';
+  document.getElementById('gbar').setAttribute('aria-valuenow', g);
+  document.getElementById('gcount').textContent = faits + ' / ' + total;
+}
+
+// Affiche un court message d’état sous les boutons
+function message(texte) { document.getElementById('msg').textContent = texte; }
+
+// Dessin de la page : les 4 rôles puis l’état des cases
+function demarrer() {
+  charger();
+  document.getElementById('roles').innerHTML = ROLES.map(rendreRole).join('');
+  document.querySelectorAll('input[data-id]').forEach(function (c) {
+    c.checked = !!coches[c.getAttribute('data-id')];
+  });
+  majProgression();
+}
+
+// Une case change : on met à jour l’état, on le sauvegarde, on recalcule
+document.addEventListener('change', function (e) {
+  var id = e.target.getAttribute && e.target.getAttribute('data-id');
+  if (!id) { return; }
+  if (e.target.checked) { coches[id] = true; } else { delete coches[id]; }
+  sauvegarder();
+  majProgression();
+});
+
+// Exporter : met l’état dans la zone de texte et tente de le copier
+document.getElementById('btn-export').addEventListener('click', function () {
+  var zone = document.getElementById('io');
+  zone.value = JSON.stringify({ version: 1, date: new Date().toISOString().slice(0, 10), coches: Object.keys(coches) });
+  zone.select();
+  var copie = false;
+  try { copie = document.execCommand('copy'); } catch (e) { copie = false; }
+  message(copie ? 'État copié. Colle-le dans le groupe.' : 'Sélectionne le texte ci-dessus et copie-le.');
+});
+
+// Importer : remplace l’état local par celui collé dans la zone de texte
+document.getElementById('btn-import').addEventListener('click', function () {
+  try {
+    var donnees = JSON.parse(document.getElementById('io').value);
+    if (!donnees || !Array.isArray(donnees.coches)) { throw new Error('format'); }
+    coches = {};
+    donnees.coches.forEach(function (id) { coches[id] = true; });
+    sauvegarder();
+    demarrer();
+    message('État importé.');
+  } catch (e) { message('État invalide : colle le texte exporté sans le modifier.'); }
+});
+
+// Tout décocher, avec confirmation pour éviter une fausse manipulation
+document.getElementById('btn-reset').addEventListener('click', function () {
+  if (!confirm('Tout décocher ? Cette action est locale à ton navigateur.')) { return; }
+  coches = {};
+  sauvegarder();
+  demarrer();
+  message('Toutes les cases ont été décochées.');
+});
+
+demarrer();
+</script>
+</body>
+</html>
