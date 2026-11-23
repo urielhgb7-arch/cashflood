@@ -1,0 +1,39 @@
+/**
+ * @file ChartsView.h
+ * @brief Vue regroupant les 3 graphiques analytiques (camembert, évolution du solde, barres budgets) (B2).
+ * @author Groupe 08
+ */
+
+#ifndef CASHFLOOD_VIEWS_CHARTSVIEW_H
+#define CASHFLOOD_VIEWS_CHARTSVIEW_H
+
+#include <QWidget>
+
+class AppContext;
+class BalanceLineChart;
+class BudgetBarChart;
+class CategoryPieChart;
+class QComboBox;
+class QDateEdit;
+
+class ChartsView : public QWidget
+{
+    Q_OBJECT
+
+public:
+    explicit ChartsView(AppContext &context, QWidget *parent = nullptr);
+
+public slots:
+    void refresh();
+
+private:
+    AppContext &m_context;
+    QDateEdit *m_fromEdit = nullptr;
+    QDateEdit *m_toEdit = nullptr;
+    QComboBox *m_accountCombo = nullptr;
+    CategoryPieChart *m_pieChart = nullptr;
+    BalanceLineChart *m_lineChart = nullptr;
+    BudgetBarChart *m_barChart = nullptr;
+};
+
+#endif // CASHFLOOD_VIEWS_CHARTSVIEW_H
