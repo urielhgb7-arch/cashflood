@@ -73,6 +73,15 @@ CategoryView::CategoryView(AppContext &context, QWidget *parent)
     connect(editBtn, &QPushButton::clicked, this, &CategoryView::onEdit);
     connect(deleteBtn, &QPushButton::clicked, this, &CategoryView::onDelete);
     connect(m_table, &QTableView::doubleClicked, this, &CategoryView::onEdit);
+
+    auto syncSelection = [this, editBtn, deleteBtn]() {
+        const bool hasSel = m_table->currentIndex().isValid();
+        editBtn->setEnabled(hasSel);
+        deleteBtn->setEnabled(hasSel);
+    };
+    connect(m_table->selectionModel(), &QItemSelectionModel::selectionChanged, this, syncSelection);
+    connect(m_model, &QAbstractItemModel::modelReset, this, syncSelection);
+    syncSelection();
 }
 
 void CategoryView::onAdd()

@@ -1,6 +1,6 @@
 /**
  * @file HttpQuoteProvider.h
- * @brief Fournisseur HTTP asynchrone de cotations boursières réelles via Yahoo Finance (B7).
+ * @brief Fournisseur HTTP asynchrone de cotations boursières réelles OHLC via Yahoo Finance (B7).
  * @author Groupe 08
  */
 
@@ -14,9 +14,9 @@
 class QNetworkAccessManager;
 
 /**
- * @brief Récupère de vraies cotations journalières depuis l'API publique Yahoo Finance
- *        (sans clé API). Utilise QNetworkAccessManager lorsque Qt SSL est actif, ou un
- *        repli asynchrone via curl système (Schannel) sous Windows Qt 5.12 sans OpenSSL 1.1.
+ * @brief Récupère de vraies cotations OHLC depuis l'API publique Yahoo Finance
+ *        sur les 8 horizons (1h à Max). Utilise QNetworkAccessManager lorsque Qt SSL est actif,
+ *        ou un repli asynchrone via curl système (Schannel) sous Windows Qt 5.12.
  */
 class HttpQuoteProvider : public IQuoteProvider
 {
@@ -25,19 +25,27 @@ class HttpQuoteProvider : public IQuoteProvider
 public:
     explicit HttpQuoteProvider(QObject *parent = nullptr);
 
-    void request(const QString &symbol, const QDate &from, const QDate &to) override;
+    void request(const QString &symbol,
+                 StockTimeframe timeframe = StockTimeframe::Days30,
+                 const QDate &from = QDate(),
+                 const QDate &to = QDate()) override;
 
     /**
-     * @brief Analyse une réponse JSON Yahoo Finance (/v8/finance/chart/) en liste de StockQuote.
-     *        Exposée en méthode statique pour permettre des tests unitaires déterministes hors ligne.
+     * @brief Analyse une réponse JSON Yahoo Finance (/v8/finance/chart/) en liste de StockQuote OHLC
+     *        et applique le découpage temporel exact pour les horizons courts (1h, 24h, 14j).
      */
     static QList<StockQuote> parseYahooChartJson(const QByteArray &payload,
                                                  const QString &fallbackSymbol,
+                                                 StockTimeframe timeframe = StockTimeframe::Days30,
                                                  const QDate &from = QDate(),
                                                  const QDate &to = QDate());
 
 private:
-    void requestViaCurl(const QString &cleanSymbol, const QUrl &url, const QDate &from, const QDate &to);
+    void requestViaCurl(const QString &cleanSymbol,
+                        StockTimeframe timeframe,
+                        const QUrl &url,
+                        const QDate &from,
+                        const QDate &to);
 
     QNetworkAccessManager *m_network = nullptr;
 };

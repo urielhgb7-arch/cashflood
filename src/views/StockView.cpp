@@ -1,6 +1,6 @@
 /**
  * @file StockView.cpp
- * @brief Implémentation soignée de la vue boursière avec courbe adaptative clair/sombre (B7).
+ * @brief Implémentation de la vue boursière multi-horizons (1h..Max) avec Courbe et Bougies OHLC (B7).
  * @author Groupe 08
  */
 
@@ -11,26 +11,70 @@
 #include "services/SettingsService.h"
 #include "services/StockService.h"
 
+#include <QtCharts/QAreaSeries>
+#include <QtCharts/QBarCategoryAxis>
+#include <QtCharts/QCandlestickSeries>
+#include <QtCharts/QCandlestickSet>
 #include <QtCharts/QCategoryAxis>
 #include <QtCharts/QChart>
 #include <QtCharts/QChartView>
 #include <QtCharts/QLineSeries>
 #include <QtCharts/QValueAxis>
 #include <QBrush>
+#include <QButtonGroup>
 #include <QColor>
 #include <QFont>
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QLabel>
+#include <QLinearGradient>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QPainter>
 #include <QPen>
 #include <QPushButton>
+#include <QStyle>
 #include <QTableView>
 #include <QVBoxLayout>
 #include <QVariant>
+
+namespace {
+
+/**
+ * @brief Agrège une série OHLC en au plus maxBuckets bougies afin de garder
+ *        un graphique en chandeliers toujours lisible quelle que soit la chronologie.
+ */
+QList<StockQuote> bucketCandles(const QList<StockQuote> &input, int maxBuckets)
+{
+    if (input.size() <= maxBuckets || maxBuckets <= 0) {
+        return input;
+    }
+
+    QList<StockQuote> out;
+    const int n = input.size();
+    for (int b = 0; b < maxBuckets; ++b) {
+        const int start = (b * n) / maxBuckets;
+        const int end = qMax(start + 1, ((b + 1) * n) / maxBuckets);
+        StockQuote agg = input.at(start);
+        double hi = agg.high;
+        double lo = agg.low;
+        for (int i = start + 1; i < end && i < n; ++i) {
+            const StockQuote &cur = input.at(i);
+            hi = qMax(hi, cur.high);
+            lo = qMin(lo, cur.low);
+            agg.close = cur.close;
+            agg.date = cur.date;
+            agg.timestamp = cur.timestamp;
+        }
+        agg.high = hi;
+        agg.low = lo;
+        out.append(agg);
+    }
+    return out;
+}
+
+} // namespace
 
 StockView::StockView(AppContext &context, QWidget *parent)
     : QWidget(parent)
@@ -38,101 +82,232 @@ StockView::StockView(AppContext &context, QWidget *parent)
 {
     auto *layout = new QVBoxLayout(this);
     layout->setContentsMargins(24, 20, 24, 20);
-    layout->setSpacing(14);
+    layout->setSpacing(12);
 
-    auto *title = new QLabel(QStringLiteral("Suivi boursier"), this);
+    // En-tête minimaliste
+    auto *headerRow = new QHBoxLayout();
+    auto *titleCol = new QVBoxLayout();
+    titleCol->setSpacing(2);
+    auto *title = new QLabel(QStringLiteral("Bourse"), this);
     title->setProperty("pageTitle", true);
-    auto *subtitle = new QLabel(QStringLiteral("Cotations réelles Yahoo Finance sur 3 mois avec repli automatique hors ligne."), this);
+    auto *subtitle = new QLabel(QStringLiteral("Cours en direct · vue simple ou chandeliers japonais."), this);
     subtitle->setProperty("pageSubtitle", true);
+    titleCol->addWidget(title);
+    titleCol->addWidget(subtitle);
 
-    auto *toolbarCard = new QFrame(this);
-    toolbarCard->setProperty("card", true);
-    auto *toolbar = new QHBoxLayout(toolbarCard);
-    toolbar->setContentsMargins(14, 10, 14, 10);
-    toolbar->setSpacing(8);
-
-    m_symbolEdit = new QLineEdit(toolbarCard);
-    m_symbolEdit->setPlaceholderText(QStringLiteral("Symbole Yahoo Finance (AAPL, MSFT, TSLA, MC.PA, BTC-USD)..."));
-    auto *addBtn = new QPushButton(QStringLiteral("Suivre"), toolbarCard);
+    m_symbolEdit = new QLineEdit(this);
+    m_symbolEdit->setPlaceholderText(QStringLiteral("Ajouter un symbole (TSLA, MC.PA, BTC-USD)..."));
+    m_symbolEdit->setFixedWidth(260);
+    auto *addBtn = new QPushButton(QStringLiteral("Suivre"), this);
     addBtn->setProperty("primary", true);
     addBtn->setCursor(Qt::PointingHandCursor);
-    auto *removeBtn = new QPushButton(QStringLiteral("Retirer"), toolbarCard);
-    removeBtn->setProperty("danger", true);
-    removeBtn->setCursor(Qt::PointingHandCursor);
-    auto *refreshBtn = new QPushButton(QStringLiteral("Actualiser"), toolbarCard);
-    refreshBtn->setCursor(Qt::PointingHandCursor);
 
-    toolbar->addWidget(m_symbolEdit, 1);
-    toolbar->addWidget(addBtn);
-    toolbar->addWidget(removeBtn);
-    toolbar->addWidget(refreshBtn);
-
-    m_statusLabel = new QLabel(QStringLiteral("Sélectionnez une valeur puis cliquez sur Actualiser."), this);
-    m_statusLabel->setProperty("muted", true);
+    headerRow->addLayout(titleCol, 1);
+    headerRow->addWidget(m_symbolEdit);
+    headerRow->addWidget(addBtn);
 
     auto *body = new QHBoxLayout();
     body->setSpacing(14);
-    m_symbolsList = new QListWidget(this);
-    m_symbolsList->setFixedWidth(165);
 
+    // --- Colonne gauche compacte : valeurs suivies ---
+    auto *leftCard = new QFrame(this);
+    leftCard->setProperty("card", true);
+    leftCard->setFixedWidth(185);
+    auto *leftLay = new QVBoxLayout(leftCard);
+    leftLay->setContentsMargins(10, 10, 10, 10);
+    leftLay->setSpacing(8);
+
+    auto *watchLabel = new QLabel(QStringLiteral("VALEURS SUIVIES"), leftCard);
+    watchLabel->setProperty("kpiTitle", true);
+
+    m_symbolsList = new QListWidget(leftCard);
+    m_symbolsList->setStyleSheet(QStringLiteral("border: none; background: transparent;"));
+    m_symbolsList->setCursor(Qt::PointingHandCursor);
+
+    auto *removeBtn = new QPushButton(QStringLiteral("Retirer"), leftCard);
+    removeBtn->setProperty("danger", true);
+    removeBtn->setCursor(Qt::PointingHandCursor);
+
+    leftLay->addWidget(watchLabel);
+    leftLay->addWidget(m_symbolsList, 1);
+    leftLay->addWidget(removeBtn);
+
+    // --- Colonne droite : fiche titre + contrôles Look/Chronologie + Grand graphique ---
     auto *rightPane = new QVBoxLayout();
-    rightPane->setSpacing(14);
+    rightPane->setSpacing(10);
 
     auto *chartCard = new QFrame(this);
     chartCard->setProperty("card", true);
     auto *chartCardLay = new QVBoxLayout(chartCard);
-    chartCardLay->setContentsMargins(10, 10, 10, 10);
+    chartCardLay->setContentsMargins(16, 14, 16, 12);
+    chartCardLay->setSpacing(10);
 
+    // Ligne 1 : Symbole, Cours actuel, Variation + Sélecteur de look (Courbe / Bougies)
+    auto *topBar = new QHBoxLayout();
+    topBar->setSpacing(10);
+
+    m_symbolHeaderLabel = new QLabel(QStringLiteral("—"), chartCard);
+    m_symbolHeaderLabel->setStyleSheet(QStringLiteral("font-size: 20px; font-weight: 700; background: transparent;"));
+
+    m_priceLabel = new QLabel(QStringLiteral("—"), chartCard);
+    m_priceLabel->setStyleSheet(QStringLiteral("font-size: 20px; font-weight: 700; background: transparent;"));
+
+    m_changePill = new QLabel(QStringLiteral("0.00 %"), chartCard);
+    m_changePill->setProperty("badge", QStringLiteral("neutral"));
+
+    m_styleGroup = new QButtonGroup(this);
+    m_styleGroup->setExclusive(true);
+
+    auto *lineBtn = new QPushButton(QStringLiteral("Courbe"), chartCard);
+    lineBtn->setCheckable(true);
+    lineBtn->setProperty("segment", true);
+    lineBtn->setCursor(Qt::PointingHandCursor);
+
+    auto *candleBtn = new QPushButton(QStringLiteral("Bougies"), chartCard);
+    candleBtn->setCheckable(true);
+    candleBtn->setChecked(true);
+    candleBtn->setProperty("segment", true);
+    candleBtn->setCursor(Qt::PointingHandCursor);
+
+    m_styleGroup->addButton(lineBtn, static_cast<int>(StockChartStyle::Line));
+    m_styleGroup->addButton(candleBtn, static_cast<int>(StockChartStyle::Candlestick));
+
+    auto *refreshBtn = new QPushButton(QStringLiteral("Actualiser"), chartCard);
+    refreshBtn->setCursor(Qt::PointingHandCursor);
+
+    topBar->addWidget(m_symbolHeaderLabel);
+    topBar->addWidget(m_priceLabel);
+    topBar->addWidget(m_changePill);
+    topBar->addStretch();
+    topBar->addWidget(lineBtn);
+    topBar->addWidget(candleBtn);
+    topBar->addWidget(refreshBtn);
+
+    // Ligne 2 : Barre chronologique complète (1h, 24h, 1 sem, 14j, 30j, 1 an, 5 ans, Max)
+    auto *tfBar = new QHBoxLayout();
+    tfBar->setSpacing(6);
+    m_timeframeGroup = new QButtonGroup(this);
+    m_timeframeGroup->setExclusive(true);
+
+    struct TimeframeOption {
+        const char *label;
+        StockTimeframe tf;
+    };
+    const TimeframeOption options[] = {
+        {"1h", StockTimeframe::Hour1},
+        {"24h", StockTimeframe::Hours24},
+        {"1 sem.", StockTimeframe::Week1},
+        {"14 j", StockTimeframe::Days14},
+        {"30 j", StockTimeframe::Days30},
+        {"1 an", StockTimeframe::Year1},
+        {"5 ans", StockTimeframe::Years5},
+        {"Max", StockTimeframe::Max}
+    };
+
+    for (const TimeframeOption &opt : options) {
+        auto *btn = new QPushButton(QString::fromUtf8(opt.label), chartCard);
+        btn->setCheckable(true);
+        btn->setProperty("segment", true);
+        btn->setCursor(Qt::PointingHandCursor);
+        if (opt.tf == m_timeframe) {
+            btn->setChecked(true);
+        }
+        m_timeframeGroup->addButton(btn, static_cast<int>(opt.tf));
+        tfBar->addWidget(btn);
+    }
+    tfBar->addStretch();
+
+    m_toggleTableBtn = new QPushButton(QStringLiteral("Historique ▾"), chartCard);
+    m_toggleTableBtn->setCheckable(true);
+    m_toggleTableBtn->setProperty("segment", true);
+    m_toggleTableBtn->setCursor(Qt::PointingHandCursor);
+    tfBar->addWidget(m_toggleTableBtn);
+
+    // Graphique principal
     m_chart = new QtCharts::QChart();
     m_chart->legend()->hide();
     m_chart->setBackgroundVisible(false);
-    QFont titleFont;
-    titleFont.setPointSize(11);
-    titleFont.setBold(true);
-    m_chart->setTitleFont(titleFont);
+    m_chart->setMargins(QMargins(4, 6, 4, 4));
     m_chartView = new QtCharts::QChartView(m_chart, chartCard);
     m_chartView->setRenderHint(QPainter::Antialiasing, true);
     m_chartView->setStyleSheet(QStringLiteral("background: transparent; border: none;"));
-    chartCardLay->addWidget(m_chartView);
 
+    m_statusLabel = new QLabel(QStringLiteral("Survolez le graphique pour inspecter une séance."), chartCard);
+    m_statusLabel->setProperty("muted", true);
+
+    chartCardLay->addLayout(topBar);
+    chartCardLay->addLayout(tfBar);
+    chartCardLay->addWidget(m_chartView, 1);
+    chartCardLay->addWidget(m_statusLabel);
+
+    // Tableau historique masqué par défaut (divulgation progressive pour alléger l'interface)
     m_quoteModel = new QuoteTableModel(this);
     m_table = new QTableView(this);
     m_table->setModel(m_quoteModel);
     m_table->setAlternatingRowColors(true);
     m_table->setShowGrid(false);
     m_table->verticalHeader()->setVisible(false);
-    m_table->verticalHeader()->setDefaultSectionSize(34);
+    m_table->verticalHeader()->setDefaultSectionSize(32);
     m_table->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+    m_table->setMaximumHeight(190);
+    m_table->setVisible(false);
 
-    rightPane->addWidget(chartCard, 2);
-    rightPane->addWidget(m_table, 1);
+    rightPane->addWidget(chartCard, 1);
+    rightPane->addWidget(m_table);
 
-    body->addWidget(m_symbolsList);
+    body->addWidget(leftCard);
     body->addLayout(rightPane, 1);
 
-    layout->addWidget(title);
-    layout->addWidget(subtitle);
-    layout->addWidget(toolbarCard);
-    layout->addWidget(m_statusLabel);
+    layout->addLayout(headerRow);
     layout->addLayout(body, 1);
 
     connect(addBtn, &QPushButton::clicked, this, &StockView::onAddSymbol);
     connect(m_symbolEdit, &QLineEdit::returnPressed, this, &StockView::onAddSymbol);
     connect(removeBtn, &QPushButton::clicked, this, &StockView::onRemoveSymbol);
     connect(refreshBtn, &QPushButton::clicked, this, &StockView::onRefreshSelected);
+    connect(m_toggleTableBtn, &QPushButton::toggled, this, [this](bool visible) {
+        m_table->setVisible(visible);
+        m_toggleTableBtn->setText(visible ? QStringLiteral("Historique ▴")
+                                          : QStringLiteral("Historique ▾"));
+    });
+
+    connect(m_styleGroup, qOverload<int>(&QButtonGroup::buttonClicked), this, [this](int id) {
+        m_chartStyle = static_cast<StockChartStyle>(id);
+        const QString sym = currentSymbol();
+        if (!sym.isEmpty()) {
+            displaySymbolQuotes(sym);
+        }
+    });
+
+    connect(m_timeframeGroup, qOverload<int>(&QButtonGroup::buttonClicked), this, [this](int id) {
+        m_timeframe = static_cast<StockTimeframe>(id);
+        const QString sym = currentSymbol();
+        if (sym.isEmpty()) {
+            return;
+        }
+        if (m_context.stocks().quotes(sym, m_timeframe).isEmpty()) {
+            m_statusLabel->setText(QStringLiteral("Chargement de %1...").arg(sym));
+            m_context.stocks().refresh(sym, m_timeframe);
+        } else {
+            displaySymbolQuotes(sym);
+        }
+    });
+
     connect(m_symbolsList, &QListWidget::currentTextChanged, this, [this](const QString &sym) {
         if (!sym.isEmpty()) {
             displaySymbolQuotes(sym);
-            if (m_context.stocks().quotes(sym).isEmpty()) {
-                m_context.stocks().refresh(sym);
+            if (m_context.stocks().quotes(sym, m_timeframe).isEmpty()) {
+                m_context.stocks().refresh(sym, m_timeframe);
             }
         }
     });
+
     connect(&m_context.stocks(), &StockService::quotesUpdated, this, &StockView::onQuotesUpdated);
     connect(&m_context.stocks(), &StockService::refreshFailed, this, &StockView::onRefreshFailed);
     connect(&m_context.settings(), &SettingsService::themeModeChanged, this, [this]() {
-        if (const QListWidgetItem *item = m_symbolsList->currentItem()) {
-            displaySymbolQuotes(item->text());
+        const QString sym = currentSymbol();
+        if (!sym.isEmpty()) {
+            displaySymbolQuotes(sym);
         }
     });
 
@@ -148,51 +323,46 @@ void StockView::onAddSymbol()
     if (m_context.stocks().addSymbol(sym)) {
         m_symbolEdit->clear();
         reloadSymbolsList();
-        m_context.stocks().refresh(sym);
+        const QList<QListWidgetItem *> found = m_symbolsList->findItems(sym, Qt::MatchExactly);
+        if (!found.isEmpty()) {
+            m_symbolsList->setCurrentItem(found.first());
+        }
     }
 }
 
 void StockView::onRemoveSymbol()
 {
-    const QListWidgetItem *item = m_symbolsList->currentItem();
-    if (item == nullptr) {
+    const QString sym = currentSymbol();
+    if (sym.isEmpty()) {
         return;
     }
-    if (m_context.stocks().removeSymbol(item->text())) {
+    if (m_context.stocks().removeSymbol(sym)) {
         reloadSymbolsList();
     }
 }
 
 void StockView::onRefreshSelected()
 {
-    const QListWidgetItem *item = m_symbolsList->currentItem();
-    if (item == nullptr) {
+    const QString sym = currentSymbol();
+    if (sym.isEmpty()) {
         return;
     }
-    m_statusLabel->setText(QStringLiteral("Actualisation en direct de %1...").arg(item->text()));
-    m_context.stocks().refresh(item->text());
+    m_statusLabel->setText(QStringLiteral("Actualisation en direct de %1...").arg(sym));
+    m_context.stocks().refresh(sym, m_timeframe);
 }
 
-void StockView::onQuotesUpdated(const QString &symbol)
+void StockView::onQuotesUpdated(const QString &symbol, StockTimeframe timeframe)
 {
-    const QListWidgetItem *item = m_symbolsList->currentItem();
-    if (item != nullptr && item->text().compare(symbol, Qt::CaseInsensitive) == 0) {
+    if (timeframe == m_timeframe && currentSymbol().compare(symbol, Qt::CaseInsensitive) == 0) {
         displaySymbolQuotes(symbol);
-        const QList<StockQuote> list = m_context.stocks().quotes(symbol);
-        if (!list.isEmpty()) {
-            m_statusLabel->setText(
-                QStringLiteral("%1 — Dernier cours : %2 (%3) · %4 séances chargées")
-                    .arg(symbol)
-                    .arg(QString::number(list.last().close, 'f', 2))
-                    .arg(list.last().date.toString(QStringLiteral("dd/MM/yyyy")))
-                    .arg(list.size()));
-        }
     }
 }
 
-void StockView::onRefreshFailed(const QString &symbol, const QString &message)
+void StockView::onRefreshFailed(const QString &symbol, StockTimeframe timeframe, const QString &message)
 {
-    m_statusLabel->setText(QStringLiteral("Mode hors ligne (%1) : %2").arg(symbol, message));
+    if (timeframe == m_timeframe && currentSymbol().compare(symbol, Qt::CaseInsensitive) == 0) {
+        m_statusLabel->setText(QStringLiteral("Mode local (%1) : %2").arg(symbol, message));
+    }
 }
 
 void StockView::reloadSymbolsList()
@@ -206,30 +376,78 @@ void StockView::reloadSymbolsList()
     }
 }
 
+QString StockView::currentSymbol() const
+{
+    const QListWidgetItem *item = m_symbolsList->currentItem();
+    return item ? item->text() : QString();
+}
+
 void StockView::displaySymbolQuotes(const QString &symbol)
 {
-    const QList<StockQuote> list = m_context.stocks().quotes(symbol);
+    const QList<StockQuote> list = m_context.stocks().quotes(symbol, m_timeframe);
     m_quoteModel->setQuotes(list);
+    updateQuoteHeader(symbol, list);
 
     const bool dark = (m_context.settings().themeMode() == ThemeMode::Dark);
-    const QColor titleCol = dark ? QColor(QStringLiteral("#E2E8F0")) : QColor(QStringLiteral("#18181B"));
-    const QColor labelCol = dark ? QColor(QStringLiteral("#94A3B8")) : QColor(QStringLiteral("#71717A"));
-    const QColor gridCol = dark ? QColor(QStringLiteral("#1F2937")) : QColor(QStringLiteral("#E4E4E7"));
-    const QColor lineCol = dark ? QColor(QStringLiteral("#38BDF8")) : QColor(QStringLiteral("#0284C7"));
-
     m_chart->removeAllSeries();
     for (QtCharts::QAbstractAxis *axis : m_chart->axes()) {
         m_chart->removeAxis(axis);
     }
-    m_chart->setTitle(QStringLiteral("Cours de clôture — %1").arg(symbol));
-    m_chart->setTitleBrush(QBrush(titleCol));
 
     if (list.isEmpty()) {
         return;
     }
 
-    auto *series = new QtCharts::QLineSeries(m_chart);
-    series->setPen(QPen(lineCol, 2.5));
+    if (m_chartStyle == StockChartStyle::Candlestick) {
+        renderCandlestickChart(list, dark);
+    } else {
+        renderLineChart(list, dark);
+    }
+}
+
+void StockView::updateQuoteHeader(const QString &symbol, const QList<StockQuote> &list)
+{
+    m_symbolHeaderLabel->setText(symbol);
+    if (list.isEmpty()) {
+        m_priceLabel->setText(QStringLiteral("—"));
+        m_changePill->setText(QStringLiteral("—"));
+        m_changePill->setProperty("badge", QStringLiteral("neutral"));
+        m_changePill->style()->unpolish(m_changePill);
+        m_changePill->style()->polish(m_changePill);
+        return;
+    }
+
+    const double firstOpen = (list.first().open > 0.0) ? list.first().open : list.first().close;
+    const double lastClose = list.last().close;
+    const double pct = (firstOpen > 0.0) ? ((lastClose - firstOpen) / firstOpen * 100.0) : 0.0;
+    const QString sign = (pct >= 0.0) ? QStringLiteral("+") : QString();
+
+    m_priceLabel->setText(QString::number(lastClose, 'f', 2));
+    m_changePill->setText(QStringLiteral("%1%2 %").arg(sign, QString::number(pct, 'f', 2)));
+    m_changePill->setProperty("badge", pct >= 0.0 ? QStringLiteral("up") : QStringLiteral("down"));
+    m_changePill->style()->unpolish(m_changePill);
+    m_changePill->style()->polish(m_changePill);
+
+    m_statusLabel->setText(
+        QStringLiteral("%1 points · Dernière séance : %2 · Clôture %3")
+            .arg(list.size())
+            .arg(formatAxisLabel(list.last()))
+            .arg(QString::number(lastClose, 'f', 2)));
+}
+
+void StockView::renderLineChart(const QList<StockQuote> &list, bool dark)
+{
+    const QColor labelCol = dark ? QColor(QStringLiteral("#94A3B8")) : QColor(QStringLiteral("#71717A"));
+    const QColor gridCol = dark ? QColor(QStringLiteral("#1F2937")) : QColor(QStringLiteral("#E4E4E7"));
+
+    const double firstVal = list.first().close;
+    const double lastVal = list.last().close;
+    const bool isUp = (lastVal >= firstVal);
+    const QColor trendCol = isUp
+                                ? QColor(dark ? QStringLiteral("#34D399") : QStringLiteral("#059669"))
+                                : QColor(dark ? QStringLiteral("#F87171") : QColor(QStringLiteral("#DC2626")));
+
+    auto *lineSeries = new QtCharts::QLineSeries(m_chart);
     auto *axisX = new QtCharts::QCategoryAxis(m_chart);
     auto *axisY = new QtCharts::QValueAxis(m_chart);
 
@@ -239,23 +457,103 @@ void StockView::displaySymbolQuotes(const QString &symbol)
 
     for (int i = 0; i < list.size(); ++i) {
         const StockQuote &q = list.at(i);
-        series->append(i, q.close);
+        lineSeries->append(i, q.close);
         if (i % labelStep == 0 || i == list.size() - 1) {
-            axisX->append(q.date.toString(QStringLiteral("dd/MM")), i);
+            axisX->append(formatAxisLabel(q), i);
         }
-        if (q.close < minClose) {
-            minClose = q.close;
-        }
-        if (q.close > maxClose) {
-            maxClose = q.close;
-        }
+        minClose = qMin(minClose, q.close);
+        maxClose = qMax(maxClose, q.close);
     }
 
-    const double pad = (maxClose == minClose) ? 5.0 : ((maxClose - minClose) * 0.1);
+    auto *areaSeries = new QtCharts::QAreaSeries(lineSeries);
+    areaSeries->setPen(QPen(trendCol, 2.3));
+    QLinearGradient fillGrad(0, 0, 0, 1);
+    fillGrad.setCoordinateMode(QGradient::ObjectBoundingMode);
+    QColor topFill = trendCol;
+    topFill.setAlpha(70);
+    QColor botFill = trendCol;
+    botFill.setAlpha(4);
+    fillGrad.setColorAt(0.0, topFill);
+    fillGrad.setColorAt(1.0, botFill);
+    areaSeries->setBrush(fillGrad);
+
+    const double pad = (maxClose == minClose) ? 2.0 : ((maxClose - minClose) * 0.12);
     axisX->setRange(0, list.size() > 1 ? (list.size() - 1) : 1);
     axisY->setRange(minClose - pad, maxClose + pad);
     axisX->setLabelsColor(labelCol);
     axisX->setGridLineColor(gridCol);
+    axisX->setLinePenColor(gridCol);
+    axisY->setLabelsColor(labelCol);
+    axisY->setGridLineColor(gridCol);
+    axisY->setLinePenColor(gridCol);
+
+    m_chart->addSeries(areaSeries);
+    m_chart->addAxis(axisX, Qt::AlignBottom);
+    m_chart->addAxis(axisY, Qt::AlignLeft);
+    areaSeries->attachAxis(axisX);
+    areaSeries->attachAxis(axisY);
+}
+
+void StockView::renderCandlestickChart(const QList<StockQuote> &list, bool dark)
+{
+    const QColor labelCol = dark ? QColor(QStringLiteral("#94A3B8")) : QColor(QStringLiteral("#71717A"));
+    const QColor gridCol = dark ? QColor(QStringLiteral("#1F2937")) : QColor(QStringLiteral("#E4E4E7"));
+    const QColor upCol(dark ? QStringLiteral("#34D399") : QColor(QStringLiteral("#10B981")));
+    const QColor downCol(dark ? QStringLiteral("#F87171") : QColor(QStringLiteral("#EF4444")));
+
+    // Agrège en ~36 bougies max pour garder des chandeliers nets et sans surcharge visuelle
+    const QList<StockQuote> candles = bucketCandles(list, 36);
+
+    auto *series = new QtCharts::QCandlestickSeries(m_chart);
+    series->setIncreasingColor(upCol);
+    series->setDecreasingColor(downCol);
+    series->setBodyOutlineVisible(false);
+    series->setCapsVisible(false);
+    series->setBodyWidth(0.62);
+    series->setPen(QPen(dark ? QColor(QStringLiteral("#94A3B8")) : QColor(QStringLiteral("#64748B")), 1.2));
+
+    QStringList categories;
+    categories.reserve(candles.size());
+    double minLow = candles.first().low;
+    double maxHigh = candles.first().high;
+    const int labelStep = qMax(1, candles.size() / 6);
+
+    for (int i = 0; i < candles.size(); ++i) {
+        const StockQuote &q = candles.at(i);
+        auto *set = new QtCharts::QCandlestickSet(q.open, q.high, q.low, q.close, i, series);
+        const QString timeStr = formatAxisLabel(q);
+        connect(set, &QtCharts::QCandlestickSet::hovered, this, [this, q, timeStr](bool on) {
+            if (on) {
+                m_statusLabel->setText(
+                    QStringLiteral("%1  ·  Ouv : %2  |  Haut : %3  |  Bas : %4  |  Clôt : %5")
+                        .arg(timeStr)
+                        .arg(QString::number(q.open, 'f', 2))
+                        .arg(QString::number(q.high, 'f', 2))
+                        .arg(QString::number(q.low, 'f', 2))
+                        .arg(QString::number(q.close, 'f', 2)));
+            }
+        });
+        series->append(set);
+
+        // Chaînes d'espaces uniques pour masquer les étiquettes intermédiaires dans QBarCategoryAxis
+        const QString catLabel = (i % labelStep == 0 || i == candles.size() - 1)
+                                     ? timeStr
+                                     : QString(i + 1, QLatin1Char(' '));
+        categories.append(catLabel);
+
+        minLow = qMin(minLow, q.low);
+        maxHigh = qMax(maxHigh, q.high);
+    }
+
+    auto *axisX = new QtCharts::QBarCategoryAxis(m_chart);
+    axisX->append(categories);
+    auto *axisY = new QtCharts::QValueAxis(m_chart);
+
+    const double pad = (maxHigh == minLow) ? 2.0 : ((maxHigh - minLow) * 0.12);
+    axisY->setRange(minLow - pad, maxHigh + pad);
+
+    axisX->setLabelsColor(labelCol);
+    axisX->setGridLineVisible(false);
     axisX->setLinePenColor(gridCol);
     axisY->setLabelsColor(labelCol);
     axisY->setGridLineColor(gridCol);
@@ -266,4 +564,26 @@ void StockView::displaySymbolQuotes(const QString &symbol)
     m_chart->addAxis(axisY, Qt::AlignLeft);
     series->attachAxis(axisX);
     series->attachAxis(axisY);
+}
+
+QString StockView::formatAxisLabel(const StockQuote &q) const
+{
+    if (!q.timestamp.isValid()) {
+        return q.date.toString(QStringLiteral("dd/MM/yy"));
+    }
+    switch (m_timeframe) {
+    case StockTimeframe::Hour1:
+    case StockTimeframe::Hours24:
+        return q.timestamp.toString(QStringLiteral("HH:mm"));
+    case StockTimeframe::Week1:
+    case StockTimeframe::Days14:
+        return q.timestamp.toString(QStringLiteral("dd/MM HH:mm"));
+    case StockTimeframe::Days30:
+    case StockTimeframe::Year1:
+        return q.timestamp.toString(QStringLiteral("dd/MM/yy"));
+    case StockTimeframe::Years5:
+    case StockTimeframe::Max:
+        return q.timestamp.toString(QStringLiteral("MM/yyyy"));
+    }
+    return q.date.toString(QStringLiteral("dd/MM/yy"));
 }

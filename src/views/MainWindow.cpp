@@ -1,6 +1,6 @@
 /**
  * @file MainWindow.cpp
- * @brief Implémentation de la fenêtre principale Ca$hfl00d avec sidebar fintech et bascule thème en 1 clic.
+ * @brief Implémentation de la fenêtre principale Ca$hfl00d avec interrupteur switch clair/sombre.
  * @author Groupe 08
  */
 
@@ -25,6 +25,7 @@
 #include "views/StockView.h"
 #include "views/TagManagerDialog.h"
 #include "views/ThemeManager.h"
+#include "views/ThemeSwitch.h"
 #include "views/TransactionDialog.h"
 #include "views/TransactionView.h"
 #include "views/UiIcons.h"
@@ -51,11 +52,10 @@ MainWindow::MainWindow(AppContext &context, QWidget *parent)
     , m_context(context)
     , m_themeManager(new ThemeManager(context.settings(), this))
 {
-    setWindowTitle(QStringLiteral("%1 — Gestion financière personnelle")
-                       .arg(AppInfo::displayName()));
+    setWindowTitle(AppInfo::displayName());
     setWindowIcon(QIcon(QStringLiteral(":/icons/app_icon.png")));
     resize(1240, 780);
-    setMinimumSize(980, 620);
+    setMinimumSize(960, 600);
 
     // Application immédiate du thème persisté (clair ou sombre)
     const ThemeMode initialMode = m_context.settings().themeMode();
@@ -65,21 +65,19 @@ MainWindow::MainWindow(AppContext &context, QWidget *parent)
     setupMenus();
     updateThemeChrome(initialMode);
 
+    // Barre d'état allégée : ne s'affiche pas en permanence pour garder une fenêtre épurée
+    statusBar()->hide();
+
     connect(&m_context.settings(), &SettingsService::themeModeChanged,
             this, &MainWindow::updateThemeChrome);
     connect(&m_context.budgets(), &BudgetService::budgetExceeded,
             this, &MainWindow::showBudgetAlert);
     connect(&m_context.accounts(), &AccountService::accountsChanged,
-            this, &MainWindow::updateStatusAndBalance);
+            this, &MainWindow::updateSidebarBalance);
     connect(&m_context, &AppContext::dataReset,
-            this, &MainWindow::updateStatusAndBalance);
-    connect(&m_context.recurrences(), &RecurrenceService::transactionsGenerated,
-            this, [this](int count) {
-                statusBar()->showMessage(
-                    QStringLiteral("%1 transaction(s) récurrente(s) générée(s).").arg(count), 6000);
-            });
+            this, &MainWindow::updateSidebarBalance);
 
-    updateStatusAndBalance();
+    updateSidebarBalance();
 }
 
 void MainWindow::navigateToPage(int index)
@@ -96,47 +94,37 @@ void MainWindow::setupNavigation()
     rootLayout->setContentsMargins(0, 0, 0, 0);
     rootLayout->setSpacing(0);
 
-    // --- Barre latérale structurée (logo, CTA rapide, navigation icônée, solde, toggle thème) ---
+    // --- Barre latérale structurée (logo, CTA rapide, navigation, solde, switch thème) ---
     auto *sidebar = new QFrame(central);
     sidebar->setObjectName(QStringLiteral("sidebar"));
-    sidebar->setFixedWidth(238);
+    sidebar->setFixedWidth(232);
 
     auto *sideLayout = new QVBoxLayout(sidebar);
     sideLayout->setContentsMargins(12, 16, 12, 14);
     sideLayout->setSpacing(12);
 
-    // En-tête de marque (icône + titre + sous-titre)
     auto *brandRow = new QHBoxLayout();
     brandRow->setContentsMargins(6, 0, 6, 4);
     brandRow->setSpacing(10);
 
     auto *logoLabel = new QLabel(sidebar);
     logoLabel->setPixmap(QPixmap(QStringLiteral(":/icons/app_icon.png"))
-                             .scaled(34, 34, Qt::KeepAspectRatio, Qt::SmoothTransformation));
-    logoLabel->setFixedSize(34, 34);
+                             .scaled(32, 32, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+    logoLabel->setFixedSize(32, 32);
     logoLabel->setStyleSheet(QStringLiteral("background: transparent;"));
 
-    auto *brandTextCol = new QVBoxLayout();
-    brandTextCol->setContentsMargins(0, 0, 0, 0);
-    brandTextCol->setSpacing(1);
     auto *brandTitle = new QLabel(AppInfo::displayName(), sidebar);
     brandTitle->setObjectName(QStringLiteral("brandTitle"));
-    auto *brandSub = new QLabel(QStringLiteral("Finances personnelles"), sidebar);
-    brandSub->setObjectName(QStringLiteral("brandSubtitle"));
-    brandTextCol->addWidget(brandTitle);
-    brandTextCol->addWidget(brandSub);
 
     brandRow->addWidget(logoLabel);
-    brandRow->addLayout(brandTextCol, 1);
+    brandRow->addWidget(brandTitle, 1);
 
-    // Bouton d'action rapide accessible depuis n'importe quel écran
     auto *quickAddBtn = new QPushButton(QStringLiteral("  Nouvelle transaction"), sidebar);
     quickAddBtn->setProperty("primary", true);
     quickAddBtn->setIcon(UiIcons::icon(UiIcons::Kind::Plus, QColor(Qt::white), 16));
     quickAddBtn->setCursor(Qt::PointingHandCursor);
     connect(quickAddBtn, &QPushButton::clicked, this, &MainWindow::onQuickAddTransaction);
 
-    // Liste de navigation principale (8 écrans)
     m_navList = new QListWidget(sidebar);
     m_navList->setObjectName(QStringLiteral("navList"));
     m_navList->setIconSize(QSize(18, 18));
@@ -153,33 +141,30 @@ void MainWindow::setupNavigation()
         QStringLiteral("Bourse")
     });
 
-    // Carte récapitulative du solde consolidé toujours visible
     auto *balanceCard = new QFrame(sidebar);
     balanceCard->setObjectName(QStringLiteral("sidebarBalanceCard"));
     auto *balLayout = new QVBoxLayout(balanceCard);
     balLayout->setContentsMargins(12, 10, 12, 10);
     balLayout->setSpacing(2);
-    auto *balTitle = new QLabel(QStringLiteral("SOLDE CONSOLIDÉ"), balanceCard);
+    auto *balTitle = new QLabel(QStringLiteral("SOLDE TOTAL"), balanceCard);
     balTitle->setObjectName(QStringLiteral("sidebarBalanceLabel"));
     m_sidebarBalanceValue = new QLabel(QStringLiteral("0 XOF"), balanceCard);
     m_sidebarBalanceValue->setObjectName(QStringLiteral("sidebarBalanceValue"));
     balLayout->addWidget(balTitle);
     balLayout->addWidget(m_sidebarBalanceValue);
 
-    // Bouton de bascule instantanée Mode sombre / Mode clair en bas de la barre latérale
-    m_themeToggleBtn = new QPushButton(sidebar);
-    m_themeToggleBtn->setObjectName(QStringLiteral("themeToggleBtn"));
-    m_themeToggleBtn->setIconSize(QSize(18, 18));
-    m_themeToggleBtn->setCursor(Qt::PointingHandCursor);
-    connect(m_themeToggleBtn, &QPushButton::clicked, m_themeManager, &ThemeManager::toggle);
+    // Interrupteur switch tactile clair/sombre en bas de la barre latérale
+    m_themeSwitch = new ThemeSwitch(sidebar);
+    connect(m_themeSwitch, &QAbstractButton::toggled, this, [this](bool dark) {
+        m_context.settings().setThemeMode(dark ? ThemeMode::Dark : ThemeMode::Light);
+    });
 
     sideLayout->addLayout(brandRow);
     sideLayout->addWidget(quickAddBtn);
     sideLayout->addWidget(m_navList, 1);
     sideLayout->addWidget(balanceCard);
-    sideLayout->addWidget(m_themeToggleBtn);
+    sideLayout->addWidget(m_themeSwitch);
 
-    // --- Pile de vues principales ---
     m_stack = new QStackedWidget(central);
     auto *dashboard = new DashboardView(m_context, m_stack);
     connect(dashboard, &DashboardView::requestAddTransaction, this, &MainWindow::onQuickAddTransaction);
@@ -242,7 +227,9 @@ void MainWindow::setupMenus()
     QAction *genRecAct = toolsMenu->addAction(QStringLiteral("Générer les échéances dues"));
     connect(genRecAct, &QAction::triggered, this, [this]() {
         const int n = m_context.recurrences().generateDue(QDate::currentDate());
-        statusBar()->showMessage(QStringLiteral("%1 échéance(s) générée(s).").arg(n), 5000);
+        QMessageBox::information(this,
+                                 QStringLiteral("Échéances"),
+                                 QStringLiteral("%1 échéance(s) générée(s).").arg(n));
     });
 
     toolsMenu->addSeparator();
@@ -301,7 +288,6 @@ void MainWindow::showBudgetAlert(int budgetId)
                             .arg(st.budget.name,
                                  AppInfo::formatAmount(st.spent),
                                  AppInfo::formatAmount(st.budget.limitAmount));
-    statusBar()->showMessage(msg, 8000);
     QMessageBox::warning(this, QStringLiteral("Alerte de budget"), msg);
 }
 
@@ -322,9 +308,7 @@ void MainWindow::onResetRequested()
 
     if (!m_context.resetAllData()) {
         QMessageBox::critical(this, QStringLiteral("Erreur"), m_context.lastError());
-        return;
     }
-    statusBar()->showMessage(QStringLiteral("Toutes les données ont été réinitialisées."), 5000);
 }
 
 void MainWindow::onLoadDemoRequested()
@@ -339,20 +323,14 @@ void MainWindow::onLoadDemoRequested()
 
     if (!m_context.resetAllData() || !m_context.loadDemoData()) {
         QMessageBox::critical(this, QStringLiteral("Erreur"), m_context.lastError());
-        return;
     }
-    statusBar()->showMessage(QStringLiteral("Données de démonstration chargées."), 5000);
 }
 
-void MainWindow::updateStatusAndBalance()
+void MainWindow::updateSidebarBalance()
 {
-    const QString formatted = AppInfo::formatAmount(m_context.accounts().totalBalance());
     if (m_sidebarBalanceValue != nullptr) {
-        m_sidebarBalanceValue->setText(formatted);
+        m_sidebarBalanceValue->setText(AppInfo::formatAmount(m_context.accounts().totalBalance()));
     }
-    const int accCount = m_context.accounts().findAll().size();
-    statusBar()->showMessage(
-        QStringLiteral("%1 compte(s) · Solde consolidé : %2").arg(accCount).arg(formatted));
 }
 
 void MainWindow::updateThemeChrome(ThemeMode mode)
@@ -375,13 +353,7 @@ void MainWindow::updateThemeChrome(ThemeMode mode)
         m_navList->item(i)->setIcon(UiIcons::icon(navKinds[i], iconColor, 18));
     }
 
-    if (m_themeToggleBtn != nullptr) {
-        if (isDark) {
-            m_themeToggleBtn->setText(QStringLiteral("  Passer en mode clair"));
-            m_themeToggleBtn->setIcon(UiIcons::icon(UiIcons::Kind::Sun, QColor(QStringLiteral("#FBBF24")), 18));
-        } else {
-            m_themeToggleBtn->setText(QStringLiteral("  Passer en mode sombre"));
-            m_themeToggleBtn->setIcon(UiIcons::icon(UiIcons::Kind::Moon, QColor(QStringLiteral("#334155")), 18));
-        }
+    if (m_themeSwitch != nullptr) {
+        m_themeSwitch->setDarkChecked(isDark, true);
     }
 }

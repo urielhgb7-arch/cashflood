@@ -1,6 +1,6 @@
 /**
  * @file MainWindow.h
- * @brief Fenêtre principale de Ca$hfl00d : sidebar moderne, bascule clair/sombre en 1 clic, menus et alertes.
+ * @brief Fenêtre principale de Ca$hfl00d : sidebar épurée, interrupteur clair/sombre, menus et alertes.
  * @author Groupe 08
  */
 
@@ -14,13 +14,13 @@
 class AppContext;
 class QLabel;
 class QListWidget;
-class QPushButton;
 class QStackedWidget;
 class ThemeManager;
+class ThemeSwitch;
 
 /**
- * @brief Orchestre les 8 vues principales, la barre latérale brandée, le sélecteur de thème
- *        en un clic, les menus, la barre d'état, les alertes budgétaires et la réinitialisation (F6).
+ * @brief Orchestre les 8 vues principales, la barre latérale brandée, l'interrupteur de thème
+ *        clair/sombre, les menus, les alertes budgétaires et la réinitialisation (F6).
  */
 class MainWindow : public QMainWindow
 {
@@ -37,7 +37,7 @@ private slots:
     void showBudgetAlert(int budgetId);
     void onResetRequested();
     void onLoadDemoRequested();
-    void updateStatusAndBalance();
+    void updateSidebarBalance();
     void updateThemeChrome(ThemeMode mode);
 
 private:
@@ -49,7 +49,7 @@ private:
     QListWidget *m_navList = nullptr;
     QStackedWidget *m_stack = nullptr;
     QLabel *m_sidebarBalanceValue = nullptr;
-    QPushButton *m_themeToggleBtn = nullptr;
+    ThemeSwitch *m_themeSwitch = nullptr;
 };
 
 #endif // CASHFLOOD_VIEWS_MAINWINDOW_H

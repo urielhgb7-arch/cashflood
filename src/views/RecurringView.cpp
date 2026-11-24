@@ -78,6 +78,15 @@ RecurringView::RecurringView(AppContext &context, QWidget *parent)
     connect(deleteBtn, &QPushButton::clicked, this, &RecurringView::onDelete);
     connect(generateBtn, &QPushButton::clicked, this, &RecurringView::onGenerateDue);
     connect(m_table, &QTableView::doubleClicked, this, &RecurringView::onEdit);
+
+    auto syncSelection = [this, editBtn, deleteBtn]() {
+        const bool hasSel = m_table->currentIndex().isValid();
+        editBtn->setEnabled(hasSel);
+        deleteBtn->setEnabled(hasSel);
+    };
+    connect(m_table->selectionModel(), &QItemSelectionModel::selectionChanged, this, syncSelection);
+    connect(m_model, &QAbstractItemModel::modelReset, this, syncSelection);
+    syncSelection();
 }
 
 void RecurringView::onAdd()

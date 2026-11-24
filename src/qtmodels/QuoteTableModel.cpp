@@ -54,7 +54,9 @@ QVariant QuoteTableModel::data(const QModelIndex &index, int role) const
     case 0:
         return q.symbol;
     case 1:
-        return q.date.toString(QStringLiteral("dd/MM/yyyy"));
+        return q.timestamp.isValid()
+                   ? q.timestamp.toString(QStringLiteral("dd/MM/yyyy HH:mm"))
+                   : q.date.toString(QStringLiteral("dd/MM/yyyy"));
     case 2:
         return QString::number(q.close, 'f', 2);
     default:

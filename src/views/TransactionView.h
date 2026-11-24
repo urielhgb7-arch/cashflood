@@ -11,6 +11,7 @@
 
 class AppContext;
 class FilterBar;
+class QPushButton;
 class QTableView;
 class TransactionFilterProxyModel;
 class TransactionTableModel;
@@ -38,6 +39,8 @@ private:
     TransactionTableModel *m_model = nullptr;
     TransactionFilterProxyModel *m_proxy = nullptr;
     QTableView *m_table = nullptr;
+    QPushButton *m_editBtn = nullptr;
+    QPushButton *m_deleteBtn = nullptr;
 };
 
 #endif // CASHFLOOD_VIEWS_TRANSACTIONVIEW_H

@@ -297,6 +297,59 @@ QPushButton[danger="true"]:hover {
     color: #FFFFFF;
 }
 
+/* --- Boutons segmentes (chronologie bourse, look, filtres) --- */
+QPushButton[segment="true"] {
+    background-color: #1E293B;
+    color: #94A3B8;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 5px 11px;
+    font-weight: 600;
+    font-size: 12px;
+}
+
+QPushButton[segment="true"]:hover {
+    background-color: #334155;
+    color: #F8FAFC;
+}
+
+QPushButton[segment="true"]:checked {
+    background-color: #14B8A6;
+    color: #042F2E;
+    border-color: #14B8A6;
+}
+
+/* --- Badges variation bourse --- */
+QLabel[badge="up"] {
+    background-color: #064E3B;
+    color: #34D399;
+    border: 1px solid #065F46;
+    border-radius: 6px;
+    padding: 3px 9px;
+    font-weight: 700;
+    font-size: 12px;
+}
+
+QLabel[badge="down"] {
+    background-color: #450A0A;
+    color: #F87171;
+    border: 1px solid #7F1D1D;
+    border-radius: 6px;
+    padding: 3px 9px;
+    font-weight: 700;
+    font-size: 12px;
+}
+
+QLabel[badge="neutral"] {
+    background-color: #1E293B;
+    color: #94A3B8;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 3px 9px;
+    font-weight: 600;
+    font-size: 12px;
+}
+
 /* --- Champs de saisie --- */
 QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox, QDateEdit, QTextEdit {
     background-color: #0F172A;

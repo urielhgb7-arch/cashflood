@@ -10,19 +10,23 @@
 
 #include <QFile>
 #include <QTextStream>
+#include <QTime>
 
 FileQuoteProvider::FileQuoteProvider(QObject *parent)
     : IQuoteProvider(parent)
 {
 }
 
-void FileQuoteProvider::request(const QString &symbol, const QDate &from, const QDate &to)
+void FileQuoteProvider::request(const QString &symbol,
+                                StockTimeframe timeframe,
+                                const QDate &from,
+                                const QDate &to)
 {
     AppInfo::ensureResourcesLoaded();
 
     const QString cleanSymbol = symbol.trimmed().toUpper();
     if (cleanSymbol.isEmpty()) {
-        emit failed(cleanSymbol, QStringLiteral("Symbole boursier vide."));
+        emit failed(cleanSymbol, timeframe, QStringLiteral("Symbole boursier vide."));
         return;
     }
 
@@ -30,6 +34,7 @@ void FileQuoteProvider::request(const QString &symbol, const QDate &from, const 
     QFile file(resourcePath);
     if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
         emit failed(cleanSymbol,
+                    timeframe,
                     QStringLiteral("Aucune cotation locale disponible pour %1.").arg(cleanSymbol));
         return;
     }
@@ -39,6 +44,7 @@ void FileQuoteProvider::request(const QString &symbol, const QDate &from, const 
     in.setCodec("UTF-8");
 
     bool firstLine = true;
+    double prevClose = 0.0;
     while (!in.atEnd()) {
         const QString line = in.readLine().trimmed();
         if (line.isEmpty()) {
@@ -69,18 +75,27 @@ void FileQuoteProvider::request(const QString &symbol, const QDate &from, const 
             continue;
         }
 
+        const double open = (prevClose > 0.0) ? prevClose : close;
+        const double span = qAbs(close - open) * 0.35 + close * 0.004;
+
         StockQuote q;
         q.symbol = cleanSymbol;
         q.date = date;
+        q.timestamp = QDateTime(date, QTime(16, 0));
+        q.open = open;
+        q.high = qMax(open, close) + span;
+        q.low = qMin(open, close) - span;
         q.close = close;
+        prevClose = close;
         quotes.append(q);
     }
 
     if (quotes.isEmpty()) {
         emit failed(cleanSymbol,
+                    timeframe,
                     QStringLiteral("Aucune donnée trouvée sur la période pour %1.").arg(cleanSymbol));
         return;
     }
 
-    emit quotesReady(cleanSymbol, quotes);
+    emit quotesReady(cleanSymbol, timeframe, quotes);
 }

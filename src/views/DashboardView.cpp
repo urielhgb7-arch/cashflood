@@ -231,14 +231,14 @@ void DashboardView::refresh()
     }
 
     if (alerts.isEmpty()) {
-        m_alertsLabel->setText(QStringLiteral("Budgets : tous les plafonds actifs sont sous contrôle."));
-        m_alertsLabel->setProperty("alertState", QStringLiteral("ok"));
+        m_alertsLabel->setVisible(false);
     } else {
+        m_alertsLabel->setVisible(true);
         m_alertsLabel->setText(QStringLiteral("Alertes budgets : ") + alerts.join(QStringLiteral("  ·  ")));
         m_alertsLabel->setProperty("alertState", QStringLiteral("warn"));
+        m_alertsLabel->style()->unpolish(m_alertsLabel);
+        m_alertsLabel->style()->polish(m_alertsLabel);
     }
-    m_alertsLabel->style()->unpolish(m_alertsLabel);
-    m_alertsLabel->style()->polish(m_alertsLabel);
 
     m_pieChart->setData(summary.topExpenses, QStringLiteral("Dépenses du mois"));
     m_lineChart->setData(m_context.statistics().balanceHistory(0, today.addMonths(-5), today),

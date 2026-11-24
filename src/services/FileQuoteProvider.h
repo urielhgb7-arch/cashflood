@@ -19,7 +19,10 @@ class FileQuoteProvider : public IQuoteProvider
 public:
     explicit FileQuoteProvider(QObject *parent = nullptr);
 
-    void request(const QString &symbol, const QDate &from, const QDate &to) override;
+    void request(const QString &symbol,
+                 StockTimeframe timeframe = StockTimeframe::Days30,
+                 const QDate &from = QDate(),
+                 const QDate &to = QDate()) override;
 };
 
 #endif // CASHFLOOD_SERVICES_FILEQUOTEPROVIDER_H

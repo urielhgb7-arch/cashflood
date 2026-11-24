@@ -1,6 +1,6 @@
 /**
  * @file BudgetView.cpp
- * @brief Implémentation soignée de la vue des budgets et jauges de consommation (F4).
+ * @brief Implémentation épurée de la vue des budgets avec jauge peinte directement dans la table (F4).
  * @author Groupe 08
  */
 
@@ -9,21 +9,93 @@
 #include "qtmodels/BudgetTableModel.h"
 #include "services/AppContext.h"
 #include "services/BudgetService.h"
-#include "utils/AppInfo.h"
+#include "services/SettingsService.h"
 #include "views/BudgetDialog.h"
 #include "views/UiIcons.h"
 
-#include <QFrame>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QLabel>
 #include <QMessageBox>
-#include <QProgressBar>
+#include <QPainter>
 #include <QPushButton>
+#include <QStyledItemDelegate>
 #include <QTableView>
 #include <QVBoxLayout>
 #include <QVariant>
 #include <algorithm>
+
+namespace {
+
+/**
+ * @brief Peint une barre de progression compacte et lisible dans la colonne « Utilisation ».
+ */
+class BudgetProgressDelegate : public QStyledItemDelegate
+{
+public:
+    BudgetProgressDelegate(const BudgetTableModel &model,
+                           const SettingsService &settings,
+                           QObject *parent = nullptr)
+        : QStyledItemDelegate(parent)
+        , m_model(model)
+        , m_settings(settings)
+    {
+    }
+
+    void paint(QPainter *painter,
+               const QStyleOptionViewItem &option,
+               const QModelIndex &index) const override
+    {
+        if (index.column() != 4) {
+            QStyledItemDelegate::paint(painter, option, index);
+            return;
+        }
+
+        painter->save();
+        painter->setRenderHint(QPainter::Antialiasing, true);
+        if (option.state & QStyle::State_Selected) {
+            painter->fillRect(option.rect, option.palette.highlight());
+        }
+
+        const BudgetStatus st = m_model.statusAt(index.row());
+        const bool dark = (m_settings.themeMode() == ThemeMode::Dark);
+        const qreal ratio = std::min(1.0, std::max(0.0, st.percentUsed));
+
+        const QRectF track(option.rect.left() + 10,
+                           option.rect.center().y() - 4,
+                           option.rect.width() - 68,
+                           8);
+
+        painter->setPen(Qt::NoPen);
+        painter->setBrush(dark ? QColor(QStringLiteral("#1E293B")) : QColor(QStringLiteral("#E4E4E7")));
+        painter->drawRoundedRect(track, 4, 4);
+
+        const QColor fillCol = st.overLimit
+                                   ? QColor(QStringLiteral("#EF4444"))
+                                   : (st.percentUsed >= 0.8 ? QColor(QStringLiteral("#F59E0B"))
+                                                            : QColor(QStringLiteral("#10B981")));
+        if (ratio > 0.0) {
+            QRectF fill = track;
+            fill.setWidth(qMax(6.0, track.width() * ratio));
+            painter->setBrush(fillCol);
+            painter->drawRoundedRect(fill, 4, 4);
+        }
+
+        painter->setPen(dark ? QColor(QStringLiteral("#E2E8F0")) : QColor(QStringLiteral("#18181B")));
+        const QRectF textRect(track.right() + 6, option.rect.top(), 46, option.rect.height());
+        painter->drawText(textRect,
+                          Qt::AlignRight | Qt::AlignVCenter,
+                          QStringLiteral("%1 %").arg(QString::number(st.percentUsed * 100.0, 'f', 0)));
+
+        painter->restore();
+    }
+
+private:
+    const BudgetTableModel &m_model;
+    const SettingsService &m_settings;
+};
+
+} // namespace
 
 BudgetView::BudgetView(AppContext &context, QWidget *parent)
     : QWidget(parent)
@@ -38,52 +110,55 @@ BudgetView::BudgetView(AppContext &context, QWidget *parent)
     titleCol->setSpacing(2);
     auto *title = new QLabel(QStringLiteral("Budgets"), this);
     title->setProperty("pageTitle", true);
-    auto *subtitle = new QLabel(QStringLiteral("Fixez des plafonds par catégorie et surveillez les dépassements en temps réel."), this);
+    auto *subtitle = new QLabel(QStringLiteral("Plafonds par catégorie et suivi de consommation."), this);
     subtitle->setProperty("pageSubtitle", true);
     titleCol->addWidget(title);
     titleCol->addWidget(subtitle);
 
-    auto *editBtn = new QPushButton(QStringLiteral("Modifier"), this);
-    editBtn->setCursor(Qt::PointingHandCursor);
-    auto *deleteBtn = new QPushButton(QStringLiteral("Supprimer"), this);
-    deleteBtn->setProperty("danger", true);
-    deleteBtn->setCursor(Qt::PointingHandCursor);
+    m_editBtn = new QPushButton(QStringLiteral("Modifier"), this);
+    m_editBtn->setCursor(Qt::PointingHandCursor);
+    m_deleteBtn = new QPushButton(QStringLiteral("Supprimer"), this);
+    m_deleteBtn->setProperty("danger", true);
+    m_deleteBtn->setCursor(Qt::PointingHandCursor);
     auto *addBtn = new QPushButton(QStringLiteral("  Nouveau budget"), this);
     addBtn->setProperty("primary", true);
     addBtn->setIcon(UiIcons::icon(UiIcons::Kind::Plus, QColor(Qt::white), 16));
     addBtn->setCursor(Qt::PointingHandCursor);
 
     headerRow->addLayout(titleCol, 1);
-    headerRow->addWidget(editBtn);
-    headerRow->addWidget(deleteBtn);
+    headerRow->addWidget(m_editBtn);
+    headerRow->addWidget(m_deleteBtn);
     headerRow->addWidget(addBtn);
 
     m_model = new BudgetTableModel(m_context, this);
     m_table = new QTableView(this);
     m_table->setModel(m_model);
+    m_table->setItemDelegate(new BudgetProgressDelegate(*m_model, m_context.settings(), m_table));
     m_table->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_table->setSelectionMode(QAbstractItemView::SingleSelection);
     m_table->setAlternatingRowColors(true);
     m_table->setShowGrid(false);
     m_table->verticalHeader()->setVisible(false);
-    m_table->verticalHeader()->setDefaultSectionSize(38);
+    m_table->verticalHeader()->setDefaultSectionSize(42);
     m_table->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
+    m_table->setColumnWidth(4, 175);
     m_table->setEditTriggers(QAbstractItemView::NoEditTriggers);
 
-    m_cardsLayout = new QVBoxLayout();
-    m_cardsLayout->setSpacing(10);
-
     layout->addLayout(headerRow);
-    layout->addLayout(m_cardsLayout);
     layout->addWidget(m_table, 1);
 
     connect(addBtn, &QPushButton::clicked, this, &BudgetView::onAdd);
-    connect(editBtn, &QPushButton::clicked, this, &BudgetView::onEdit);
-    connect(deleteBtn, &QPushButton::clicked, this, &BudgetView::onDelete);
+    connect(m_editBtn, &QPushButton::clicked, this, &BudgetView::onEdit);
+    connect(m_deleteBtn, &QPushButton::clicked, this, &BudgetView::onDelete);
     connect(m_table, &QTableView::doubleClicked, this, &BudgetView::onEdit);
-    connect(m_model, &QAbstractItemModel::modelReset, this, &BudgetView::rebuildProgressCards);
+    connect(m_table->selectionModel(), &QItemSelectionModel::selectionChanged,
+            this, &BudgetView::updateActionButtons);
+    connect(m_model, &QAbstractItemModel::modelReset,
+            this, &BudgetView::updateActionButtons);
+    connect(&m_context.settings(), &SettingsService::themeModeChanged,
+            this, [this]() { m_table->viewport()->update(); });
 
-    rebuildProgressCards();
+    updateActionButtons();
 }
 
 void BudgetView::onAdd()
@@ -136,55 +211,9 @@ void BudgetView::onDelete()
     }
 }
 
-void BudgetView::rebuildProgressCards()
+void BudgetView::updateActionButtons()
 {
-    while (QLayoutItem *item = m_cardsLayout->takeAt(0)) {
-        delete item->widget();
-        delete item;
-    }
-
-    for (int row = 0; row < m_model->rowCount(); ++row) {
-        const BudgetStatus st = m_model->statusAt(row);
-        auto *card = new QFrame(this);
-        card->setProperty("card", true);
-        auto *cardLayout = new QVBoxLayout(card);
-        cardLayout->setContentsMargins(16, 12, 16, 12);
-        cardLayout->setSpacing(6);
-
-        auto *topRow = new QHBoxLayout();
-        auto *nameLbl = new QLabel(st.budget.name, card);
-        nameLbl->setStyleSheet(QStringLiteral("font-weight: 700; font-size: 14px; background: transparent;"));
-
-        const qint64 delta = st.budget.limitAmount - st.spent;
-        const QString deltaText = (delta >= 0)
-                                      ? QStringLiteral("Reste %1").arg(AppInfo::formatAmount(delta))
-                                      : QStringLiteral("Dépassé de %1").arg(AppInfo::formatAmount(-delta));
-        auto *metaLbl = new QLabel(
-            QStringLiteral("%1 / %2  ·  %3 %  ·  %4")
-                .arg(AppInfo::formatAmount(st.spent),
-                     AppInfo::formatAmount(st.budget.limitAmount),
-                     QString::number(st.percentUsed * 100.0, 'f', 1),
-                     deltaText),
-            card);
-        metaLbl->setProperty("muted", true);
-
-        topRow->addWidget(nameLbl);
-        topRow->addStretch();
-        topRow->addWidget(metaLbl);
-
-        auto *bar = new QProgressBar(card);
-        bar->setRange(0, 100);
-        bar->setValue(std::min(100, static_cast<int>(st.percentUsed * 100.0)));
-        if (st.overLimit) {
-            bar->setStyleSheet(QStringLiteral("QProgressBar::chunk { background-color: #DC2626; border-radius: 5px; }"));
-        } else if (st.percentUsed >= 0.8) {
-            bar->setStyleSheet(QStringLiteral("QProgressBar::chunk { background-color: #F59E0B; border-radius: 5px; }"));
-        } else {
-            bar->setStyleSheet(QStringLiteral("QProgressBar::chunk { background-color: #10B981; border-radius: 5px; }"));
-        }
-
-        cardLayout->addLayout(topRow);
-        cardLayout->addWidget(bar);
-        m_cardsLayout->addWidget(card);
-    }
+    const bool hasSelection = m_table->currentIndex().isValid();
+    m_editBtn->setEnabled(hasSelection);
+    m_deleteBtn->setEnabled(hasSelection);
 }

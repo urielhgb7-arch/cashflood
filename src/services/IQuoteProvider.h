@@ -1,6 +1,6 @@
 /**
  * @file IQuoteProvider.h
- * @brief Interface abstraite de fournisseur de cotations boursières (B7).
+ * @brief Interface abstraite de fournisseur de cotations boursières OHLC (B7).
  * @author Groupe 08
  */
 
@@ -28,11 +28,21 @@ public:
     }
     ~IQuoteProvider() override = default;
 
-    virtual void request(const QString &symbol, const QDate &from, const QDate &to) = 0;
+    /**
+     * @brief Demande les cotations pour un symbole et un horizon temporel donnés.
+     */
+    virtual void request(const QString &symbol,
+                         StockTimeframe timeframe,
+                         const QDate &from = QDate(),
+                         const QDate &to = QDate()) = 0;
 
 signals:
-    void quotesReady(const QString &symbol, const QList<StockQuote> &quotes);
-    void failed(const QString &symbol, const QString &message);
+    void quotesReady(const QString &symbol,
+                     StockTimeframe timeframe,
+                     const QList<StockQuote> &quotes);
+    void failed(const QString &symbol,
+                StockTimeframe timeframe,
+                const QString &message);
 };
 
 #endif // CASHFLOOD_SERVICES_IQUOTEPROVIDER_H

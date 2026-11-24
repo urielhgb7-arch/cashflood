@@ -1,6 +1,6 @@
 /**
  * @file FilterBar.cpp
- * @brief Implémentation de la barre de filtrage multicritère (F5, B4).
+ * @brief Implémentation de la barre de filtrage épurée à divulgation progressive (F5, B4).
  * @author Groupe 08
  */
 
@@ -14,68 +14,94 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDateEdit>
-#include <QGridLayout>
-#include <QLabel>
+#include <QHBoxLayout>
 #include <QLineEdit>
 #include <QPushButton>
 #include <QSpinBox>
+#include <QVBoxLayout>
+#include <QVariant>
 
 FilterBar::FilterBar(AppContext &context, QWidget *parent)
     : QWidget(parent)
     , m_context(context)
 {
-    auto *grid = new QGridLayout(this);
-    grid->setContentsMargins(0, 0, 0, 0);
-    grid->setHorizontalSpacing(8);
-    grid->setVerticalSpacing(6);
+    auto *root = new QVBoxLayout(this);
+    root->setContentsMargins(0, 0, 0, 0);
+    root->setSpacing(8);
+
+    // Ligne principale épurée : recherche texte + compte + type + bouton Filtres + reset
+    auto *primaryRow = new QHBoxLayout();
+    primaryRow->setSpacing(8);
 
     m_textEdit = new QLineEdit(this);
-    m_textEdit->setPlaceholderText(QStringLiteral("Rechercher dans les transactions..."));
+    m_textEdit->setPlaceholderText(QStringLiteral("Rechercher une transaction..."));
 
     m_accountCombo = new QComboBox(this);
-    m_categoryCombo = new QComboBox(this);
-    m_tagCombo = new QComboBox(this);
-
     m_kindCombo = new QComboBox(this);
-    m_kindCombo->addItem(QStringLiteral("Tous les types"), -1);
+    m_kindCombo->addItem(QStringLiteral("Tous types"), -1);
     m_kindCombo->addItem(QStringLiteral("Revenus"), static_cast<int>(TransactionKind::Income));
     m_kindCombo->addItem(QStringLiteral("Dépenses"), static_cast<int>(TransactionKind::Expense));
 
-    m_dateCheck = new QCheckBox(QStringLiteral("Période :"), this);
-    m_fromEdit = new QDateEdit(QDate::currentDate().addMonths(-1), this);
+    m_advancedToggleBtn = new QPushButton(QStringLiteral("Filtres ▾"), this);
+    m_advancedToggleBtn->setCheckable(true);
+    m_advancedToggleBtn->setProperty("segment", true);
+    m_advancedToggleBtn->setCursor(Qt::PointingHandCursor);
+
+    auto *resetBtn = new QPushButton(QStringLiteral("Effacer"), this);
+    resetBtn->setCursor(Qt::PointingHandCursor);
+
+    primaryRow->addWidget(m_textEdit, 1);
+    primaryRow->addWidget(m_accountCombo);
+    primaryRow->addWidget(m_kindCombo);
+    primaryRow->addWidget(m_advancedToggleBtn);
+    primaryRow->addWidget(resetBtn);
+
+    // Panneau secondaire masqué par défaut (divulgation progressive)
+    m_advancedPane = new QWidget(this);
+    auto *advRow = new QHBoxLayout(m_advancedPane);
+    advRow->setContentsMargins(0, 2, 0, 0);
+    advRow->setSpacing(8);
+
+    m_categoryCombo = new QComboBox(m_advancedPane);
+    m_tagCombo = new QComboBox(m_advancedPane);
+
+    m_dateCheck = new QCheckBox(QStringLiteral("Période :"), m_advancedPane);
+    m_fromEdit = new QDateEdit(QDate::currentDate().addMonths(-1), m_advancedPane);
     m_fromEdit->setCalendarPopup(true);
     m_fromEdit->setDisplayFormat(QStringLiteral("dd/MM/yyyy"));
     m_fromEdit->setEnabled(false);
 
-    m_toEdit = new QDateEdit(QDate::currentDate(), this);
+    m_toEdit = new QDateEdit(QDate::currentDate(), m_advancedPane);
     m_toEdit->setCalendarPopup(true);
     m_toEdit->setDisplayFormat(QStringLiteral("dd/MM/yyyy"));
     m_toEdit->setEnabled(false);
 
-    m_minAmountSpin = new QSpinBox(this);
+    m_minAmountSpin = new QSpinBox(m_advancedPane);
     m_minAmountSpin->setRange(-1, 1000000000);
     m_minAmountSpin->setSpecialValueText(QStringLiteral("Min"));
     m_minAmountSpin->setValue(-1);
 
-    m_maxAmountSpin = new QSpinBox(this);
+    m_maxAmountSpin = new QSpinBox(m_advancedPane);
     m_maxAmountSpin->setRange(-1, 1000000000);
     m_maxAmountSpin->setSpecialValueText(QStringLiteral("Max"));
     m_maxAmountSpin->setValue(-1);
 
-    auto *resetBtn = new QPushButton(QStringLiteral("Réinitialiser"), this);
+    advRow->addWidget(m_categoryCombo);
+    advRow->addWidget(m_tagCombo);
+    advRow->addWidget(m_dateCheck);
+    advRow->addWidget(m_fromEdit);
+    advRow->addWidget(m_toEdit);
+    advRow->addWidget(m_minAmountSpin);
+    advRow->addWidget(m_maxAmountSpin);
+    m_advancedPane->setVisible(false);
 
-    grid->addWidget(m_textEdit, 0, 0, 1, 2);
-    grid->addWidget(m_accountCombo, 0, 2);
-    grid->addWidget(m_categoryCombo, 0, 3);
-    grid->addWidget(m_kindCombo, 0, 4);
-    grid->addWidget(m_tagCombo, 0, 5);
+    root->addLayout(primaryRow);
+    root->addWidget(m_advancedPane);
 
-    grid->addWidget(m_dateCheck, 1, 0);
-    grid->addWidget(m_fromEdit, 1, 1);
-    grid->addWidget(m_toEdit, 1, 2);
-    grid->addWidget(m_minAmountSpin, 1, 3);
-    grid->addWidget(m_maxAmountSpin, 1, 4);
-    grid->addWidget(resetBtn, 1, 5);
+    connect(m_advancedToggleBtn, &QPushButton::toggled, this, [this](bool open) {
+        m_advancedPane->setVisible(open);
+        m_advancedToggleBtn->setText(open ? QStringLiteral("Filtres ▴") : QStringLiteral("Filtres ▾"));
+    });
 
     connect(m_textEdit, &QLineEdit::textChanged, this, [this](const QString &t) {
         emit quickTextChanged(t);
@@ -129,7 +155,7 @@ void FilterBar::reloadOptions()
 
     m_accountCombo->blockSignals(true);
     m_accountCombo->clear();
-    m_accountCombo->addItem(QStringLiteral("Tous les comptes"), 0);
+    m_accountCombo->addItem(QStringLiteral("Tous comptes"), 0);
     for (const Account &acc : m_context.accounts().findAll()) {
         m_accountCombo->addItem(acc.name, acc.id);
     }
@@ -139,7 +165,7 @@ void FilterBar::reloadOptions()
 
     m_categoryCombo->blockSignals(true);
     m_categoryCombo->clear();
-    m_categoryCombo->addItem(QStringLiteral("Toutes les catégories"), 0);
+    m_categoryCombo->addItem(QStringLiteral("Toutes catégories"), 0);
     for (const Category &cat : m_context.categories().findAll()) {
         m_categoryCombo->addItem(cat.name, cat.id);
     }
@@ -149,7 +175,7 @@ void FilterBar::reloadOptions()
 
     m_tagCombo->blockSignals(true);
     m_tagCombo->clear();
-    m_tagCombo->addItem(QStringLiteral("Toutes les étiquettes"), 0);
+    m_tagCombo->addItem(QStringLiteral("Toutes étiquettes"), 0);
     for (const Tag &tag : m_context.tags().findAll()) {
         m_tagCombo->addItem(tag.name, tag.id);
     }

@@ -218,16 +218,25 @@ private slots:
         QCOMPARE(stockSpy.count(), 1);
         QVERIFY(stockService.quotes(QStringLiteral("AAPL")).size() >= 5);
 
-        // Vérification du parseur JSON Yahoo Finance (cotations réelles)
+        // Vérification du parseur JSON Yahoo Finance (cotations réelles OHLC + découpage 1h)
         const QByteArray sampleYahoo =
             "{\"chart\":{\"result\":[{\"meta\":{\"symbol\":\"AAPL\"},"
-            "\"timestamp\":[1730419200,1730505600],"
-            "\"indicators\":{\"quote\":[{\"close\":[225.5,null]}]}}]}}";
+            "\"timestamp\":[1730419200,1730422800,1730424600],"
+            "\"indicators\":{\"quote\":[{\"open\":[220.0,224.0,226.0],"
+            "\"high\":[225.0,228.0,230.0],\"low\":[219.5,223.0,225.0],"
+            "\"close\":[224.0,226.0,229.5]}]}}]}}";
         const QList<StockQuote> parsed =
-            HttpQuoteProvider::parseYahooChartJson(sampleYahoo, QStringLiteral("AAPL"));
-        QCOMPARE(parsed.size(), 1);
+            HttpQuoteProvider::parseYahooChartJson(sampleYahoo, QStringLiteral("AAPL"), StockTimeframe::Days30);
+        QCOMPARE(parsed.size(), 3);
         QCOMPARE(parsed.at(0).symbol, QStringLiteral("AAPL"));
-        QCOMPARE(parsed.at(0).close, 225.5);
+        QCOMPARE(parsed.at(0).open, 220.0);
+        QCOMPARE(parsed.at(0).high, 225.0);
+        QCOMPARE(parsed.at(0).low, 219.5);
+        QCOMPARE(parsed.at(0).close, 224.0);
+
+        const QList<StockQuote> parsedHour =
+            HttpQuoteProvider::parseYahooChartJson(sampleYahoo, QStringLiteral("AAPL"), StockTimeframe::Hour1);
+        QCOMPARE(parsedHour.size(), 2);
     }
 };
 

@@ -44,19 +44,19 @@ TransactionView::TransactionView(AppContext &context, QWidget *parent)
     titleCol->addWidget(title);
     titleCol->addWidget(subtitle);
 
-    auto *editBtn = new QPushButton(QStringLiteral("Modifier"), this);
-    editBtn->setCursor(Qt::PointingHandCursor);
-    auto *deleteBtn = new QPushButton(QStringLiteral("Supprimer"), this);
-    deleteBtn->setProperty("danger", true);
-    deleteBtn->setCursor(Qt::PointingHandCursor);
+    m_editBtn = new QPushButton(QStringLiteral("Modifier"), this);
+    m_editBtn->setCursor(Qt::PointingHandCursor);
+    m_deleteBtn = new QPushButton(QStringLiteral("Supprimer"), this);
+    m_deleteBtn->setProperty("danger", true);
+    m_deleteBtn->setCursor(Qt::PointingHandCursor);
     auto *addBtn = new QPushButton(QStringLiteral("  Nouvelle transaction"), this);
     addBtn->setProperty("primary", true);
     addBtn->setIcon(UiIcons::icon(UiIcons::Kind::Plus, QColor(Qt::white), 16));
     addBtn->setCursor(Qt::PointingHandCursor);
 
     headerRow->addLayout(titleCol, 1);
-    headerRow->addWidget(editBtn);
-    headerRow->addWidget(deleteBtn);
+    headerRow->addWidget(m_editBtn);
+    headerRow->addWidget(m_deleteBtn);
     headerRow->addWidget(addBtn);
 
     // Carte dédiée aux filtres multicritères
@@ -91,9 +91,18 @@ TransactionView::TransactionView(AppContext &context, QWidget *parent)
     connect(m_filterBar, &FilterBar::filterChanged, m_model, &TransactionTableModel::setFilter);
     connect(m_filterBar, &FilterBar::quickTextChanged, m_proxy, &TransactionFilterProxyModel::setQuickText);
     connect(addBtn, &QPushButton::clicked, this, &TransactionView::onAdd);
-    connect(editBtn, &QPushButton::clicked, this, &TransactionView::onEdit);
-    connect(deleteBtn, &QPushButton::clicked, this, &TransactionView::onDelete);
+    connect(m_editBtn, &QPushButton::clicked, this, &TransactionView::onEdit);
+    connect(m_deleteBtn, &QPushButton::clicked, this, &TransactionView::onDelete);
     connect(m_table, &QTableView::doubleClicked, this, &TransactionView::onEdit);
+
+    auto syncSelection = [this]() {
+        const bool hasSel = m_table->currentIndex().isValid();
+        m_editBtn->setEnabled(hasSel);
+        m_deleteBtn->setEnabled(hasSel);
+    };
+    connect(m_table->selectionModel(), &QItemSelectionModel::selectionChanged, this, syncSelection);
+    connect(m_proxy, &QAbstractItemModel::modelReset, this, syncSelection);
+    syncSelection();
 }
 
 void TransactionView::onAdd()
