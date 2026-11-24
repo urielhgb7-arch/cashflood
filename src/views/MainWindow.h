@@ -57,7 +57,6 @@ private:
     QButtonGroup *m_navGroup = nullptr;
     QStackedWidget *m_stack = nullptr;
     QLabel *m_balancePill = nullptr;
-    QPushButton *m_mediaToggleBtn = nullptr;
     MediaPlayerWidget *m_mediaPlayer = nullptr;
     FloatingThemeButton *m_floatingThemeBtn = nullptr;
 };

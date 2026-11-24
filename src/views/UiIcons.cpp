@@ -141,6 +141,122 @@ QIcon UiIcons::icon(Kind kind, const QColor &color, int size)
         p.drawLine(QPointF(7, 14), QPointF(12, 19));
         p.drawLine(QPointF(17, 14), QPointF(12, 19));
         break;
+    case Kind::Play: {
+        QPainterPath tri;
+        tri.moveTo(8, 5.5);
+        tri.lineTo(18.5, 12);
+        tri.lineTo(8, 18.5);
+        tri.closeSubpath();
+        p.setBrush(color);
+        p.setPen(Qt::NoPen);
+        p.drawPath(tri);
+        break;
+    }
+    case Kind::Pause:
+        p.setBrush(color);
+        p.setPen(Qt::NoPen);
+        p.drawRoundedRect(QRectF(7, 5.5, 3.6, 13), 1.0, 1.0);
+        p.drawRoundedRect(QRectF(13.4, 5.5, 3.6, 13), 1.0, 1.0);
+        break;
+    case Kind::Stop:
+        p.setBrush(color);
+        p.setPen(Qt::NoPen);
+        p.drawRoundedRect(QRectF(6.5, 6.5, 11, 11), 2.0, 2.0);
+        break;
+    case Kind::Prev: {
+        p.setBrush(color);
+        p.setPen(Qt::NoPen);
+        p.drawRoundedRect(QRectF(5, 6, 2.2, 12), 0.8, 0.8);
+        QPainterPath tri;
+        tri.moveTo(18, 6);
+        tri.lineTo(9.2, 12);
+        tri.lineTo(18, 18);
+        tri.closeSubpath();
+        p.drawPath(tri);
+        break;
+    }
+    case Kind::Next: {
+        p.setBrush(color);
+        p.setPen(Qt::NoPen);
+        p.drawRoundedRect(QRectF(16.8, 6, 2.2, 12), 0.8, 0.8);
+        QPainterPath tri;
+        tri.moveTo(6, 6);
+        tri.lineTo(14.8, 12);
+        tri.lineTo(6, 18);
+        tri.closeSubpath();
+        p.drawPath(tri);
+        break;
+    }
+    case Kind::Volume: {
+        QPainterPath spk;
+        spk.moveTo(4, 9.5);
+        spk.lineTo(8, 9.5);
+        spk.lineTo(13, 5.5);
+        spk.lineTo(13, 18.5);
+        spk.lineTo(8, 14.5);
+        spk.lineTo(4, 14.5);
+        spk.closeSubpath();
+        p.setBrush(color);
+        p.drawPath(spk);
+        p.setBrush(Qt::NoBrush);
+        p.drawArc(QRectF(13.5, 8.2, 4.5, 7.6), -45 * 16, 90 * 16);
+        p.drawArc(QRectF(14.8, 5.5, 6.2, 13.0), -45 * 16, 90 * 16);
+        break;
+    }
+    case Kind::VolumeMuted: {
+        QPainterPath spk;
+        spk.moveTo(4, 9.5);
+        spk.lineTo(8, 9.5);
+        spk.lineTo(13, 5.5);
+        spk.lineTo(13, 18.5);
+        spk.lineTo(8, 14.5);
+        spk.lineTo(4, 14.5);
+        spk.closeSubpath();
+        p.setBrush(color);
+        p.drawPath(spk);
+        p.drawLine(QPointF(16, 9.5), QPointF(20.5, 14.5));
+        p.drawLine(QPointF(20.5, 9.5), QPointF(16, 14.5));
+        break;
+    }
+    case Kind::MusicNote:
+        p.drawLine(QPointF(10, 17), QPointF(10, 6));
+        p.drawLine(QPointF(10, 6), QPointF(19, 4.5));
+        p.drawLine(QPointF(19, 4.5), QPointF(19, 15));
+        p.setBrush(color);
+        p.drawEllipse(QPointF(7.8, 17.5), 2.5, 2.0);
+        p.drawEllipse(QPointF(16.8, 15.5), 2.5, 2.0);
+        break;
+    case Kind::Folder: {
+        QPainterPath fld;
+        fld.moveTo(3, 6.5);
+        fld.lineTo(9.5, 6.5);
+        fld.lineTo(11.5, 9);
+        fld.lineTo(21, 9);
+        fld.lineTo(21, 18.5);
+        fld.lineTo(3, 18.5);
+        fld.closeSubpath();
+        p.drawPath(fld);
+        break;
+    }
+    case Kind::Globe:
+        p.drawEllipse(QPointF(12, 12), 8.5, 8.5);
+        p.drawEllipse(QPointF(12, 12), 4.0, 8.5);
+        p.drawLine(QPointF(3.8, 12), QPointF(20.2, 12));
+        break;
+    case Kind::Video:
+        p.drawRoundedRect(QRectF(3, 6.5, 13, 11), 2.0, 2.0);
+        p.drawLine(QPointF(16, 10), QPointF(21, 7.5));
+        p.drawLine(QPointF(21, 7.5), QPointF(21, 16.5));
+        p.drawLine(QPointF(21, 16.5), QPointF(16, 14));
+        break;
+    case Kind::ChevronDown:
+        p.drawLine(QPointF(6.5, 9.5), QPointF(12, 15));
+        p.drawLine(QPointF(12, 15), QPointF(17.5, 9.5));
+        break;
+    case Kind::ChevronUp:
+        p.drawLine(QPointF(6.5, 14.5), QPointF(12, 9));
+        p.drawLine(QPointF(12, 9), QPointF(17.5, 14.5));
+        break;
     }
 
     return QIcon(pix);

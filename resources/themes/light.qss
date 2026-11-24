@@ -10,10 +10,16 @@ QMainWindow, QDialog, QWidget {
     font-size: 13px;
 }
 
-/* --- Barre horizontale superieure (TopBar) --- */
+/* --- Barre horizontale superieure (TopBar organisee en 3 zones) --- */
 QFrame#topBar {
     background-color: #FFFFFF;
     border-bottom: 1px solid #E4E4E7;
+}
+
+QFrame#navCapsule {
+    background-color: #F4F4F5;
+    border: 1px solid #E4E4E7;
+    border-radius: 10px;
 }
 
 QLabel#brandTitle {
@@ -27,19 +33,19 @@ QPushButton[navTab="true"] {
     background-color: transparent;
     color: #52525B;
     border: none;
-    border-radius: 8px;
-    padding: 7px 11px;
+    border-radius: 7px;
+    padding: 6px 8px;
     font-weight: 500;
-    font-size: 13px;
+    font-size: 12px;
 }
 
 QPushButton[navTab="true"]:hover {
-    background-color: #F4F4F5;
-    color: #18181B;
+    background-color: #E4E4E7;
+    color: #09090B;
 }
 
 QPushButton[navTab="true"]:checked {
-    background-color: #ECFEFF;
+    background-color: #FFFFFF;
     color: #0F766E;
     font-weight: 600;
 }
@@ -57,6 +63,124 @@ QLabel#balancePill {
 QPushButton#toolsBtn::menu-indicator {
     image: none;
     width: 0px;
+}
+
+/* --- Dock Lecteur Media inferieur (style Windows 11 Media Player) --- */
+QFrame#mediaDock {
+    background-color: #FFFFFF;
+    border-top: 1px solid #E4E4E7;
+}
+
+QFrame#mediaArt {
+    background-color: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #CCFBF1, stop:1 #E0F2FE);
+    border: 1px solid #99F6E4;
+    border-radius: 10px;
+}
+
+QLabel#mediaTitle {
+    color: #09090B;
+    font-size: 13px;
+    font-weight: 600;
+    background: transparent;
+}
+
+QLabel#mediaSubtitle {
+    color: #71717A;
+    font-size: 11px;
+    background: transparent;
+}
+
+QLabel[mediaTime="true"] {
+    color: #71717A;
+    font-size: 11px;
+    font-weight: 500;
+    background: transparent;
+}
+
+QLabel#mediaLiveBadge {
+    background-color: #F0FDFA;
+    color: #0F766E;
+    border: 1px solid #CCFBF1;
+    border-radius: 5px;
+    padding: 1px 6px;
+    font-size: 10px;
+    font-weight: 700;
+}
+
+QPushButton#mediaSourceBtn {
+    background-color: #F4F4F5;
+    color: #18181B;
+    border: 1px solid #D4D4D8;
+    border-radius: 8px;
+    padding: 5px 10px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+QPushButton#mediaSourceBtn:hover {
+    background-color: #E4E4E7;
+}
+
+QPushButton#mediaSourceBtn::menu-indicator {
+    image: none;
+    width: 0px;
+}
+
+QPushButton#mediaPlayBtn {
+    background-color: #0F766E;
+    border: none;
+    border-radius: 18px;
+    padding: 0px;
+}
+
+QPushButton#mediaPlayBtn:hover {
+    background-color: #115E59;
+}
+
+QPushButton#mediaPlayBtn:pressed {
+    background-color: #134E4A;
+}
+
+QPushButton[mediaIcon="true"] {
+    background-color: transparent;
+    border: 1px solid transparent;
+    border-radius: 16px;
+    padding: 0px;
+}
+
+QPushButton[mediaIcon="true"]:hover {
+    background-color: #F4F4F5;
+}
+
+QPushButton[mediaIcon="true"]:checked {
+    background-color: #ECFEFF;
+    border-color: #99F6E4;
+}
+
+QPushButton[mediaIcon="true"]:disabled {
+    background-color: transparent;
+    border-color: transparent;
+    opacity: 0.4;
+}
+
+QSlider#mediaSeekSlider::groove:horizontal, QSlider#mediaVolumeSlider::groove:horizontal {
+    height: 4px;
+    background: #E4E4E7;
+    border-radius: 2px;
+}
+
+QSlider#mediaSeekSlider::sub-page:horizontal, QSlider#mediaVolumeSlider::sub-page:horizontal {
+    background: #0F766E;
+    border-radius: 2px;
+}
+
+QSlider#mediaSeekSlider::handle:horizontal, QSlider#mediaVolumeSlider::handle:horizontal {
+    background: #FFFFFF;
+    border: 2px solid #0F766E;
+    width: 10px;
+    height: 10px;
+    margin: -4px 0;
+    border-radius: 6px;
 }
 
 /* --- En-tetes de pages --- */

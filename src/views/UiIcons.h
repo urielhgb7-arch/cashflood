@@ -32,7 +32,20 @@ public:
         Edit,
         Trash,
         ArrowUp,
-        ArrowDown
+        ArrowDown,
+        Play,
+        Pause,
+        Stop,
+        Prev,
+        Next,
+        Volume,
+        VolumeMuted,
+        MusicNote,
+        Folder,
+        Globe,
+        Video,
+        ChevronDown,
+        ChevronUp
     };
 
     static QIcon icon(Kind kind, const QColor &color, int size = 20);

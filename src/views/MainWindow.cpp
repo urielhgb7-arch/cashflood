@@ -49,6 +49,7 @@
 #include <QShortcut>
 #include <QStackedWidget>
 #include <QStatusBar>
+#include <QTimer>
 #include <QVBoxLayout>
 #include <QVariant>
 #include <QVariantAnimation>
@@ -159,6 +160,7 @@ MainWindow::MainWindow(AppContext &context, QWidget *parent)
 
     updateTopBalance();
     positionFloatingButton();
+    QTimer::singleShot(0, this, &MainWindow::positionFloatingButton);
 }
 
 void MainWindow::navigateToPage(int index)
@@ -182,78 +184,98 @@ void MainWindow::setupLayout()
     rootLayout->setContentsMargins(0, 0, 0, 0);
     rootLayout->setSpacing(0);
 
-    // --- Barre horizontale supérieure unifiée (Logo + Onglets + Actions & Outils) ---
+    // --- Barre horizontale supérieure organisée en 3 zones (Marque | Navigation | Actions) ---
     auto *topBar = new QFrame(central);
     topBar->setObjectName(QStringLiteral("topBar"));
-    topBar->setFixedHeight(58);
+    topBar->setFixedHeight(60);
 
     auto *barLayout = new QHBoxLayout(topBar);
-    barLayout->setContentsMargins(16, 8, 16, 8);
-    barLayout->setSpacing(6);
+    barLayout->setContentsMargins(14, 8, 14, 8);
+    barLayout->setSpacing(8);
 
+    // Zone 1 : Marque
     auto *logoLabel = new QLabel(topBar);
     logoLabel->setPixmap(QPixmap(QStringLiteral(":/icons/app_icon.png"))
-                             .scaled(28, 28, Qt::KeepAspectRatio, Qt::SmoothTransformation));
-    logoLabel->setFixedSize(28, 28);
+                             .scaled(26, 26, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+    logoLabel->setFixedSize(26, 26);
     logoLabel->setStyleSheet(QStringLiteral("background: transparent;"));
 
     auto *brandTitle = new QLabel(AppInfo::displayName(), topBar);
     brandTitle->setObjectName(QStringLiteral("brandTitle"));
+    brandTitle->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Fixed);
 
     barLayout->addWidget(logoLabel);
     barLayout->addWidget(brandTitle);
-    barLayout->addSpacing(10);
+    barLayout->addStretch(1);
 
-    // Onglets de navigation horizontaux
+    // Zone 2 : Capsule de navigation segmentée (sans troncature)
+    auto *navCapsule = new QFrame(topBar);
+    navCapsule->setObjectName(QStringLiteral("navCapsule"));
+    auto *navLayout = new QHBoxLayout(navCapsule);
+    navLayout->setContentsMargins(4, 3, 4, 3);
+    navLayout->setSpacing(1);
+
     m_navGroup = new QButtonGroup(this);
     m_navGroup->setExclusive(true);
 
     const QStringList labels = {
+        QStringLiteral("Accueil"),
+        QStringLiteral("Opérations"),
+        QStringLiteral("Comptes"),
+        QStringLiteral("Catégories"),
+        QStringLiteral("Budgets"),
+        QStringLiteral("Échéances"),
+        QStringLiteral("Analyses"),
+        QStringLiteral("Bourse")
+    };
+    const QStringList tooltips = {
         QStringLiteral("Tableau de bord"),
         QStringLiteral("Transactions"),
         QStringLiteral("Comptes"),
         QStringLiteral("Catégories"),
         QStringLiteral("Budgets"),
-        QStringLiteral("Récurrences"),
-        QStringLiteral("Graphiques"),
-        QStringLiteral("Bourse")
+        QStringLiteral("Transactions récurrentes"),
+        QStringLiteral("Graphiques & Statistiques"),
+        QStringLiteral("Marchés boursiers & BRVM")
     };
 
     for (int i = 0; i < labels.size(); ++i) {
-        auto *tab = new QPushButton(labels.at(i), topBar);
+        auto *tab = new QPushButton(labels.at(i), navCapsule);
         tab->setCheckable(true);
         tab->setProperty("navTab", true);
-        tab->setIconSize(QSize(16, 16));
+        tab->setIconSize(QSize(14, 14));
+        tab->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Fixed);
         tab->setCursor(Qt::PointingHandCursor);
+        tab->setToolTip(tooltips.at(i));
         if (i == 0) {
             tab->setChecked(true);
         }
         m_navGroup->addButton(tab, i);
-        barLayout->addWidget(tab);
+        navLayout->addWidget(tab);
     }
 
-    barLayout->addStretch();
+    barLayout->addWidget(navCapsule);
+    barLayout->addStretch(1);
 
+    // Zone 3 : Solde + Actions rapides
     m_balancePill = new QLabel(QStringLiteral("0 XOF"), topBar);
     m_balancePill->setObjectName(QStringLiteral("balancePill"));
+    m_balancePill->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Fixed);
+    m_balancePill->setToolTip(QStringLiteral("Solde total consolidé"));
 
-    m_mediaToggleBtn = new QPushButton(QStringLiteral("Média"), topBar);
-    m_mediaToggleBtn->setCheckable(true);
-    m_mediaToggleBtn->setProperty("segment", true);
-    m_mediaToggleBtn->setCursor(Qt::PointingHandCursor);
-    m_mediaToggleBtn->setToolTip(QStringLiteral("Ouvrir le lecteur audio & vidéo"));
-
-    auto *quickAddBtn = new QPushButton(QStringLiteral("+ Transaction"), topBar);
+    auto *quickAddBtn = new QPushButton(QStringLiteral("+ Ajouter"), topBar);
     quickAddBtn->setProperty("primary", true);
+    quickAddBtn->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Fixed);
     quickAddBtn->setCursor(Qt::PointingHandCursor);
+    quickAddBtn->setToolTip(QStringLiteral("Nouvelle transaction"));
 
     auto *toolsBtn = new QPushButton(QStringLiteral("Outils ▾"), topBar);
     toolsBtn->setObjectName(QStringLiteral("toolsBtn"));
+    toolsBtn->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Fixed);
     toolsBtn->setCursor(Qt::PointingHandCursor);
     setupToolsMenu(toolsBtn);
 
     barLayout->addWidget(m_balancePill);
-    barLayout->addWidget(m_mediaToggleBtn);
     barLayout->addWidget(quickAddBtn);
     barLayout->addWidget(toolsBtn);
 
@@ -273,19 +295,12 @@ void MainWindow::setupLayout()
     m_stack->addWidget(new ChartsView(m_context, m_stack));
     m_stack->addWidget(new StockView(m_context, m_stack));
 
-    // --- Mini-lecteur audio & vidéo non bloquant en bas ---
+    // --- Barre lecteur audio/vidéo style Windows Media ancrée en bas ---
     m_mediaPlayer = new MediaPlayerWidget(central);
-    m_mediaPlayer->setVisible(false);
 
     connect(m_navGroup, qOverload<int>(&QButtonGroup::buttonClicked), m_stack, &QStackedWidget::setCurrentIndex);
     connect(quickAddBtn, &QPushButton::clicked, this, &MainWindow::onQuickAddTransaction);
-    connect(m_mediaToggleBtn, &QPushButton::toggled, this, [this](bool open) {
-        m_mediaPlayer->setVisible(open);
-        positionFloatingButton();
-    });
-    connect(m_mediaPlayer, &MediaPlayerWidget::closeRequested, this, [this]() {
-        m_mediaToggleBtn->setChecked(false);
-    });
+    connect(m_mediaPlayer, &MediaPlayerWidget::dockHeightChanged, this, &MainWindow::positionFloatingButton);
 
     rootLayout->addWidget(topBar);
     rootLayout->addWidget(m_stack, 1);
@@ -367,9 +382,9 @@ void MainWindow::positionFloatingButton()
     if (m_floatingThemeBtn == nullptr) {
         return;
     }
-    const int margin = 22;
+    const int margin = 18;
     const int mediaOffset = (m_mediaPlayer != nullptr && m_mediaPlayer->isVisible())
-                                ? (m_mediaPlayer->height() + 8)
+                                ? m_mediaPlayer->height()
                                 : 0;
     m_floatingThemeBtn->move(width() - m_floatingThemeBtn->width() - margin,
                              height() - m_floatingThemeBtn->height() - margin - mediaOffset);
@@ -498,5 +513,8 @@ void MainWindow::updateThemeChrome(ThemeMode mode)
     if (m_floatingThemeBtn != nullptr) {
         m_floatingThemeBtn->setDarkState(isDark, true);
         m_floatingThemeBtn->raise();
+    }
+    if (m_mediaPlayer != nullptr) {
+        m_mediaPlayer->setDarkTheme(isDark);
     }
 }
