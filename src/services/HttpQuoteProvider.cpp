@@ -1,6 +1,6 @@
 /**
  * @file HttpQuoteProvider.cpp
- * @brief Implémentation du fournisseur de cotations réelles Yahoo Finance OHLC (B7).
+ * @brief Implémentation du fournisseur de cotations réelles Yahoo Finance et BRVM (B7).
  * @author Groupe 08
  */
 
@@ -14,7 +14,9 @@
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QProcess>
+#include <QRegularExpression>
 #include <QSslSocket>
+#include <QTime>
 #include <QUrl>
 
 namespace {
@@ -74,8 +76,14 @@ QList<StockQuote> sliceRecentTimeframe(const QList<StockQuote> &all, StockTimefr
     case StockTimeframe::Hours24:
         cutoff = latest.addSecs(-86400);
         break;
+    case StockTimeframe::Week1:
+        cutoff = latest.addDays(-7);
+        break;
     case StockTimeframe::Days14:
         cutoff = latest.addDays(-14);
+        break;
+    case StockTimeframe::Days30:
+        cutoff = latest.addDays(-30);
         break;
     default:
         return all;
@@ -88,6 +96,16 @@ QList<StockQuote> sliceRecentTimeframe(const QList<StockQuote> &all, StockTimefr
         }
     }
     return filtered.isEmpty() ? all : filtered;
+}
+
+double parseFrenchNumber(QString raw)
+{
+    raw.remove(QChar(0x00A0));
+    raw.remove(QLatin1Char(' '));
+    raw.replace(QLatin1Char(','), QLatin1Char('.'));
+    bool ok = false;
+    const double v = raw.trimmed().toDouble(&ok);
+    return ok ? v : 0.0;
 }
 
 } // namespace
@@ -109,17 +127,24 @@ void HttpQuoteProvider::request(const QString &symbol,
         return;
     }
 
-    QString range;
-    QString interval;
-    yahooQueryParams(timeframe, range, interval);
-
-    const QUrl url(QStringLiteral(
+    const bool isBrvm = cleanSymbol.endsWith(QStringLiteral(".BRVM"));
+    QUrl url;
+    if (isBrvm) {
+        const QString brvmTicker = cleanSymbol.left(cleanSymbol.size() - 5);
+        url = QUrl(QStringLiteral("https://www.richbourse.com/common/mouvements/index/%1")
+                       .arg(QString::fromUtf8(QUrl::toPercentEncoding(brvmTicker))));
+    } else {
+        QString range;
+        QString interval;
+        yahooQueryParams(timeframe, range, interval);
+        url = QUrl(QStringLiteral(
                        "https://query1.finance.yahoo.com/v8/finance/chart/%1?range=%2&interval=%3")
                        .arg(QString::fromUtf8(QUrl::toPercentEncoding(cleanSymbol)), range, interval));
+    }
 
     // Sous Windows avec Qt 5.12 sans DLL OpenSSL 1.1.1, on délègue l'HTTPS au curl natif Schannel
     if (!QSslSocket::supportsSsl()) {
-        requestViaCurl(cleanSymbol, timeframe, url, from, to);
+        requestViaCurl(cleanSymbol, timeframe, url, isBrvm, from, to);
         return;
     }
 
@@ -128,7 +153,7 @@ void HttpQuoteProvider::request(const QString &symbol,
     req.setAttribute(QNetworkRequest::FollowRedirectsAttribute, true);
 
     QNetworkReply *reply = m_network->get(req);
-    connect(reply, &QNetworkReply::finished, this, [this, reply, cleanSymbol, timeframe, from, to]() {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, cleanSymbol, timeframe, isBrvm, from, to]() {
         reply->deleteLater();
 
         if (reply->error() != QNetworkReply::NoError) {
@@ -139,8 +164,10 @@ void HttpQuoteProvider::request(const QString &symbol,
             return;
         }
 
+        const QByteArray payload = reply->readAll();
         const QList<StockQuote> quotes =
-            parseYahooChartJson(reply->readAll(), cleanSymbol, timeframe, from, to);
+            isBrvm ? parseRichBourseHtml(payload, cleanSymbol, timeframe)
+                   : parseYahooChartJson(payload, cleanSymbol, timeframe, from, to);
         if (quotes.isEmpty()) {
             emit failed(cleanSymbol,
                         timeframe,
@@ -176,10 +203,12 @@ QList<StockQuote> HttpQuoteProvider::parseYahooChartJson(const QByteArray &paylo
     }
 
     const QJsonObject first = results.first().toObject();
-    const QString resolvedSymbol = first.value(QStringLiteral("meta"))
-                                       .toObject()
-                                       .value(QStringLiteral("symbol"))
+    const QJsonObject meta = first.value(QStringLiteral("meta")).toObject();
+    const QString resolvedSymbol = meta.value(QStringLiteral("symbol"))
                                        .toString(fallbackSymbol)
+                                       .toUpper();
+    const QString nativeCurrency = meta.value(QStringLiteral("currency"))
+                                       .toString(QStringLiteral("USD"))
                                        .toUpper();
 
     const QJsonArray timestamps = first.value(QStringLiteral("timestamp")).toArray();
@@ -228,6 +257,7 @@ QList<StockQuote> HttpQuoteProvider::parseYahooChartJson(const QByteArray &paylo
 
         StockQuote q;
         q.symbol = resolvedSymbol;
+        q.currency = nativeCurrency;
         q.date = date;
         q.timestamp = dt;
         q.open = openVal;
@@ -240,9 +270,96 @@ QList<StockQuote> HttpQuoteProvider::parseYahooChartJson(const QByteArray &paylo
     return sliceRecentTimeframe(quotes, timeframe);
 }
 
+QList<StockQuote> HttpQuoteProvider::parseRichBourseHtml(const QByteArray &payload,
+                                                         const QString &symbol,
+                                                         StockTimeframe timeframe)
+{
+    QList<StockQuote> quotes;
+    const QString html = QString::fromUtf8(payload);
+    if (html.isEmpty()) {
+        return quotes;
+    }
+
+    // Extraction de la série journalière Highcharts embarquée : [[timestampMs, close], ...]
+    const QRegularExpression seriesRe(QStringLiteral(R"(\[\[(\d{12,13},[^\]]+\](?:,\[\d{12,13},[^\]]+\])+)\])"));
+    const QRegularExpressionMatch seriesMatch = seriesRe.match(html);
+    if (!seriesMatch.hasMatch()) {
+        return quotes;
+    }
+
+    const QString seriesBody = seriesMatch.captured(1);
+    const QRegularExpression pairRe(QStringLiteral(R"((\d{12,13})\s*,\s*([0-9]+(?:\.[0-9]+)?))"));
+    QRegularExpressionMatchIterator it = pairRe.globalMatch(seriesBody);
+
+    double prevClose = 0.0;
+    while (it.hasNext()) {
+        const QRegularExpressionMatch m = it.next();
+        const qint64 ms = m.captured(1).toLongLong();
+        const double close = m.captured(2).toDouble();
+        const QDateTime dt = QDateTime::fromMSecsSinceEpoch(ms, Qt::UTC);
+        if (!dt.isValid() || close <= 0.0) {
+            continue;
+        }
+
+        const double open = (prevClose > 0.0) ? prevClose : close;
+        StockQuote q;
+        q.symbol = symbol.toUpper();
+        q.currency = QStringLiteral("XOF");
+        q.date = dt.date();
+        q.timestamp = QDateTime(q.date, QTime(16, 0));
+        q.open = open;
+        q.high = qMax(open, close);
+        q.low = qMin(open, close);
+        q.close = close;
+        prevClose = close;
+        quotes.append(q);
+    }
+
+    // Enrichit la dernière séance avec le vrai OHLC du tableau HTML (Ouverture / Plus haut / Plus bas)
+    if (!quotes.isEmpty()) {
+        auto extractField = [&html](const QString &label) -> double {
+            const QRegularExpression re(
+                QStringLiteral("%1[^<]*</td>\\s*<td[^>]*>([^<]+)<").arg(label),
+                QRegularExpression::CaseInsensitiveOption);
+            const QRegularExpressionMatch match = re.match(html);
+            return match.hasMatch() ? parseFrenchNumber(match.captured(1)) : 0.0;
+        };
+
+        const double o = extractField(QStringLiteral("Ouverture \\(FCFA\\)"));
+        const double h = extractField(QStringLiteral("Plus haut \\(FCFA\\)"));
+        const double l = extractField(QStringLiteral("Plus bas \\(FCFA\\)"));
+        const double c = extractField(QStringLiteral("Clôture jour \\(FCFA\\)"));
+
+        StockQuote &last = quotes.last();
+        if (o > 0.0) {
+            last.open = o;
+        }
+        if (h > 0.0) {
+            last.high = h;
+        }
+        if (l > 0.0) {
+            last.low = l;
+        }
+        if (c > 0.0) {
+            last.close = c;
+        }
+    }
+
+    // Découpage selon l'horizon choisi (la BRVM publie en séances journalières)
+    if (timeframe == StockTimeframe::Hour1 || timeframe == StockTimeframe::Hours24) {
+        if (quotes.size() > 5) {
+            return quotes.mid(quotes.size() - 5);
+        }
+        return quotes;
+    }
+
+    return sliceRecentTimeframe(quotes, timeframe);
+}
+
 void HttpQuoteProvider::requestViaCurl(const QString &cleanSymbol,
                                        StockTimeframe timeframe,
                                        const QUrl &url,
+                                       bool isBrvm,
                                        const QDate &from,
                                        const QDate &to)
 {
@@ -250,7 +367,7 @@ void HttpQuoteProvider::requestViaCurl(const QString &cleanSymbol,
     connect(proc,
             qOverload<int, QProcess::ExitStatus>(&QProcess::finished),
             this,
-            [this, proc, cleanSymbol, timeframe, from, to](int exitCode, QProcess::ExitStatus exitStatus) {
+            [this, proc, cleanSymbol, timeframe, isBrvm, from, to](int exitCode, QProcess::ExitStatus exitStatus) {
                 const QByteArray output = proc->readAllStandardOutput();
                 const QString errText = QString::fromUtf8(proc->readAllStandardError()).trimmed();
                 proc->deleteLater();
@@ -265,7 +382,8 @@ void HttpQuoteProvider::requestViaCurl(const QString &cleanSymbol,
                 }
 
                 const QList<StockQuote> quotes =
-                    parseYahooChartJson(output, cleanSymbol, timeframe, from, to);
+                    isBrvm ? parseRichBourseHtml(output, cleanSymbol, timeframe)
+                           : parseYahooChartJson(output, cleanSymbol, timeframe, from, to);
                 if (quotes.isEmpty()) {
                     emit failed(cleanSymbol,
                                 timeframe,

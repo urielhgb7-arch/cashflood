@@ -10,86 +10,53 @@ QMainWindow, QDialog, QWidget {
     font-size: 13px;
 }
 
-/* --- Barre laterale (Sidebar) --- */
-QFrame#sidebar {
+/* --- Barre horizontale superieure (TopBar) --- */
+QFrame#topBar {
     background-color: #FFFFFF;
-    border-right: 1px solid #E4E4E7;
+    border-bottom: 1px solid #E4E4E7;
 }
 
 QLabel#brandTitle {
     color: #09090B;
-    font-size: 17px;
+    font-size: 16px;
     font-weight: 700;
     background: transparent;
 }
 
-QLabel#brandSubtitle {
-    color: #71717A;
-    font-size: 11px;
-    background: transparent;
-}
-
-QListWidget#navList {
+QPushButton[navTab="true"] {
     background-color: transparent;
-    border: none;
-    padding: 4px 10px;
-    outline: none;
-}
-
-QListWidget#navList::item {
-    padding: 10px 12px;
-    border-radius: 8px;
-    margin: 2px 0px;
     color: #52525B;
+    border: none;
+    border-radius: 8px;
+    padding: 7px 11px;
     font-weight: 500;
     font-size: 13px;
 }
 
-QListWidget#navList::item:hover {
+QPushButton[navTab="true"]:hover {
     background-color: #F4F4F5;
     color: #18181B;
 }
 
-QListWidget#navList::item:selected {
+QPushButton[navTab="true"]:checked {
     background-color: #ECFEFF;
     color: #0F766E;
     font-weight: 600;
-    border-left: 3px solid #0D9488;
 }
 
-QPushButton#themeToggleBtn {
-    background-color: #F4F4F5;
-    color: #27272A;
-    border: 1px solid #E4E4E7;
-    border-radius: 8px;
-    padding: 9px 12px;
-    font-weight: 600;
-    text-align: left;
-}
-
-QPushButton#themeToggleBtn:hover {
-    background-color: #E4E4E7;
-    border-color: #D4D4D8;
-}
-
-QFrame#sidebarBalanceCard {
+QLabel#balancePill {
     background-color: #F0FDFA;
-    border: 1px solid #CCFBF1;
-    border-radius: 10px;
-}
-
-QLabel#sidebarBalanceLabel {
-    color: #0F766E;
-    font-size: 11px;
-    font-weight: 600;
-    background: transparent;
-}
-
-QLabel#sidebarBalanceValue {
     color: #134E4A;
-    font-size: 15px;
+    border: 1px solid #CCFBF1;
+    border-radius: 8px;
+    padding: 6px 11px;
+    font-size: 12px;
     font-weight: 700;
-    background: transparent;
+}
+
+QPushButton#toolsBtn::menu-indicator {
+    image: none;
+    width: 0px;
 }
 
 /* --- En-tetes de pages --- */

@@ -237,6 +237,27 @@ private slots:
         const QList<StockQuote> parsedHour =
             HttpQuoteProvider::parseYahooChartJson(sampleYahoo, QStringLiteral("AAPL"), StockTimeframe::Hour1);
         QCOMPARE(parsedHour.size(), 2);
+
+        // Vérification du parseur BRVM (RichBourse) et conversion en devise cible
+        const QByteArray sampleBrvm =
+            "series: [{ name: \"SONATEL (FCFA)\", data: [[1763942400000,3800],[1764028800000,3890]] }]"
+            "<table><tr><td>Ouverture (FCFA)</td><td>3 850</td></tr>"
+            "<tr><td>Plus haut (FCFA)</td><td>4 000</td></tr>"
+            "<tr><td>Plus bas (FCFA)</td><td>3 820</td></tr>"
+            "<tr><td>Clôture jour (FCFA)</td><td>3 890</td></tr></table>";
+        const QList<StockQuote> brvmQuotes =
+            HttpQuoteProvider::parseRichBourseHtml(sampleBrvm, QStringLiteral("SNTS.BRVM"), StockTimeframe::Days30);
+        QCOMPARE(brvmQuotes.size(), 2);
+        QCOMPARE(brvmQuotes.last().currency, QStringLiteral("XOF"));
+        QCOMPARE(brvmQuotes.last().open, 3850.0);
+        QCOMPARE(brvmQuotes.last().high, 4000.0);
+        QCOMPARE(brvmQuotes.last().low, 3820.0);
+        QCOMPARE(brvmQuotes.last().close, 3890.0);
+
+        QVERIFY(StockService::marketCatalog().size() >= 20);
+        stockService.setDisplayCurrency(QStringLiteral("EUR"));
+        QCOMPARE(stockService.displayCurrency(), QStringLiteral("EUR"));
+        QVERIFY(stockService.conversionRate(QStringLiteral("EUR"), QStringLiteral("XOF")) > 600.0);
     }
 };
 

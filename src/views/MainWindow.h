@@ -1,6 +1,6 @@
 /**
  * @file MainWindow.h
- * @brief Fenêtre principale de Ca$hfl00d : sidebar épurée, interrupteur clair/sombre, menus et alertes.
+ * @brief Fenêtre principale de Ca$hfl00d : barre horizontale, lecteur média, bouton rond flottant animé.
  * @author Groupe 08
  */
 
@@ -12,15 +12,18 @@
 #include <QMainWindow>
 
 class AppContext;
+class FloatingThemeButton;
+class MediaPlayerWidget;
+class QButtonGroup;
 class QLabel;
-class QListWidget;
+class QPushButton;
 class QStackedWidget;
 class ThemeManager;
-class ThemeSwitch;
 
 /**
- * @brief Orchestre les 8 vues principales, la barre latérale brandée, l'interrupteur de thème
- *        clair/sombre, les menus, les alertes budgétaires et la réinitialisation (F6).
+ * @brief Orchestre les 8 vues principales via une barre horizontale unifiée,
+ *        un mini-lecteur audio/vidéo non bloquant et un bouton rond flottant
+ *        déclenchant une transition radiale clair/sombre.
  */
 class MainWindow : public QMainWindow
 {
@@ -32,24 +35,31 @@ public:
 public slots:
     void navigateToPage(int index);
 
+protected:
+    void resizeEvent(QResizeEvent *event) override;
+
 private slots:
+    void onToggleThemeAnimated();
     void onQuickAddTransaction();
     void showBudgetAlert(int budgetId);
     void onResetRequested();
     void onLoadDemoRequested();
-    void updateSidebarBalance();
+    void updateTopBalance();
     void updateThemeChrome(ThemeMode mode);
 
 private:
-    void setupNavigation();
-    void setupMenus();
+    void setupLayout();
+    void setupToolsMenu(QPushButton *toolsBtn);
+    void positionFloatingButton();
 
     AppContext &m_context;
     ThemeManager *m_themeManager = nullptr;
-    QListWidget *m_navList = nullptr;
+    QButtonGroup *m_navGroup = nullptr;
     QStackedWidget *m_stack = nullptr;
-    QLabel *m_sidebarBalanceValue = nullptr;
-    ThemeSwitch *m_themeSwitch = nullptr;
+    QLabel *m_balancePill = nullptr;
+    QPushButton *m_mediaToggleBtn = nullptr;
+    MediaPlayerWidget *m_mediaPlayer = nullptr;
+    FloatingThemeButton *m_floatingThemeBtn = nullptr;
 };
 
 #endif // CASHFLOOD_VIEWS_MAINWINDOW_H

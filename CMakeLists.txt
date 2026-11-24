@@ -18,8 +18,8 @@ endif()
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTOUIC ON)
 
-# Modules Qt utilises par le projet (socle + bonus : Charts, Network, PrintSupport)
-find_package(Qt5 5.12 REQUIRED COMPONENTS Core Gui Widgets Sql Test Charts Network PrintSupport)
+# Modules Qt utilises par le projet (socle + bonus : Charts, Network, PrintSupport, Multimedia)
+find_package(Qt5 5.12 REQUIRED COMPONENTS Core Gui Widgets Sql Test Charts Network PrintSupport Multimedia MultimediaWidgets)
 
 # ---------------------------------------------------------------------------
 # Bibliotheque "coeur" : tout ce qui n'a PAS besoin de fenetres
@@ -58,7 +58,7 @@ if(WIN32)
 endif()
 
 add_executable(Cashflood ${CMAKE_SOURCE_DIR}/src/main.cpp ${VIEW_FILES} ${APP_ICON_RESOURCE})
-target_link_libraries(Cashflood PRIVATE cashflood_core Qt5::Widgets Qt5::Charts Qt5::PrintSupport)
+target_link_libraries(Cashflood PRIVATE cashflood_core Qt5::Widgets Qt5::Charts Qt5::PrintSupport Qt5::Multimedia Qt5::MultimediaWidgets)
 
 # Sous Windows : pas de console noire derriere la fenetre
 if(WIN32)

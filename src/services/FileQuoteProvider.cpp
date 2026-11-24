@@ -80,6 +80,9 @@ void FileQuoteProvider::request(const QString &symbol,
 
         StockQuote q;
         q.symbol = cleanSymbol;
+        q.currency = cleanSymbol.endsWith(QStringLiteral(".BRVM"))
+                         ? QStringLiteral("XOF")
+                         : QStringLiteral("USD");
         q.date = date;
         q.timestamp = QDateTime(date, QTime(16, 0));
         q.open = open;

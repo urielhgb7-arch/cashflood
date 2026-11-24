@@ -1,6 +1,6 @@
 /**
  * @file MainWindow.cpp
- * @brief Implémentation de la fenêtre principale Ca$hfl00d avec interrupteur switch clair/sombre.
+ * @brief Implémentation de MainWindow : barre horizontale, lecteur média et transition radiale clair/sombre.
  * @author Groupe 08
  */
 
@@ -18,34 +18,111 @@
 #include "views/CategoryView.h"
 #include "views/ChartsView.h"
 #include "views/DashboardView.h"
+#include "views/FloatingThemeButton.h"
 #include "views/ImportExportDialog.h"
+#include "views/MediaPlayerWidget.h"
 #include "views/RecurringView.h"
 #include "views/ReportDialog.h"
 #include "views/SettingsDialog.h"
 #include "views/StockView.h"
 #include "views/TagManagerDialog.h"
 #include "views/ThemeManager.h"
-#include "views/ThemeSwitch.h"
 #include "views/TransactionDialog.h"
 #include "views/TransactionView.h"
 #include "views/UiIcons.h"
 
 #include <QAction>
+#include <QButtonGroup>
+#include <QEasingCurve>
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QIcon>
 #include <QLabel>
-#include <QListWidget>
 #include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
+#include <QPainter>
+#include <QPainterPath>
 #include <QPixmap>
 #include <QPushButton>
+#include <QResizeEvent>
+#include <QShortcut>
 #include <QStackedWidget>
 #include <QStatusBar>
 #include <QVBoxLayout>
 #include <QVariant>
+#include <QVariantAnimation>
 #include <QWidget>
+
+#include <cmath>
+#include <QtMath>
+
+namespace {
+
+/**
+ * @brief Overlay temporaire affichant la capture de l'ancien thème tout en révélant
+ *        le nouveau thème par une onde circulaire partant du bouton flottant.
+ */
+class ThemeTransitionOverlay : public QWidget
+{
+public:
+    ThemeTransitionOverlay(const QPixmap &oldSnapshot,
+                           const QPoint &origin,
+                           QWidget *parent)
+        : QWidget(parent)
+        , m_snapshot(oldSnapshot)
+        , m_origin(origin)
+    {
+        setAttribute(Qt::WA_TransparentForMouseEvents, true);
+        setGeometry(parent->rect());
+        show();
+        raise();
+
+        const qreal w = width();
+        const qreal h = height();
+        const qreal d1 = std::hypot(qreal(origin.x()), qreal(origin.y()));
+        const qreal d2 = std::hypot(w - origin.x(), qreal(origin.y()));
+        const qreal d3 = std::hypot(qreal(origin.x()), h - origin.y());
+        const qreal d4 = std::hypot(w - origin.x(), h - origin.y());
+        const qreal maxRadius = qMax(qMax(d1, d2), qMax(d3, d4));
+
+        auto *anim = new QVariantAnimation(this);
+        anim->setDuration(420);
+        anim->setStartValue(0.0);
+        anim->setEndValue(maxRadius);
+        anim->setEasingCurve(QEasingCurve::OutCubic);
+        connect(anim, &QVariantAnimation::valueChanged, this, [this](const QVariant &v) {
+            m_radius = v.toReal();
+            update();
+        });
+        connect(anim, &QVariantAnimation::finished, this, &QObject::deleteLater);
+        anim->start(QAbstractAnimation::DeleteWhenStopped);
+    }
+
+protected:
+    void paintEvent(QPaintEvent *event) override
+    {
+        Q_UNUSED(event)
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing, true);
+
+        // Dessine l'ancien thème partout SAUF dans le disque croissant centré sur le bouton
+        QPainterPath outer;
+        outer.addRect(rect());
+        QPainterPath hole;
+        hole.addEllipse(QPointF(m_origin), m_radius, m_radius);
+
+        p.setClipPath(outer.subtracted(hole));
+        p.drawPixmap(0, 0, m_snapshot);
+    }
+
+private:
+    QPixmap m_snapshot;
+    QPoint m_origin;
+    qreal m_radius = 0.0;
+};
+
+} // namespace
 
 MainWindow::MainWindow(AppContext &context, QWidget *parent)
     : QMainWindow(parent)
@@ -54,83 +131,84 @@ MainWindow::MainWindow(AppContext &context, QWidget *parent)
 {
     setWindowTitle(AppInfo::displayName());
     setWindowIcon(QIcon(QStringLiteral(":/icons/app_icon.png")));
-    resize(1240, 780);
-    setMinimumSize(960, 600);
+    resize(1320, 820);
+    setMinimumSize(1020, 640);
 
     // Application immédiate du thème persisté (clair ou sombre)
     const ThemeMode initialMode = m_context.settings().themeMode();
     m_themeManager->apply(initialMode);
 
-    setupNavigation();
-    setupMenus();
+    setupLayout();
     updateThemeChrome(initialMode);
 
-    // Barre d'état allégée : ne s'affiche pas en permanence pour garder une fenêtre épurée
+    menuBar()->hide();
     statusBar()->hide();
+
+    // Raccourci clavier Ctrl+T relié à la transition animée
+    auto *themeShortcut = new QShortcut(QKeySequence(QStringLiteral("Ctrl+T")), this);
+    connect(themeShortcut, &QShortcut::activated, this, &MainWindow::onToggleThemeAnimated);
 
     connect(&m_context.settings(), &SettingsService::themeModeChanged,
             this, &MainWindow::updateThemeChrome);
     connect(&m_context.budgets(), &BudgetService::budgetExceeded,
             this, &MainWindow::showBudgetAlert);
     connect(&m_context.accounts(), &AccountService::accountsChanged,
-            this, &MainWindow::updateSidebarBalance);
+            this, &MainWindow::updateTopBalance);
     connect(&m_context, &AppContext::dataReset,
-            this, &MainWindow::updateSidebarBalance);
+            this, &MainWindow::updateTopBalance);
 
-    updateSidebarBalance();
+    updateTopBalance();
+    positionFloatingButton();
 }
 
 void MainWindow::navigateToPage(int index)
 {
-    if (index >= 0 && index < m_navList->count()) {
-        m_navList->setCurrentRow(index);
+    if (QAbstractButton *btn = m_navGroup->button(index)) {
+        btn->setChecked(true);
+        m_stack->setCurrentIndex(index);
     }
 }
 
-void MainWindow::setupNavigation()
+void MainWindow::resizeEvent(QResizeEvent *event)
+{
+    QMainWindow::resizeEvent(event);
+    positionFloatingButton();
+}
+
+void MainWindow::setupLayout()
 {
     auto *central = new QWidget(this);
-    auto *rootLayout = new QHBoxLayout(central);
+    auto *rootLayout = new QVBoxLayout(central);
     rootLayout->setContentsMargins(0, 0, 0, 0);
     rootLayout->setSpacing(0);
 
-    // --- Barre latérale structurée (logo, CTA rapide, navigation, solde, switch thème) ---
-    auto *sidebar = new QFrame(central);
-    sidebar->setObjectName(QStringLiteral("sidebar"));
-    sidebar->setFixedWidth(232);
+    // --- Barre horizontale supérieure unifiée (Logo + Onglets + Actions & Outils) ---
+    auto *topBar = new QFrame(central);
+    topBar->setObjectName(QStringLiteral("topBar"));
+    topBar->setFixedHeight(58);
 
-    auto *sideLayout = new QVBoxLayout(sidebar);
-    sideLayout->setContentsMargins(12, 16, 12, 14);
-    sideLayout->setSpacing(12);
+    auto *barLayout = new QHBoxLayout(topBar);
+    barLayout->setContentsMargins(16, 8, 16, 8);
+    barLayout->setSpacing(6);
 
-    auto *brandRow = new QHBoxLayout();
-    brandRow->setContentsMargins(6, 0, 6, 4);
-    brandRow->setSpacing(10);
-
-    auto *logoLabel = new QLabel(sidebar);
+    auto *logoLabel = new QLabel(topBar);
     logoLabel->setPixmap(QPixmap(QStringLiteral(":/icons/app_icon.png"))
-                             .scaled(32, 32, Qt::KeepAspectRatio, Qt::SmoothTransformation));
-    logoLabel->setFixedSize(32, 32);
+                             .scaled(28, 28, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+    logoLabel->setFixedSize(28, 28);
     logoLabel->setStyleSheet(QStringLiteral("background: transparent;"));
 
-    auto *brandTitle = new QLabel(AppInfo::displayName(), sidebar);
+    auto *brandTitle = new QLabel(AppInfo::displayName(), topBar);
     brandTitle->setObjectName(QStringLiteral("brandTitle"));
 
-    brandRow->addWidget(logoLabel);
-    brandRow->addWidget(brandTitle, 1);
+    barLayout->addWidget(logoLabel);
+    barLayout->addWidget(brandTitle);
+    barLayout->addSpacing(10);
 
-    auto *quickAddBtn = new QPushButton(QStringLiteral("  Nouvelle transaction"), sidebar);
-    quickAddBtn->setProperty("primary", true);
-    quickAddBtn->setIcon(UiIcons::icon(UiIcons::Kind::Plus, QColor(Qt::white), 16));
-    quickAddBtn->setCursor(Qt::PointingHandCursor);
-    connect(quickAddBtn, &QPushButton::clicked, this, &MainWindow::onQuickAddTransaction);
+    // Onglets de navigation horizontaux
+    m_navGroup = new QButtonGroup(this);
+    m_navGroup->setExclusive(true);
 
-    m_navList = new QListWidget(sidebar);
-    m_navList->setObjectName(QStringLiteral("navList"));
-    m_navList->setIconSize(QSize(18, 18));
-    m_navList->setSpacing(2);
-    m_navList->setCursor(Qt::PointingHandCursor);
-    m_navList->addItems(QStringList{
+    const QStringList labels = {
         QStringLiteral("Tableau de bord"),
         QStringLiteral("Transactions"),
         QStringLiteral("Comptes"),
@@ -139,32 +217,47 @@ void MainWindow::setupNavigation()
         QStringLiteral("Récurrences"),
         QStringLiteral("Graphiques"),
         QStringLiteral("Bourse")
-    });
+    };
 
-    auto *balanceCard = new QFrame(sidebar);
-    balanceCard->setObjectName(QStringLiteral("sidebarBalanceCard"));
-    auto *balLayout = new QVBoxLayout(balanceCard);
-    balLayout->setContentsMargins(12, 10, 12, 10);
-    balLayout->setSpacing(2);
-    auto *balTitle = new QLabel(QStringLiteral("SOLDE TOTAL"), balanceCard);
-    balTitle->setObjectName(QStringLiteral("sidebarBalanceLabel"));
-    m_sidebarBalanceValue = new QLabel(QStringLiteral("0 XOF"), balanceCard);
-    m_sidebarBalanceValue->setObjectName(QStringLiteral("sidebarBalanceValue"));
-    balLayout->addWidget(balTitle);
-    balLayout->addWidget(m_sidebarBalanceValue);
+    for (int i = 0; i < labels.size(); ++i) {
+        auto *tab = new QPushButton(labels.at(i), topBar);
+        tab->setCheckable(true);
+        tab->setProperty("navTab", true);
+        tab->setIconSize(QSize(16, 16));
+        tab->setCursor(Qt::PointingHandCursor);
+        if (i == 0) {
+            tab->setChecked(true);
+        }
+        m_navGroup->addButton(tab, i);
+        barLayout->addWidget(tab);
+    }
 
-    // Interrupteur switch tactile clair/sombre en bas de la barre latérale
-    m_themeSwitch = new ThemeSwitch(sidebar);
-    connect(m_themeSwitch, &QAbstractButton::toggled, this, [this](bool dark) {
-        m_context.settings().setThemeMode(dark ? ThemeMode::Dark : ThemeMode::Light);
-    });
+    barLayout->addStretch();
 
-    sideLayout->addLayout(brandRow);
-    sideLayout->addWidget(quickAddBtn);
-    sideLayout->addWidget(m_navList, 1);
-    sideLayout->addWidget(balanceCard);
-    sideLayout->addWidget(m_themeSwitch);
+    m_balancePill = new QLabel(QStringLiteral("0 XOF"), topBar);
+    m_balancePill->setObjectName(QStringLiteral("balancePill"));
 
+    m_mediaToggleBtn = new QPushButton(QStringLiteral("Média"), topBar);
+    m_mediaToggleBtn->setCheckable(true);
+    m_mediaToggleBtn->setProperty("segment", true);
+    m_mediaToggleBtn->setCursor(Qt::PointingHandCursor);
+    m_mediaToggleBtn->setToolTip(QStringLiteral("Ouvrir le lecteur audio & vidéo"));
+
+    auto *quickAddBtn = new QPushButton(QStringLiteral("+ Transaction"), topBar);
+    quickAddBtn->setProperty("primary", true);
+    quickAddBtn->setCursor(Qt::PointingHandCursor);
+
+    auto *toolsBtn = new QPushButton(QStringLiteral("Outils ▾"), topBar);
+    toolsBtn->setObjectName(QStringLiteral("toolsBtn"));
+    toolsBtn->setCursor(Qt::PointingHandCursor);
+    setupToolsMenu(toolsBtn);
+
+    barLayout->addWidget(m_balancePill);
+    barLayout->addWidget(m_mediaToggleBtn);
+    barLayout->addWidget(quickAddBtn);
+    barLayout->addWidget(toolsBtn);
+
+    // --- Pile de vues principales ---
     m_stack = new QStackedWidget(central);
     auto *dashboard = new DashboardView(m_context, m_stack);
     connect(dashboard, &DashboardView::requestAddTransaction, this, &MainWindow::onQuickAddTransaction);
@@ -180,51 +273,56 @@ void MainWindow::setupNavigation()
     m_stack->addWidget(new ChartsView(m_context, m_stack));
     m_stack->addWidget(new StockView(m_context, m_stack));
 
-    connect(m_navList, &QListWidget::currentRowChanged, m_stack, &QStackedWidget::setCurrentIndex);
-    m_navList->setCurrentRow(0);
+    // --- Mini-lecteur audio & vidéo non bloquant en bas ---
+    m_mediaPlayer = new MediaPlayerWidget(central);
+    m_mediaPlayer->setVisible(false);
 
-    rootLayout->addWidget(sidebar);
+    connect(m_navGroup, qOverload<int>(&QButtonGroup::buttonClicked), m_stack, &QStackedWidget::setCurrentIndex);
+    connect(quickAddBtn, &QPushButton::clicked, this, &MainWindow::onQuickAddTransaction);
+    connect(m_mediaToggleBtn, &QPushButton::toggled, this, [this](bool open) {
+        m_mediaPlayer->setVisible(open);
+        positionFloatingButton();
+    });
+    connect(m_mediaPlayer, &MediaPlayerWidget::closeRequested, this, [this]() {
+        m_mediaToggleBtn->setChecked(false);
+    });
+
+    rootLayout->addWidget(topBar);
     rootLayout->addWidget(m_stack, 1);
+    rootLayout->addWidget(m_mediaPlayer);
     setCentralWidget(central);
+
+    // --- Bouton rond flottant clair/sombre au-dessus de l'interface ---
+    m_floatingThemeBtn = new FloatingThemeButton(this);
+    connect(m_floatingThemeBtn, &QAbstractButton::clicked,
+            this, &MainWindow::onToggleThemeAnimated);
 }
 
-void MainWindow::setupMenus()
+void MainWindow::setupToolsMenu(QPushButton *toolsBtn)
 {
-    QMenu *fileMenu = menuBar()->addMenu(QStringLiteral("&Fichier"));
+    auto *menu = new QMenu(toolsBtn);
 
-    QAction *importExportAct = fileMenu->addAction(QStringLiteral("Importer / Exporter (CSV, JSON)..."));
+    QAction *importExportAct = menu->addAction(QStringLiteral("Importer / Exporter (CSV, JSON)..."));
     connect(importExportAct, &QAction::triggered, this, [this]() {
         ImportExportDialog dlg(m_context, this);
         dlg.exec();
     });
 
-    QAction *pdfReportAct = fileMenu->addAction(QStringLiteral("Rapport mensuel PDF..."));
+    QAction *pdfReportAct = menu->addAction(QStringLiteral("Rapport mensuel PDF..."));
     connect(pdfReportAct, &QAction::triggered, this, [this]() {
         ReportDialog dlg(m_context, this);
         dlg.exec();
     });
 
-    fileMenu->addSeparator();
+    menu->addSeparator();
 
-    QAction *demoAct = fileMenu->addAction(QStringLiteral("Charger les données de démonstration"));
-    connect(demoAct, &QAction::triggered, this, &MainWindow::onLoadDemoRequested);
-
-    QAction *resetAct = fileMenu->addAction(QStringLiteral("Réinitialiser toutes les données..."));
-    connect(resetAct, &QAction::triggered, this, &MainWindow::onResetRequested);
-
-    fileMenu->addSeparator();
-    QAction *quitAct = fileMenu->addAction(QStringLiteral("Quitter"));
-    connect(quitAct, &QAction::triggered, this, &QWidget::close);
-
-    QMenu *toolsMenu = menuBar()->addMenu(QStringLiteral("&Outils"));
-
-    QAction *tagsAct = toolsMenu->addAction(QStringLiteral("Gérer les étiquettes..."));
+    QAction *tagsAct = menu->addAction(QStringLiteral("Gérer les étiquettes..."));
     connect(tagsAct, &QAction::triggered, this, [this]() {
         TagManagerDialog dlg(m_context, this);
         dlg.exec();
     });
 
-    QAction *genRecAct = toolsMenu->addAction(QStringLiteral("Générer les échéances dues"));
+    QAction *genRecAct = menu->addAction(QStringLiteral("Générer les échéances dues"));
     connect(genRecAct, &QAction::triggered, this, [this]() {
         const int n = m_context.recurrences().generateDue(QDate::currentDate());
         QMessageBox::information(this,
@@ -232,27 +330,69 @@ void MainWindow::setupMenus()
                                  QStringLiteral("%1 échéance(s) générée(s).").arg(n));
     });
 
-    toolsMenu->addSeparator();
+    menu->addSeparator();
 
-    QAction *toggleThemeAct = toolsMenu->addAction(QStringLiteral("Basculer thème clair / sombre"));
-    toggleThemeAct->setShortcut(QKeySequence(QStringLiteral("Ctrl+T")));
-    connect(toggleThemeAct, &QAction::triggered, m_themeManager, &ThemeManager::toggle);
+    QAction *demoAct = menu->addAction(QStringLiteral("Charger les données de démonstration"));
+    connect(demoAct, &QAction::triggered, this, &MainWindow::onLoadDemoRequested);
 
-    QAction *settingsAct = toolsMenu->addAction(QStringLiteral("Paramètres..."));
+    QAction *resetAct = menu->addAction(QStringLiteral("Réinitialiser toutes les données..."));
+    connect(resetAct, &QAction::triggered, this, &MainWindow::onResetRequested);
+
+    menu->addSeparator();
+
+    QAction *settingsAct = menu->addAction(QStringLiteral("Paramètres..."));
     connect(settingsAct, &QAction::triggered, this, [this]() {
         SettingsDialog dlg(m_context, *m_themeManager, this);
         dlg.exec();
     });
 
-    QMenu *helpMenu = menuBar()->addMenu(QStringLiteral("&Aide"));
-    QAction *aboutAct = helpMenu->addAction(QStringLiteral("À propos de Ca$hfl00d"));
+    QAction *aboutAct = menu->addAction(QStringLiteral("À propos de Ca$hfl00d"));
     connect(aboutAct, &QAction::triggered, this, [this]() {
         QMessageBox::about(
             this,
             QStringLiteral("À propos de %1").arg(AppInfo::displayName()),
-            QStringLiteral("<b>%1</b> v%2<br/>Application de gestion financière personnelle en C++/Qt (SQLite).<br/>Épreuve pratique Qt — Groupe 08.")
+            QStringLiteral("<b>%1</b> v%2<br/>Gestion financière personnelle en C++/Qt (SQLite).<br/>Épreuve pratique Qt — Groupe 08.")
                 .arg(AppInfo::displayName(), AppInfo::version()));
     });
+
+    menu->addSeparator();
+    QAction *quitAct = menu->addAction(QStringLiteral("Quitter"));
+    connect(quitAct, &QAction::triggered, this, &QWidget::close);
+
+    toolsBtn->setMenu(menu);
+}
+
+void MainWindow::positionFloatingButton()
+{
+    if (m_floatingThemeBtn == nullptr) {
+        return;
+    }
+    const int margin = 22;
+    const int mediaOffset = (m_mediaPlayer != nullptr && m_mediaPlayer->isVisible())
+                                ? (m_mediaPlayer->height() + 8)
+                                : 0;
+    m_floatingThemeBtn->move(width() - m_floatingThemeBtn->width() - margin,
+                             height() - m_floatingThemeBtn->height() - margin - mediaOffset);
+    m_floatingThemeBtn->raise();
+}
+
+void MainWindow::onToggleThemeAnimated()
+{
+    if (m_floatingThemeBtn == nullptr) {
+        m_themeManager->toggle();
+        return;
+    }
+
+    // 1. Capture l'état actuel avant bascule pour créer l'onde de transition radiale
+    const QPoint origin = m_floatingThemeBtn->geometry().center();
+    const QPixmap oldSnapshot = this->grab();
+
+    // 2. Bascule immédiatement vers le nouveau thème sous l'overlay
+    m_themeManager->toggle();
+
+    // 3. Onde circulaire qui dévoile progressivement le nouveau thème depuis le bouton rond
+    new ThemeTransitionOverlay(oldSnapshot, origin, this);
+    m_floatingThemeBtn->raise();
 }
 
 void MainWindow::onQuickAddTransaction()
@@ -326,10 +466,10 @@ void MainWindow::onLoadDemoRequested()
     }
 }
 
-void MainWindow::updateSidebarBalance()
+void MainWindow::updateTopBalance()
 {
-    if (m_sidebarBalanceValue != nullptr) {
-        m_sidebarBalanceValue->setText(AppInfo::formatAmount(m_context.accounts().totalBalance()));
+    if (m_balancePill != nullptr) {
+        m_balancePill->setText(AppInfo::formatAmount(m_context.accounts().totalBalance()));
     }
 }
 
@@ -349,11 +489,14 @@ void MainWindow::updateThemeChrome(ThemeMode mode)
         UiIcons::Kind::Stocks
     };
 
-    for (int i = 0; i < m_navList->count() && i < 8; ++i) {
-        m_navList->item(i)->setIcon(UiIcons::icon(navKinds[i], iconColor, 18));
+    for (int i = 0; i < 8; ++i) {
+        if (QAbstractButton *btn = m_navGroup->button(i)) {
+            btn->setIcon(UiIcons::icon(navKinds[i], iconColor, 16));
+        }
     }
 
-    if (m_themeSwitch != nullptr) {
-        m_themeSwitch->setDarkChecked(isDark, true);
+    if (m_floatingThemeBtn != nullptr) {
+        m_floatingThemeBtn->setDarkState(isDark, true);
+        m_floatingThemeBtn->raise();
     }
 }
