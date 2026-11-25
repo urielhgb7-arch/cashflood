@@ -290,6 +290,27 @@ QIcon UiIcons::icon(Kind kind, const QColor &color, int size)
         p.drawLine(QPointF(9, 20), QPointF(4, 20));
         p.drawLine(QPointF(4, 20), QPointF(4, 15));
         break;
+    case Kind::Rewind10:
+        p.drawArc(QRectF(4.5, 5.5, 15, 14.5), -110 * 16, 290 * 16);
+        p.drawLine(QPointF(7, 5), QPointF(10, 2.5));
+        p.drawLine(QPointF(7, 5), QPointF(10, 7.5));
+        p.drawLine(QPointF(9.5, 11.5), QPointF(9.5, 16));
+        p.drawEllipse(QPointF(14, 13.7), 2.0, 2.2);
+        break;
+    case Kind::Forward10:
+        p.drawArc(QRectF(4.5, 5.5, 15, 14.5), 290 * 16, -290 * 16);
+        p.drawLine(QPointF(17, 5), QPointF(14, 2.5));
+        p.drawLine(QPointF(17, 5), QPointF(14, 7.5));
+        p.drawLine(QPointF(9.5, 11.5), QPointF(9.5, 16));
+        p.drawEllipse(QPointF(14, 13.7), 2.0, 2.2);
+        break;
+    case Kind::Playlist:
+        p.drawLine(QPointF(4, 6.5), QPointF(17, 6.5));
+        p.drawLine(QPointF(4, 11.5), QPointF(17, 11.5));
+        p.drawLine(QPointF(4, 16.5), QPointF(12, 16.5));
+        p.drawLine(QPointF(16, 15.5), QPointF(16, 20));
+        p.drawLine(QPointF(16, 15.5), QPointF(20.5, 14.5));
+        break;
     }
 
     return QIcon(pix);

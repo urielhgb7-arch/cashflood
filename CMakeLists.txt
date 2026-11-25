@@ -60,6 +60,10 @@ endif()
 add_executable(Cashflood ${CMAKE_SOURCE_DIR}/src/main.cpp ${VIEW_FILES} ${APP_ICON_RESOURCE})
 target_link_libraries(Cashflood PRIVATE cashflood_core Qt5::Widgets Qt5::Charts Qt5::PrintSupport Qt5::Multimedia Qt5::MultimediaWidgets)
 
+if(WIN32)
+    target_link_libraries(Cashflood PRIVATE ole32 mfuuid)
+endif()
+
 # Sous Windows : pas de console noire derriere la fenetre
 if(WIN32)
     set_target_properties(Cashflood PROPERTIES WIN32_EXECUTABLE ON)

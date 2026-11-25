@@ -49,7 +49,10 @@ public:
         Debts,
         Settings,
         Close,
-        Expand
+        Expand,
+        Rewind10,
+        Forward10,
+        Playlist
     };
 
     static QIcon icon(Kind kind, const QColor &color, int size = 20);

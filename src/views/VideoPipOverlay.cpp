@@ -1,6 +1,6 @@
 /**
  * @file VideoPipOverlay.cpp
- * @brief Implémentation du lecteur vidéo flottant Picture-in-Picture en coin d'écran.
+ * @brief Implémentation du lecteur vidéo flottant Picture-in-Picture (QImage + QVideoWidget).
  * @author Groupe 08
  */
 
@@ -12,24 +12,72 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QMouseEvent>
+#include <QPainter>
 #include <QPushButton>
+#include <QStackedWidget>
 #include <QVBoxLayout>
 #include <QVariant>
 #include <QVideoWidget>
+
+/**
+ * @brief Surface légère peignant chaque trame QImage décodée avec ratio préservé.
+ */
+class VideoPipOverlay::FrameSurface : public QWidget
+{
+public:
+    explicit FrameSurface(QWidget *parent = nullptr)
+        : QWidget(parent)
+    {
+        setAttribute(Qt::WA_OpaquePaintEvent, true);
+    }
+
+    void setImage(const QImage &img)
+    {
+        m_frame = img;
+        update();
+    }
+
+    void clear()
+    {
+        m_frame = QImage();
+        update();
+    }
+
+protected:
+    void paintEvent(QPaintEvent *event) override
+    {
+        Q_UNUSED(event)
+        QPainter p(this);
+        p.fillRect(rect(), QColor(QStringLiteral("#020617")));
+        if (m_frame.isNull()) {
+            return;
+        }
+        p.setRenderHint(QPainter::SmoothPixmapTransform, true);
+        const QSize target = m_frame.size().scaled(size(), Qt::KeepAspectRatio);
+        const QRect dst((width() - target.width()) / 2,
+                        (height() - target.height()) / 2,
+                        target.width(),
+                        target.height());
+        p.drawImage(dst, m_frame);
+    }
+
+private:
+    QImage m_frame;
+};
 
 VideoPipOverlay::VideoPipOverlay(QWidget *parent)
     : QFrame(parent)
 {
     setObjectName(QStringLiteral("videoPip"));
     setFrameShape(QFrame::NoFrame);
-    setFixedSize(360, 232);
+    setFixedSize(372, 260);
     setVisible(false);
 
     auto *layout = new QVBoxLayout(this);
     layout->setContentsMargins(1, 1, 1, 1);
     layout->setSpacing(0);
 
-    // Barre supérieure compacte déplaçable à la souris
+    // 1. Barre de titre déplaçable à la souris
     m_headerBar = new QFrame(this);
     m_headerBar->setObjectName(QStringLiteral("videoPipHeader"));
     m_headerBar->setFixedHeight(32);
@@ -69,11 +117,50 @@ VideoPipOverlay::VideoPipOverlay(QWidget *parent)
     headLay->addWidget(m_sizeBtn);
     headLay->addWidget(m_closeBtn);
 
-    m_videoWidget = new QVideoWidget(this);
+    // 2. Zone vidéo double surface (QImage WMF page 0 + QVideoWidget page 1)
+    m_surfaceStack = new QStackedWidget(this);
+    m_frameSurface = new FrameSurface(m_surfaceStack);
+    m_videoWidget = new QVideoWidget(m_surfaceStack);
     m_videoWidget->setStyleSheet(QStringLiteral("background-color: #020617;"));
+    m_surfaceStack->addWidget(m_frameSurface);
+    m_surfaceStack->addWidget(m_videoWidget);
+
+    // 3. Mini barre de contrôle rapide (-10s | Lecture/Pause | +10s)
+    auto *miniBar = new QFrame(this);
+    miniBar->setObjectName(QStringLiteral("videoPipHeader"));
+    miniBar->setFixedHeight(30);
+    auto *miniLay = new QHBoxLayout(miniBar);
+    miniLay->setContentsMargins(10, 2, 10, 2);
+    miniLay->setSpacing(10);
+
+    m_rewindBtn = new QPushButton(QStringLiteral("-10s"), miniBar);
+    m_rewindBtn->setProperty("mediaIcon", true);
+    m_rewindBtn->setFixedHeight(22);
+    m_rewindBtn->setCursor(Qt::PointingHandCursor);
+    m_rewindBtn->setToolTip(QStringLiteral("Reculer de 10 secondes"));
+
+    m_playBtn = new QPushButton(miniBar);
+    m_playBtn->setObjectName(QStringLiteral("mediaPlayBtn"));
+    m_playBtn->setFixedSize(24, 24);
+    m_playBtn->setIconSize(QSize(12, 12));
+    m_playBtn->setCursor(Qt::PointingHandCursor);
+    m_playBtn->setToolTip(QStringLiteral("Lecture / Pause"));
+
+    m_forwardBtn = new QPushButton(QStringLiteral("+10s"), miniBar);
+    m_forwardBtn->setProperty("mediaIcon", true);
+    m_forwardBtn->setFixedHeight(22);
+    m_forwardBtn->setCursor(Qt::PointingHandCursor);
+    m_forwardBtn->setToolTip(QStringLiteral("Avancer de 10 secondes"));
+
+    miniLay->addStretch();
+    miniLay->addWidget(m_rewindBtn);
+    miniLay->addWidget(m_playBtn);
+    miniLay->addWidget(m_forwardBtn);
+    miniLay->addStretch();
 
     layout->addWidget(m_headerBar);
-    layout->addWidget(m_videoWidget, 1);
+    layout->addWidget(m_surfaceStack, 1);
+    layout->addWidget(miniBar);
 
     connect(m_cornerBtn, &QPushButton::clicked, this, &VideoPipOverlay::cycleCorner);
     connect(m_sizeBtn, &QPushButton::clicked, this, &VideoPipOverlay::toggleSize);
@@ -81,6 +168,9 @@ VideoPipOverlay::VideoPipOverlay(QWidget *parent)
         setVisible(false);
         emit closedByUser();
     });
+    connect(m_rewindBtn, &QPushButton::clicked, this, &VideoPipOverlay::rewindRequested);
+    connect(m_playBtn, &QPushButton::clicked, this, &VideoPipOverlay::playPauseRequested);
+    connect(m_forwardBtn, &QPushButton::clicked, this, &VideoPipOverlay::forwardRequested);
 
     setDarkTheme(false);
 }
@@ -90,17 +180,41 @@ QVideoWidget *VideoPipOverlay::videoWidget() const
     return m_videoWidget;
 }
 
+void VideoPipOverlay::setFrame(const QImage &frame)
+{
+    m_surfaceStack->setCurrentIndex(0);
+    m_frameSurface->setImage(frame);
+}
+
+void VideoPipOverlay::clearFrame()
+{
+    m_frameSurface->clear();
+}
+
+void VideoPipOverlay::showNativeVideoSurface()
+{
+    m_surfaceStack->setCurrentIndex(1);
+}
+
 void VideoPipOverlay::setTitle(const QString &title)
 {
     m_titleLabel->setText(title.isEmpty() ? QStringLiteral("Vidéo en cours") : title);
+}
+
+void VideoPipOverlay::setPlayingState(bool playing)
+{
+    m_playing = playing;
+    setDarkTheme(m_dark);
 }
 
 void VideoPipOverlay::setDarkTheme(bool dark)
 {
     m_dark = dark;
     const QColor fg = dark ? QColor(QStringLiteral("#E2E8F0")) : QColor(QStringLiteral("#18181B"));
+    const QColor playFg = dark ? QColor(QStringLiteral("#042F2E")) : QColor(QStringLiteral("#FFFFFF"));
     m_sizeBtn->setIcon(UiIcons::icon(UiIcons::Kind::Expand, fg, 13));
     m_closeBtn->setIcon(UiIcons::icon(UiIcons::Kind::Close, fg, 13));
+    m_playBtn->setIcon(UiIcons::icon(m_playing ? UiIcons::Kind::Pause : UiIcons::Kind::Play, playFg, 12));
 }
 
 void VideoPipOverlay::setBottomReservedHeight(int px)
@@ -119,8 +233,8 @@ void VideoPipOverlay::repositionInParent()
     }
 
     const int marginX = 16;
-    const int topY = 72; // Sous #topBar
-    const int bottomRightReserve = 82; // Laisse le bouton rond flottant accessible
+    const int topY = 72;
+    const int bottomRightReserve = 82;
     const int pw = p->width();
     const int ph = p->height();
 
@@ -162,7 +276,7 @@ void VideoPipOverlay::cycleCorner()
 void VideoPipOverlay::toggleSize()
 {
     m_large = !m_large;
-    setFixedSize(m_large ? QSize(520, 324) : QSize(360, 232));
+    setFixedSize(m_large ? QSize(540, 356) : QSize(372, 260));
     if (!m_customMoved) {
         repositionInParent();
     } else if (QWidget *p = parentWidget()) {
