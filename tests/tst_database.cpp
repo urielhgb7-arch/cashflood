@@ -8,6 +8,7 @@
 #include "db/BudgetRepository.h"
 #include "db/CategoryRepository.h"
 #include "db/DatabaseManager.h"
+#include "db/DebtRepository.h"
 #include "db/RecurringTransactionRepository.h"
 #include "db/SettingsRepository.h"
 #include "db/TagRepository.h"
@@ -249,6 +250,22 @@ private slots:
         QVERIFY(recRepo.insert(rec));
         QCOMPARE(recRepo.findDue(QDate(2026, 11, 20)).size(), 1);
         QCOMPARE(recRepo.findDue(QDate(2026, 10, 31)).size(), 0);
+
+        DebtRepository debtRepo(db);
+        Debt debt;
+        debt.title = QStringLiteral("Crédit équipement");
+        debt.counterparty = QStringLiteral("Banque");
+        debt.kind = DebtKind::Payable;
+        debt.totalAmount = 200000;
+        debt.paidAmount = 50000;
+        debt.createdDate = QDate(2026, 11, 1);
+        debt.dueDate = QDate(2026, 12, 15);
+        QVERIFY(debtRepo.insert(debt));
+        QVERIFY(debt.id > 0);
+        Debt loadedDebt;
+        QVERIFY(debtRepo.findById(debt.id, loadedDebt));
+        QCOMPARE(loadedDebt.remainingAmount(), static_cast<qint64>(150000));
+        QCOMPARE(debtRepo.findAll().size(), 1);
     }
 };
 

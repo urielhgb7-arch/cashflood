@@ -8,6 +8,7 @@
 #include "services/AppContext.h"
 #include "services/BudgetService.h"
 #include "services/CategoryService.h"
+#include "services/DebtService.h"
 #include "services/FileQuoteProvider.h"
 #include "services/HttpQuoteProvider.h"
 #include "services/ImportExportService.h"
@@ -258,6 +259,43 @@ private slots:
         stockService.setDisplayCurrency(QStringLiteral("EUR"));
         QCOMPARE(stockService.displayCurrency(), QStringLiteral("EUR"));
         QVERIFY(stockService.conversionRate(QStringLiteral("EUR"), QStringLiteral("XOF")) > 600.0);
+    }
+
+    void testDebtsSettlementAndNotificationsSetting()
+    {
+        AppContext ctx;
+        QVERIFY(ctx.initialize(QStringLiteral(":memory:")));
+        QVERIFY(ctx.settings().desktopNotificationsEnabled());
+        QVERIFY(ctx.settings().setDesktopNotificationsEnabled(false));
+        QVERIFY(!ctx.settings().desktopNotificationsEnabled());
+        QVERIFY(ctx.settings().setDesktopNotificationsEnabled(true));
+
+        Account acc;
+        acc.name = QStringLiteral("Compte Principal");
+        acc.type = AccountType::Bank;
+        acc.initialBalance = 300000;
+        QVERIFY(ctx.accounts().create(acc));
+
+        Debt debt;
+        debt.title = QStringLiteral("Remboursement prêt");
+        debt.counterparty = QStringLiteral("Ali");
+        debt.kind = DebtKind::Payable;
+        debt.totalAmount = 100000;
+        debt.dueDate = QDate::currentDate().addDays(2);
+        QVERIFY(ctx.debts().add(debt));
+        QCOMPARE(ctx.debts().summary().totalPayableRemaining, static_cast<qint64>(100000));
+        QCOMPARE(ctx.debts().dueSoonOrOverdue(QDate::currentDate(), 3).size(), 1);
+
+        QSignalSpy settledSpy(&ctx.debts(), &DebtService::debtSettled);
+        QVERIFY(ctx.debts().recordPayment(debt.id, 40000, acc.id));
+        QCOMPARE(ctx.accounts().balanceOf(acc.id), static_cast<qint64>(260000));
+        QCOMPARE(ctx.debts().summary().totalPayableRemaining, static_cast<qint64>(60000));
+        QCOMPARE(settledSpy.count(), 0);
+
+        QVERIFY(ctx.debts().recordPayment(debt.id, 60000, acc.id));
+        QCOMPARE(ctx.accounts().balanceOf(acc.id), static_cast<qint64>(200000));
+        QCOMPARE(ctx.debts().summary().totalPayableRemaining, static_cast<qint64>(0));
+        QCOMPARE(settledSpy.count(), 1);
     }
 };
 

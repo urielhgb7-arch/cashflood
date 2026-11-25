@@ -83,6 +83,8 @@ void ImportExportDialog::onExportCsv()
     m_context.settings().setLastDirectory(QFileInfo(path).absolutePath());
     if (m_context.importExport().exportCsv(path)) {
         m_logEdit->append(QStringLiteral("Export CSV réussi : %1").arg(path));
+        m_context.pushNotification(QStringLiteral("Export CSV terminé"),
+                                   QFileInfo(path).fileName());
     } else {
         m_logEdit->append(QStringLiteral("Erreur export CSV : %1").arg(m_context.importExport().lastError()));
     }
@@ -102,6 +104,8 @@ void ImportExportDialog::onExportJson()
     m_context.settings().setLastDirectory(QFileInfo(path).absolutePath());
     if (m_context.importExport().exportJson(path)) {
         m_logEdit->append(QStringLiteral("Export JSON réussi : %1").arg(path));
+        m_context.pushNotification(QStringLiteral("Export JSON terminé"),
+                                   QFileInfo(path).fileName());
     } else {
         m_logEdit->append(QStringLiteral("Erreur export JSON : %1").arg(m_context.importExport().lastError()));
     }

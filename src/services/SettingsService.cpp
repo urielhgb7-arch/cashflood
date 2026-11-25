@@ -14,6 +14,7 @@ namespace {
 
 const QString kKeyTheme = QStringLiteral("theme");
 const QString kKeyLastDirectory = QStringLiteral("last_directory");
+const QString kKeyDesktopNotifications = QStringLiteral("notifications_enabled");
 
 } // namespace
 
@@ -46,6 +47,18 @@ QString SettingsService::lastDirectory() const
 bool SettingsService::setLastDirectory(const QString &path)
 {
     return m_settingsRepo.setValue(kKeyLastDirectory, path);
+}
+
+bool SettingsService::desktopNotificationsEnabled() const
+{
+    const QString raw = m_settingsRepo.value(kKeyDesktopNotifications, QStringLiteral("true"));
+    return raw != QStringLiteral("false") && raw != QStringLiteral("0");
+}
+
+bool SettingsService::setDesktopNotificationsEnabled(bool enabled)
+{
+    return m_settingsRepo.setValue(kKeyDesktopNotifications,
+                                   enabled ? QStringLiteral("true") : QStringLiteral("false"));
 }
 
 QString SettingsService::value(const QString &key, const QString &defaultValue) const

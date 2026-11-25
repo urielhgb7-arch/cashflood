@@ -9,6 +9,7 @@
 #include "services/AccountService.h"
 #include "services/BudgetService.h"
 #include "services/CategoryService.h"
+#include "services/DebtService.h"
 #include "services/HttpQuoteProvider.h"
 #include "services/ImportExportService.h"
 #include "services/RecurrenceService.h"
@@ -28,6 +29,7 @@ AppContext::AppContext(QObject *parent)
     , m_tagRepo(m_database)
     , m_recurringRepo(m_database)
     , m_settingsRepo(m_database)
+    , m_debtRepo(m_database)
     , m_accountService(new AccountService(m_accountRepo, m_transactionRepo))
     , m_categoryService(new CategoryService(m_categoryRepo))
     , m_budgetService(new BudgetService(m_budgetRepo, m_transactionRepo))
@@ -40,12 +42,21 @@ AppContext::AppContext(QObject *parent)
     , m_settingsService(new SettingsService(m_settingsRepo))
     , m_quoteProvider(new HttpQuoteProvider())
     , m_stockService(new StockService(m_quoteProvider.get(), m_settingsService.get()))
+    , m_debtService(new DebtService(m_debtRepo, m_transactionService.get()))
 {
     // Lorsque des transactions changent, les soldes de comptes et l'état des budgets changent aussi
     connect(m_transactionService.get(), &TransactionService::transactionsChanged,
             m_accountService.get(), &AccountService::accountsChanged);
     connect(m_transactionService.get(), &TransactionService::transactionsChanged,
             m_budgetService.get(), &BudgetService::budgetsChanged);
+    connect(m_debtService.get(), &DebtService::debtSettled,
+            this, [this](int, const QString &title, DebtKind kind) {
+                const QString kindLabel = (kind == DebtKind::Payable)
+                                              ? QStringLiteral("Dette soldée !")
+                                              : QStringLiteral("Créance encaissée !");
+                pushNotification(kindLabel,
+                                 QStringLiteral("« %1 » est maintenant réglée à 100 %.").arg(title));
+            });
 }
 
 AppContext::~AppContext() = default;
@@ -104,3 +115,9 @@ ImportExportService &AppContext::importExport() { return *m_importExportService;
 ReportService &AppContext::reports() { return *m_reportService; }
 SettingsService &AppContext::settings() { return *m_settingsService; }
 StockService &AppContext::stocks() { return *m_stockService; }
+DebtService &AppContext::debts() { return *m_debtService; }
+
+void AppContext::pushNotification(const QString &title, const QString &message, bool isWarning)
+{
+    emit notificationRequested(title, message, isWarning);
+}

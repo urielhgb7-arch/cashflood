@@ -69,3 +69,9 @@ INSERT INTO recurring_transactions (account_id, category_id, kind, amount, descr
 VALUES
     (1, (SELECT id FROM categories WHERE name = 'Logement'), 'expense', 95000, 'Loyer mensuel automatique', 'monthly', '2026-12-03', NULL, 1),
     (1, (SELECT id FROM categories WHERE name = 'Salaire'), 'income', 350000, 'Virement salaire mensuel', 'monthly', '2026-12-01', NULL, 1);
+
+INSERT INTO debts (title, counterparty, kind, total_amount, paid_amount, created_date, due_date, notes)
+VALUES
+    ('Pret ordinateur professionnel', 'Banque Atlantique', 'payable', 320000, 140000, '2026-08-15', '2026-12-20', 'Echeances mensuelles de 45 000 XOF'),
+    ('Avance mission conseil', 'Cabinet Horizon', 'receivable', 150000, 50000, '2026-10-10', '2026-11-30', 'Solde attendu apres livraison finale'),
+    ('Achat materiel studio', 'Sami Diallo', 'payable', 85000, 85000, '2026-07-01', '2026-09-30', 'Regle integralement');

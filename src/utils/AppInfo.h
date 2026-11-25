@@ -60,6 +60,12 @@ public:
     static QString extensionsSqlResourcePath();
 
     /**
+     * @brief Renvoie le chemin virtuel Qt de la migration SQL des dettes et créances.
+     * @return Chemin de ressource Qt (":/sql/003_debts.sql").
+     */
+    static QString debtsSqlResourcePath();
+
+    /**
      * @brief Renvoie le chemin virtuel Qt du script SQL de données de démonstration.
      * @return Chemin de ressource Qt (":/sql/demo_data.sql").
      */

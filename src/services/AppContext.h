@@ -11,6 +11,7 @@
 #include "db/BudgetRepository.h"
 #include "db/CategoryRepository.h"
 #include "db/DatabaseManager.h"
+#include "db/DebtRepository.h"
 #include "db/RecurringTransactionRepository.h"
 #include "db/SettingsRepository.h"
 #include "db/TagRepository.h"
@@ -23,6 +24,7 @@
 class AccountService;
 class BudgetService;
 class CategoryService;
+class DebtService;
 class ImportExportService;
 class IQuoteProvider;
 class RecurrenceService;
@@ -62,9 +64,13 @@ public:
     ReportService &reports();
     SettingsService &settings();
     StockService &stocks();
+    DebtService &debts();
+
+    void pushNotification(const QString &title, const QString &message, bool isWarning = false);
 
 signals:
     void dataReset();
+    void notificationRequested(const QString &title, const QString &message, bool isWarning);
 
 private:
     DatabaseManager m_database;
@@ -75,6 +81,7 @@ private:
     TagRepository m_tagRepo;
     RecurringTransactionRepository m_recurringRepo;
     SettingsRepository m_settingsRepo;
+    DebtRepository m_debtRepo;
 
     std::unique_ptr<AccountService> m_accountService;
     std::unique_ptr<CategoryService> m_categoryService;
@@ -88,6 +95,7 @@ private:
     std::unique_ptr<SettingsService> m_settingsService;
     std::unique_ptr<IQuoteProvider> m_quoteProvider;
     std::unique_ptr<StockService> m_stockService;
+    std::unique_ptr<DebtService> m_debtService;
 
     QString m_lastError;
 };

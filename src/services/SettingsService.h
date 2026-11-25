@@ -30,6 +30,9 @@ public:
     QString lastDirectory() const;
     bool setLastDirectory(const QString &path);
 
+    bool desktopNotificationsEnabled() const;
+    bool setDesktopNotificationsEnabled(bool enabled);
+
     QString value(const QString &key, const QString &defaultValue = QString()) const;
     bool setValue(const QString &key, const QString &value);
 

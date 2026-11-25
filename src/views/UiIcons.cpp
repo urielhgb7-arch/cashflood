@@ -257,6 +257,39 @@ QIcon UiIcons::icon(Kind kind, const QColor &color, int size)
         p.drawLine(QPointF(6.5, 14.5), QPointF(12, 9));
         p.drawLine(QPointF(12, 9), QPointF(17.5, 14.5));
         break;
+    case Kind::Debts:
+        p.drawLine(QPointF(12, 4), QPointF(12, 20));
+        p.drawLine(QPointF(6, 20), QPointF(18, 20));
+        p.drawLine(QPointF(5, 7), QPointF(19, 7));
+        p.drawArc(QRectF(3.5, 10, 5, 5), 180 * 16, 180 * 16);
+        p.drawArc(QRectF(15.5, 10, 5, 5), 180 * 16, 180 * 16);
+        p.drawLine(QPointF(6, 7), QPointF(3.5, 12.5));
+        p.drawLine(QPointF(6, 7), QPointF(8.5, 12.5));
+        p.drawLine(QPointF(18, 7), QPointF(15.5, 12.5));
+        p.drawLine(QPointF(18, 7), QPointF(20.5, 12.5));
+        break;
+    case Kind::Settings:
+        p.drawEllipse(QPointF(12, 12), 3.2, 3.2);
+        p.drawEllipse(QPointF(12, 12), 7.2, 7.2);
+        p.drawLine(QPointF(12, 2.5), QPointF(12, 5));
+        p.drawLine(QPointF(12, 19), QPointF(12, 21.5));
+        p.drawLine(QPointF(2.5, 12), QPointF(5, 12));
+        p.drawLine(QPointF(19, 12), QPointF(21.5, 12));
+        break;
+    case Kind::Close:
+        p.drawLine(QPointF(6.5, 6.5), QPointF(17.5, 17.5));
+        p.drawLine(QPointF(17.5, 6.5), QPointF(6.5, 17.5));
+        break;
+    case Kind::Expand:
+        p.drawLine(QPointF(4, 9), QPointF(4, 4));
+        p.drawLine(QPointF(4, 4), QPointF(9, 4));
+        p.drawLine(QPointF(15, 4), QPointF(20, 4));
+        p.drawLine(QPointF(20, 4), QPointF(20, 9));
+        p.drawLine(QPointF(20, 15), QPointF(20, 20));
+        p.drawLine(QPointF(20, 20), QPointF(15, 20));
+        p.drawLine(QPointF(9, 20), QPointF(4, 20));
+        p.drawLine(QPointF(4, 20), QPointF(4, 15));
+        break;
     }
 
     return QIcon(pix);

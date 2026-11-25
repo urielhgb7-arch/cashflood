@@ -20,7 +20,7 @@
 
 namespace {
 
-constexpr int kTargetSchemaVersion = 2;
+constexpr int kTargetSchemaVersion = 3;
 
 } // namespace
 
@@ -147,19 +147,40 @@ bool DatabaseManager::createSchema()
     }
 
     // Migration 2 : extensions (étiquettes, transactions récurrentes, paramètres)
-    if (currentVersion < kTargetSchemaVersion) {
+    if (currentVersion < 2) {
         QSqlDatabase db = database();
         if (!db.transaction()) {
             m_lastError = QStringLiteral("Impossible de démarrer la transaction de migration 002.");
             return false;
         }
         if (!executeSqlScript(AppInfo::extensionsSqlResourcePath())
-            || !setSchemaVersion(kTargetSchemaVersion)) {
+            || !setSchemaVersion(2)) {
             db.rollback();
             return false;
         }
         if (!db.commit()) {
             m_lastError = QStringLiteral("Échec de validation de la migration 002 : %1")
+                              .arg(db.lastError().text());
+            db.rollback();
+            return false;
+        }
+        currentVersion = 2;
+    }
+
+    // Migration 3 : dettes et créances
+    if (currentVersion < kTargetSchemaVersion) {
+        QSqlDatabase db = database();
+        if (!db.transaction()) {
+            m_lastError = QStringLiteral("Impossible de démarrer la transaction de migration 003.");
+            return false;
+        }
+        if (!executeSqlScript(AppInfo::debtsSqlResourcePath())
+            || !setSchemaVersion(kTargetSchemaVersion)) {
+            db.rollback();
+            return false;
+        }
+        if (!db.commit()) {
+            m_lastError = QStringLiteral("Échec de validation de la migration 003 : %1")
                               .arg(db.lastError().text());
             db.rollback();
             return false;
@@ -189,12 +210,13 @@ bool DatabaseManager::resetAll()
         QStringLiteral("DELETE FROM budget_categories"),
         QStringLiteral("DELETE FROM transactions"),
         QStringLiteral("DELETE FROM recurring_transactions"),
+        QStringLiteral("DELETE FROM debts"),
         QStringLiteral("DELETE FROM budgets"),
         QStringLiteral("DELETE FROM tags"),
         QStringLiteral("DELETE FROM accounts"),
         QStringLiteral("DELETE FROM categories"),
         QStringLiteral("DELETE FROM sqlite_sequence WHERE name IN "
-                       "('accounts', 'categories', 'transactions', 'budgets', 'tags', 'recurring_transactions')"),
+                       "('accounts', 'categories', 'transactions', 'budgets', 'tags', 'recurring_transactions', 'debts')"),
         QStringLiteral("INSERT INTO categories (id, name, kind, color, icon) "
                        "VALUES (1, 'Non catégorisé', 'both', '#64748B', 'tag')")
     };

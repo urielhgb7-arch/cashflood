@@ -1,30 +1,44 @@
 /**
  * @file MediaPlayerWidget.cpp
- * @brief Implémentation du lecteur audio/vidéo style Windows Media ancré en bas.
+ * @brief Implémentation du lecteur audio/vidéo Windows Media avec réglage des relais radio et PiP.
  * @author Groupe 08
  */
 
 #include "views/MediaPlayerWidget.h"
 
+#include "services/SettingsService.h"
 #include "views/UiIcons.h"
+#include "views/VideoPipOverlay.h"
 
 #include <QAction>
+#include <QComboBox>
+#include <QDialog>
+#include <QDialogButtonBox>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QFormLayout>
 #include <QFrame>
+#include <QGroupBox>
 #include <QHBoxLayout>
 #include <QInputDialog>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QLabel>
 #include <QLineEdit>
+#include <QListWidget>
+#include <QMap>
 #include <QMenu>
+#include <QMessageBox>
 #include <QPushButton>
 #include <QSlider>
-#include <QTimer>
 #include <QVBoxLayout>
 #include <QVariant>
 #include <QVideoWidget>
 
 namespace {
+
+const QString kKeyCustomStations = QStringLiteral("media_custom_stations");
 
 QString formatTimeMs(qint64 ms)
 {
@@ -50,48 +64,240 @@ QPushButton *makeTransportBtn(const QString &tooltip, QWidget *parent)
     return btn;
 }
 
+class RadioSettingsDialog : public QDialog
+{
+public:
+    RadioSettingsDialog(const QList<RadioStation> &stations,
+                        int currentStation,
+                        QWidget *parent = nullptr)
+        : QDialog(parent)
+        , m_stations(stations)
+    {
+        setWindowTitle(QStringLiteral("Réglage des stations & relais radio"));
+        setMinimumSize(640, 440);
+
+        auto *root = new QVBoxLayout(this);
+        auto *intro = new QLabel(
+            QStringLiteral("Choisissez un relais à gauche, puis sélectionnez la station radio souhaitée."),
+            this);
+        intro->setProperty("muted", true);
+        root->addWidget(intro);
+
+        auto *listsRow = new QHBoxLayout();
+        listsRow->setSpacing(12);
+
+        m_relayList = new QListWidget(this);
+        m_relayList->setMaximumWidth(210);
+
+        m_stationList = new QListWidget(this);
+
+        listsRow->addWidget(m_relayList, 1);
+        listsRow->addWidget(m_stationList, 2);
+        root->addLayout(listsRow, 1);
+
+        auto *actionsRow = new QHBoxLayout();
+        auto *listenBtn = new QPushButton(QStringLiteral("Écouter cette station"), this);
+        listenBtn->setProperty("primary", true);
+        m_deleteBtn = new QPushButton(QStringLiteral("Supprimer"), this);
+        m_deleteBtn->setProperty("danger", true);
+        m_deleteBtn->setEnabled(false);
+
+        actionsRow->addWidget(listenBtn);
+        actionsRow->addWidget(m_deleteBtn);
+        actionsRow->addStretch();
+        root->addLayout(actionsRow);
+
+        // Formulaire d'ajout de station / relais personnalisé
+        auto *addBox = new QGroupBox(QStringLiteral("Ajouter une station ou un relais personnalisé"), this);
+        auto *addLay = new QFormLayout(addBox);
+
+        m_relayEdit = new QComboBox(addBox);
+        m_relayEdit->setEditable(true);
+        m_relayEdit->addItems({
+            QStringLiteral("Relais Personnel"),
+            QStringLiteral("Radio France"),
+            QStringLiteral("SomaFM"),
+            QStringLiteral("Radio Paradise")
+        });
+
+        m_nameEdit = new QLineEdit(addBox);
+        m_nameEdit->setPlaceholderText(QStringLiteral("Ex. BBC World / Bloomberg / Afrobeats..."));
+
+        m_descEdit = new QLineEdit(addBox);
+        m_descEdit->setPlaceholderText(QStringLiteral("Ex. Bourse & Marchés"));
+
+        m_urlEdit = new QLineEdit(addBox);
+        m_urlEdit->setPlaceholderText(QStringLiteral("https://.../flux.mp3"));
+
+        auto *addBtn = new QPushButton(QStringLiteral("+ Ajouter au relais"), addBox);
+
+        addLay->addRow(QStringLiteral("Relais :"), m_relayEdit);
+        addLay->addRow(QStringLiteral("Nom de la station :"), m_nameEdit);
+        addLay->addRow(QStringLiteral("Description :"), m_descEdit);
+        addLay->addRow(QStringLiteral("URL du flux :"), m_urlEdit);
+        addLay->addRow(QString(), addBtn);
+        root->addWidget(addBox);
+
+        auto *closeBox = new QDialogButtonBox(QDialogButtonBox::Close, this);
+        root->addWidget(closeBox);
+
+        connect(m_relayList, &QListWidget::currentTextChanged, this, [this]() { populateStations(); });
+        connect(m_stationList, &QListWidget::currentRowChanged, this, [this]() {
+            const int idx = selectedGlobalIndex();
+            m_deleteBtn->setEnabled(idx >= 0 && idx < m_stations.size() && m_stations.at(idx).custom);
+        });
+        connect(m_stationList, &QListWidget::itemDoubleClicked, this, [this]() {
+            m_chosenStation = selectedGlobalIndex();
+            if (m_chosenStation >= 0) {
+                accept();
+            }
+        });
+        connect(listenBtn, &QPushButton::clicked, this, [this]() {
+            m_chosenStation = selectedGlobalIndex();
+            if (m_chosenStation < 0) {
+                QMessageBox::information(this, QStringLiteral("Sélection"),
+                                         QStringLiteral("Sélectionnez une station dans la liste."));
+                return;
+            }
+            accept();
+        });
+        connect(addBtn, &QPushButton::clicked, this, [this]() {
+            const QString name = m_nameEdit->text().trimmed();
+            const QString relay = m_relayEdit->currentText().trimmed();
+            const QUrl url(m_urlEdit->text().trimmed());
+            if (name.isEmpty() || relay.isEmpty() || !url.isValid() || url.scheme().isEmpty()) {
+                QMessageBox::warning(this, QStringLiteral("Champs requis"),
+                                     QStringLiteral("Indiquez un nom, un relais et une URL valide (http/https)."));
+                return;
+            }
+            RadioStation st;
+            st.relay = relay;
+            st.title = name;
+            st.subtitle = m_descEdit->text().trimmed().isEmpty()
+                              ? QStringLiteral("Relais personnalisé")
+                              : m_descEdit->text().trimmed();
+            st.url = url;
+            st.custom = true;
+            m_stations.append(st);
+            m_addedStations.append(st);
+            m_nameEdit->clear();
+            m_descEdit->clear();
+            m_urlEdit->clear();
+            populateRelays(relay);
+        });
+        connect(m_deleteBtn, &QPushButton::clicked, this, [this]() {
+            const int idx = selectedGlobalIndex();
+            if (idx >= 0 && idx < m_stations.size() && m_stations.at(idx).custom) {
+                m_removedUrls.append(m_stations.at(idx).url.toString());
+                m_stations.removeAt(idx);
+                populateRelays(m_relayList->currentItem() ? m_relayList->currentItem()->text() : QString());
+            }
+        });
+        connect(closeBox, &QDialogButtonBox::rejected, this, &QDialog::reject);
+
+        QString initialRelay;
+        if (currentStation >= 0 && currentStation < m_stations.size()) {
+            initialRelay = m_stations.at(currentStation).relay;
+        }
+        populateRelays(initialRelay);
+    }
+
+    int chosenStationIndex() const { return m_chosenStation; }
+    const QList<RadioStation> &addedStations() const { return m_addedStations; }
+    const QStringList &removedUrls() const { return m_removedUrls; }
+
+private:
+    void populateRelays(const QString &selectRelay)
+    {
+        m_relayList->clear();
+        m_relayList->addItem(QStringLiteral("Tous les relais"));
+        QStringList relays;
+        for (const RadioStation &st : m_stations) {
+            if (!relays.contains(st.relay)) {
+                relays.append(st.relay);
+                m_relayList->addItem(st.relay);
+            }
+        }
+        int rowToSelect = 0;
+        if (!selectRelay.isEmpty()) {
+            for (int i = 0; i < m_relayList->count(); ++i) {
+                if (m_relayList->item(i)->text() == selectRelay) {
+                    rowToSelect = i;
+                    break;
+                }
+            }
+        }
+        m_relayList->setCurrentRow(rowToSelect);
+        populateStations();
+    }
+
+    void populateStations()
+    {
+        m_stationList->clear();
+        const QString relayFilter = m_relayList->currentItem()
+                                        ? m_relayList->currentItem()->text()
+                                        : QStringLiteral("Tous les relais");
+        const bool allRelays = (relayFilter == QStringLiteral("Tous les relais"));
+
+        for (int i = 0; i < m_stations.size(); ++i) {
+            const RadioStation &st = m_stations.at(i);
+            if (!allRelays && st.relay != relayFilter) {
+                continue;
+            }
+            const QString label = QStringLiteral("%1  [%2]\n%3")
+                                      .arg(st.title, st.relay, st.subtitle);
+            auto *item = new QListWidgetItem(label, m_stationList);
+            item->setData(Qt::UserRole, i);
+            item->setToolTip(st.url.toString());
+        }
+        if (m_stationList->count() > 0) {
+            m_stationList->setCurrentRow(0);
+        }
+    }
+
+    int selectedGlobalIndex() const
+    {
+        QListWidgetItem *item = m_stationList->currentItem();
+        return item ? item->data(Qt::UserRole).toInt() : -1;
+    }
+
+    QList<RadioStation> m_stations;
+    QList<RadioStation> m_addedStations;
+    QStringList m_removedUrls;
+    QListWidget *m_relayList = nullptr;
+    QListWidget *m_stationList = nullptr;
+    QPushButton *m_deleteBtn = nullptr;
+    QComboBox *m_relayEdit = nullptr;
+    QLineEdit *m_nameEdit = nullptr;
+    QLineEdit *m_descEdit = nullptr;
+    QLineEdit *m_urlEdit = nullptr;
+    int m_chosenStation = -1;
+};
+
 } // namespace
 
 MediaPlayerWidget::MediaPlayerWidget(QWidget *parent)
     : QWidget(parent)
     , m_player(new QMediaPlayer(this))
 {
-    m_presets = {
-        {QStringLiteral("France Info"),
-         QStringLiteral("Actualités & Économie · En direct"),
-         QUrl(QStringLiteral("https://icecast.radiofrance.fr/franceinfo-midfi.mp3"))},
-        {QStringLiteral("SomaFM Groove Salad"),
-         QStringLiteral("Musique Focus · Ambient / Downtempo"),
-         QUrl(QStringLiteral("https://ice1.somafm.com/groovesalad-128-mp3"))},
-        {QStringLiteral("SomaFM Lush"),
-         QStringLiteral("Ambiance calme · Voix & Électro"),
-         QUrl(QStringLiteral("https://ice1.somafm.com/lush-128-mp3"))}
-    };
+    initDefaultStations();
 
     auto *outer = new QVBoxLayout(this);
     outer->setContentsMargins(0, 0, 0, 0);
     outer->setSpacing(0);
 
-    // Scène vidéo repliable juste au-dessus du dock quand une vidéo est lue
-    m_videoWidget = new QVideoWidget(this);
-    m_videoWidget->setMinimumHeight(200);
-    m_videoWidget->setMaximumHeight(260);
-    m_videoWidget->setVisible(false);
-    m_player->setVideoOutput(m_videoWidget);
-    outer->addWidget(m_videoWidget);
-
-    // Dock inférieur style Windows 11 Media Player
+    // Dock inférieur style Windows 11 Media Player (toujours propre en bas)
     auto *dock = new QFrame(this);
     dock->setObjectName(QStringLiteral("mediaDock"));
     dock->setFixedHeight(74);
 
     auto *dockLayout = new QHBoxLayout(dock);
     dockLayout->setContentsMargins(18, 8, 18, 8);
-    dockLayout->setSpacing(16);
+    dockLayout->setSpacing(14);
 
-    // === 1. Zone gauche : Pochette + Titre/Sous-titre + Sélecteur de flux ===
+    // === 1. Zone gauche : Pochette + Titre/Sous-titre + Relais & Réglages ===
     auto *leftBox = new QHBoxLayout();
-    leftBox->setSpacing(12);
+    leftBox->setSpacing(10);
 
     m_artBox = new QFrame(dock);
     m_artBox->setObjectName(QStringLiteral("mediaArt"));
@@ -107,40 +313,33 @@ MediaPlayerWidget::MediaPlayerWidget(QWidget *parent)
     metaCol->setSpacing(2);
     metaCol->setContentsMargins(0, 2, 0, 2);
 
-    m_titleLabel = new QLabel(m_presets.first().title, dock);
+    m_titleLabel = new QLabel(m_stations.first().title, dock);
     m_titleLabel->setObjectName(QStringLiteral("mediaTitle"));
-    m_titleLabel->setMinimumWidth(140);
-    m_titleLabel->setMaximumWidth(230);
+    m_titleLabel->setMinimumWidth(135);
+    m_titleLabel->setMaximumWidth(210);
 
-    m_subtitleLabel = new QLabel(QStringLiteral("Prêt · Cliquez sur Lecture"), dock);
+    m_subtitleLabel = new QLabel(
+        QStringLiteral("%1 · Prêt").arg(m_stations.first().relay), dock);
     m_subtitleLabel->setObjectName(QStringLiteral("mediaSubtitle"));
-    m_subtitleLabel->setMinimumWidth(140);
-    m_subtitleLabel->setMaximumWidth(230);
+    m_subtitleLabel->setMinimumWidth(135);
+    m_subtitleLabel->setMaximumWidth(210);
 
     metaCol->addWidget(m_titleLabel);
     metaCol->addWidget(m_subtitleLabel);
 
-    m_sourceBtn = new QPushButton(QStringLiteral("Radios ▾"), dock);
+    m_sourceBtn = new QPushButton(QStringLiteral("Stations ▾"), dock);
     m_sourceBtn->setObjectName(QStringLiteral("mediaSourceBtn"));
     m_sourceBtn->setCursor(Qt::PointingHandCursor);
-    m_sourceBtn->setToolTip(QStringLiteral("Choisir une radio financière, musicale ou un média"));
+    m_sourceBtn->setToolTip(QStringLiteral("Choisir un relais et une station radio"));
+    m_sourceMenu = new QMenu(m_sourceBtn);
+    m_sourceBtn->setMenu(m_sourceMenu);
 
-    auto *sourceMenu = new QMenu(m_sourceBtn);
-    for (int i = 0; i < m_presets.size(); ++i) {
-        const PresetStation &st = m_presets.at(i);
-        QAction *act = sourceMenu->addAction(QStringLiteral("%1 — %2").arg(st.title, st.subtitle));
-        connect(act, &QAction::triggered, this, [this, i]() { playPreset(i); });
-    }
-    sourceMenu->addSeparator();
-    QAction *fileMenuAct = sourceMenu->addAction(QStringLiteral("Ouvrir un fichier audio/vidéo..."));
-    connect(fileMenuAct, &QAction::triggered, this, &MediaPlayerWidget::onOpenFile);
-    QAction *urlMenuAct = sourceMenu->addAction(QStringLiteral("Ouvrir une URL / flux..."));
-    connect(urlMenuAct, &QAction::triggered, this, &MediaPlayerWidget::onOpenUrl);
-    m_sourceBtn->setMenu(sourceMenu);
+    m_stationSettingsBtn = makeTransportBtn(QStringLiteral("Réglage des stations & relais radio"), dock);
 
     leftBox->addWidget(m_artBox);
     leftBox->addLayout(metaCol);
     leftBox->addWidget(m_sourceBtn);
+    leftBox->addWidget(m_stationSettingsBtn);
 
     // === 2. Zone centrale : Commandes de transport + Barre de progression ===
     auto *centerCol = new QVBoxLayout();
@@ -193,14 +392,15 @@ MediaPlayerWidget::MediaPlayerWidget(QWidget *parent)
     centerCol->addLayout(transportRow);
     centerCol->addLayout(timelineRow);
 
-    // === 3. Zone droite : Fichier / URL / Vidéo / Volume ===
+    // === 3. Zone droite : Fichier vidéo/audio / URL / Vidéo PiP / Volume ===
     auto *rightBox = new QHBoxLayout();
     rightBox->setSpacing(6);
 
-    m_fileBtn = makeTransportBtn(QStringLiteral("Ouvrir un fichier audio ou vidéo (MP3, MP4, WAV...)"), dock);
-    m_urlBtn = makeTransportBtn(QStringLiteral("Lire un flux réseau depuis une URL"), dock);
+    m_fileBtn = makeTransportBtn(
+        QStringLiteral("Ouvrir une vidéo (YouTube téléchargée MP4/MKV/WEBM) ou un fichier audio"), dock);
+    m_urlBtn = makeTransportBtn(QStringLiteral("Ouvrir un flux audio ou vidéo par URL"), dock);
 
-    m_videoBtn = makeTransportBtn(QStringLiteral("Afficher ou masquer la fenêtre vidéo"), dock);
+    m_videoBtn = makeTransportBtn(QStringLiteral("Afficher / masquer la vidéo en coin (PiP)"), dock);
     m_videoBtn->setCheckable(true);
     m_videoBtn->setEnabled(false);
 
@@ -211,27 +411,29 @@ MediaPlayerWidget::MediaPlayerWidget(QWidget *parent)
     m_volumeSlider->setObjectName(QStringLiteral("mediaVolumeSlider"));
     m_volumeSlider->setRange(0, 100);
     m_volumeSlider->setValue(70);
-    m_volumeSlider->setFixedWidth(88);
+    m_volumeSlider->setFixedWidth(86);
     m_player->setVolume(70);
 
     rightBox->addStretch();
     rightBox->addWidget(m_fileBtn);
     rightBox->addWidget(m_urlBtn);
     rightBox->addWidget(m_videoBtn);
-    rightBox->addSpacing(6);
+    rightBox->addSpacing(4);
     rightBox->addWidget(m_muteBtn);
     rightBox->addWidget(m_volumeSlider);
 
-    dockLayout->addLayout(leftBox, 3);
+    dockLayout->addLayout(leftBox, 4);
     dockLayout->addLayout(centerCol, 5);
     dockLayout->addLayout(rightBox, 3);
     outer->addWidget(dock);
 
-    // Connexions UI & QMediaPlayer
+    rebuildSourceMenu();
+
+    connect(m_stationSettingsBtn, &QPushButton::clicked, this, &MediaPlayerWidget::openStationSettings);
     connect(m_playBtn, &QPushButton::clicked, this, &MediaPlayerWidget::onPlayPause);
     connect(m_stopBtn, &QPushButton::clicked, this, &MediaPlayerWidget::onStop);
-    connect(m_prevBtn, &QPushButton::clicked, this, &MediaPlayerWidget::onPrevPreset);
-    connect(m_nextBtn, &QPushButton::clicked, this, &MediaPlayerWidget::onNextPreset);
+    connect(m_prevBtn, &QPushButton::clicked, this, &MediaPlayerWidget::onPrevStation);
+    connect(m_nextBtn, &QPushButton::clicked, this, &MediaPlayerWidget::onNextStation);
     connect(m_fileBtn, &QPushButton::clicked, this, &MediaPlayerWidget::onOpenFile);
     connect(m_urlBtn, &QPushButton::clicked, this, &MediaPlayerWidget::onOpenUrl);
     connect(m_videoBtn, &QPushButton::toggled, this, &MediaPlayerWidget::onToggleVideo);
@@ -258,10 +460,189 @@ MediaPlayerWidget::MediaPlayerWidget(QWidget *parent)
     refreshIcons();
 }
 
+void MediaPlayerWidget::initDefaultStations()
+{
+    m_stations = {
+        {QStringLiteral("Radio France"), QStringLiteral("France Info"),
+         QStringLiteral("Actualités & Économie · En direct"),
+         QUrl(QStringLiteral("https://icecast.radiofrance.fr/franceinfo-midfi.mp3")), false},
+        {QStringLiteral("Radio France"), QStringLiteral("France Inter"),
+         QStringLiteral("Généraliste & Débats · En direct"),
+         QUrl(QStringLiteral("https://icecast.radiofrance.fr/franceinter-midfi.mp3")), false},
+        {QStringLiteral("Radio France"), QStringLiteral("France Culture"),
+         QStringLiteral("Économie & Savoirs · En direct"),
+         QUrl(QStringLiteral("https://icecast.radiofrance.fr/franceculture-midfi.mp3")), false},
+        {QStringLiteral("Radio France"), QStringLiteral("FIP"),
+         QStringLiteral("Musique éclectique sans pub"),
+         QUrl(QStringLiteral("https://icecast.radiofrance.fr/fip-midfi.mp3")), false},
+        {QStringLiteral("SomaFM"), QStringLiteral("Groove Salad"),
+         QStringLiteral("Musique Focus · Ambient / Downtempo"),
+         QUrl(QStringLiteral("https://ice1.somafm.com/groovesalad-128-mp3")), false},
+        {QStringLiteral("SomaFM"), QStringLiteral("Lush"),
+         QStringLiteral("Ambiance calme · Voix & Électro"),
+         QUrl(QStringLiteral("https://ice1.somafm.com/lush-128-mp3")), false},
+        {QStringLiteral("SomaFM"), QStringLiteral("DEF CON Radio"),
+         QStringLiteral("Électro & Rythme Tech"),
+         QUrl(QStringLiteral("https://ice1.somafm.com/defcon-128-mp3")), false},
+        {QStringLiteral("Radio Paradise"), QStringLiteral("Main Mix"),
+         QStringLiteral("Mix Musical International 128k"),
+         QUrl(QStringLiteral("https://stream.radioparadise.com/mp3-128")), false},
+        {QStringLiteral("Radio Paradise"), QStringLiteral("Mellow Mix"),
+         QStringLiteral("Acoustique & Détente"),
+         QUrl(QStringLiteral("https://stream.radioparadise.com/mellow-128")), false}
+    };
+}
+
+void MediaPlayerWidget::setSettingsService(SettingsService *settings)
+{
+    m_settings = settings;
+    loadCustomStations();
+    rebuildSourceMenu();
+}
+
+void MediaPlayerWidget::setVideoPipOverlay(VideoPipOverlay *pipOverlay)
+{
+    m_videoPip = pipOverlay;
+    if (m_videoPip != nullptr) {
+        m_player->setVideoOutput(m_videoPip->videoWidget());
+        connect(m_videoPip, &VideoPipOverlay::closedByUser, this, [this]() {
+            m_videoBtn->blockSignals(true);
+            m_videoBtn->setChecked(false);
+            m_videoBtn->blockSignals(false);
+        });
+    }
+}
+
+void MediaPlayerWidget::loadCustomStations()
+{
+    if (m_settings == nullptr) {
+        return;
+    }
+    const QString raw = m_settings->value(kKeyCustomStations);
+    if (raw.isEmpty()) {
+        return;
+    }
+    const QJsonDocument doc = QJsonDocument::fromJson(raw.toUtf8());
+    if (!doc.isArray()) {
+        return;
+    }
+    for (const QJsonValue &v : doc.array()) {
+        const QJsonObject o = v.toObject();
+        const QUrl url(o.value(QStringLiteral("url")).toString());
+        const QString title = o.value(QStringLiteral("title")).toString().trimmed();
+        if (!title.isEmpty() && url.isValid()) {
+            RadioStation st;
+            st.relay = o.value(QStringLiteral("relay")).toString(QStringLiteral("Relais Personnel"));
+            st.title = title;
+            st.subtitle = o.value(QStringLiteral("subtitle")).toString(QStringLiteral("Station personnalisée"));
+            st.url = url;
+            st.custom = true;
+            m_stations.append(st);
+        }
+    }
+}
+
+void MediaPlayerWidget::saveCustomStations() const
+{
+    if (m_settings == nullptr) {
+        return;
+    }
+    QJsonArray arr;
+    for (const RadioStation &st : m_stations) {
+        if (!st.custom) {
+            continue;
+        }
+        QJsonObject o;
+        o.insert(QStringLiteral("relay"), st.relay);
+        o.insert(QStringLiteral("title"), st.title);
+        o.insert(QStringLiteral("subtitle"), st.subtitle);
+        o.insert(QStringLiteral("url"), st.url.toString());
+        arr.append(o);
+    }
+    m_settings->setValue(kKeyCustomStations,
+                         QString::fromUtf8(QJsonDocument(arr).toJson(QJsonDocument::Compact)));
+}
+
+void MediaPlayerWidget::rebuildSourceMenu()
+{
+    m_sourceMenu->clear();
+
+    QMap<QString, QMenu *> relayMenus;
+    for (int i = 0; i < m_stations.size(); ++i) {
+        const RadioStation &st = m_stations.at(i);
+        QMenu *sub = relayMenus.value(st.relay, nullptr);
+        if (sub == nullptr) {
+            sub = m_sourceMenu->addMenu(st.relay);
+            relayMenus.insert(st.relay, sub);
+        }
+        QAction *act = sub->addAction(QStringLiteral("%1 — %2").arg(st.title, st.subtitle));
+        connect(act, &QAction::triggered, this, [this, i]() { playStation(i); });
+    }
+
+    m_sourceMenu->addSeparator();
+    QAction *cfgAct = m_sourceMenu->addAction(QStringLiteral("Réglage des stations & relais..."));
+    connect(cfgAct, &QAction::triggered, this, &MediaPlayerWidget::openStationSettings);
+
+    QAction *fileAct = m_sourceMenu->addAction(QStringLiteral("Ouvrir vidéo / fichier local..."));
+    connect(fileAct, &QAction::triggered, this, &MediaPlayerWidget::onOpenFile);
+
+    QAction *urlAct = m_sourceMenu->addAction(QStringLiteral("Ouvrir une URL de flux / vidéo..."));
+    connect(urlAct, &QAction::triggered, this, &MediaPlayerWidget::onOpenUrl);
+}
+
+const QList<RadioStation> &MediaPlayerWidget::stations() const
+{
+    return m_stations;
+}
+
+void MediaPlayerWidget::addCustomStation(const RadioStation &station)
+{
+    RadioStation s = station;
+    s.custom = true;
+    m_stations.append(s);
+    saveCustomStations();
+    rebuildSourceMenu();
+}
+
+void MediaPlayerWidget::removeCustomStation(int index)
+{
+    if (index >= 0 && index < m_stations.size() && m_stations.at(index).custom) {
+        m_stations.removeAt(index);
+        saveCustomStations();
+        rebuildSourceMenu();
+    }
+}
+
+void MediaPlayerWidget::openStationSettings()
+{
+    RadioSettingsDialog dlg(m_stations, m_currentStation, this);
+    if (dlg.exec() == QDialog::Accepted || !dlg.addedStations().isEmpty() || !dlg.removedUrls().isEmpty()) {
+        for (const QString &url : dlg.removedUrls()) {
+            for (int i = m_stations.size() - 1; i >= 0; --i) {
+                if (m_stations.at(i).custom && m_stations.at(i).url.toString() == url) {
+                    m_stations.removeAt(i);
+                }
+            }
+        }
+        for (const RadioStation &st : dlg.addedStations()) {
+            m_stations.append(st);
+        }
+        saveCustomStations();
+        rebuildSourceMenu();
+
+        if (dlg.chosenStationIndex() >= 0 && dlg.chosenStationIndex() < m_stations.size()) {
+            playStation(dlg.chosenStationIndex());
+        }
+    }
+}
+
 void MediaPlayerWidget::setDarkTheme(bool dark)
 {
     m_dark = dark;
     refreshIcons();
+    if (m_videoPip != nullptr) {
+        m_videoPip->setDarkTheme(dark);
+    }
 }
 
 void MediaPlayerWidget::refreshIcons()
@@ -273,6 +654,7 @@ void MediaPlayerWidget::refreshIcons()
 
     m_artIcon->setPixmap(UiIcons::icon(m_hasVideo ? UiIcons::Kind::Video : UiIcons::Kind::MusicNote,
                                        artFg, 22).pixmap(22, 22));
+    m_stationSettingsBtn->setIcon(UiIcons::icon(UiIcons::Kind::Settings, muted, 15));
     m_prevBtn->setIcon(UiIcons::icon(UiIcons::Kind::Prev, muted, 15));
     m_nextBtn->setIcon(UiIcons::icon(UiIcons::Kind::Next, muted, 15));
     m_stopBtn->setIcon(UiIcons::icon(UiIcons::Kind::Stop, muted, 14));
@@ -292,7 +674,7 @@ void MediaPlayerWidget::onPlayPause()
     if (m_player->state() == QMediaPlayer::PlayingState) {
         m_player->pause();
     } else if (m_player->media().isNull()) {
-        playPreset(m_currentPreset);
+        playStation(m_currentStation);
     } else {
         m_player->play();
     }
@@ -304,42 +686,49 @@ void MediaPlayerWidget::onStop()
     m_hasVideo = false;
     m_videoBtn->setChecked(false);
     m_videoBtn->setEnabled(false);
-    m_videoWidget->setVisible(false);
+    if (m_videoPip != nullptr) {
+        m_videoPip->setVisible(false);
+    }
     m_subtitleLabel->setText(QStringLiteral("Arrêté"));
     m_elapsedLabel->setText(QStringLiteral("00:00"));
     refreshIcons();
-    QTimer::singleShot(0, this, &MediaPlayerWidget::dockHeightChanged);
 }
 
-void MediaPlayerWidget::onPrevPreset()
+void MediaPlayerWidget::onPrevStation()
 {
-    m_currentPreset = (m_currentPreset - 1 + m_presets.size()) % m_presets.size();
-    playPreset(m_currentPreset);
-}
-
-void MediaPlayerWidget::onNextPreset()
-{
-    m_currentPreset = (m_currentPreset + 1) % m_presets.size();
-    playPreset(m_currentPreset);
-}
-
-void MediaPlayerWidget::playPreset(int index)
-{
-    if (index < 0 || index >= m_presets.size()) {
+    if (m_stations.isEmpty()) {
         return;
     }
-    m_currentPreset = index;
-    const PresetStation &st = m_presets.at(index);
-    playMedia(st.url, st.title, st.subtitle);
+    m_currentStation = (m_currentStation - 1 + m_stations.size()) % m_stations.size();
+    playStation(m_currentStation);
+}
+
+void MediaPlayerWidget::onNextStation()
+{
+    if (m_stations.isEmpty()) {
+        return;
+    }
+    m_currentStation = (m_currentStation + 1) % m_stations.size();
+    playStation(m_currentStation);
+}
+
+void MediaPlayerWidget::playStation(int index)
+{
+    if (index < 0 || index >= m_stations.size()) {
+        return;
+    }
+    m_currentStation = index;
+    const RadioStation &st = m_stations.at(index);
+    playMedia(st.url, st.title, QStringLiteral("%1 · %2").arg(st.relay, st.subtitle));
 }
 
 void MediaPlayerWidget::onOpenFile()
 {
     const QString path = QFileDialog::getOpenFileName(
         this,
-        QStringLiteral("Ouvrir un fichier audio ou vidéo"),
+        QStringLiteral("Ouvrir une vidéo (YouTube, cours) ou un fichier audio"),
         QString(),
-        QStringLiteral("Médias (*.mp3 *.wav *.ogg *.m4a *.mp4 *.avi *.mkv *.wmv *.webm);;Tous (*.*)"));
+        QStringLiteral("Médias (*.mp4 *.mkv *.webm *.avi *.mov *.wmv *.mp3 *.wav *.ogg *.m4a);;Tous (*.*)"));
     if (path.isEmpty()) {
         return;
     }
@@ -352,7 +741,7 @@ void MediaPlayerWidget::onOpenUrl()
     const QString urlStr = QInputDialog::getText(
         this,
         QStringLiteral("Ouvrir un flux audio ou vidéo"),
-        QStringLiteral("URL du flux (radio MP3, vidéo directe...) :"),
+        QStringLiteral("URL du flux (radio MP3/AAC ou vidéo MP4 directe) :"),
         QLineEdit::Normal,
         QString(),
         &ok);
@@ -367,25 +756,32 @@ void MediaPlayerWidget::onOpenUrl()
 
 void MediaPlayerWidget::playMedia(const QUrl &url, const QString &title, const QString &subtitle)
 {
+    m_activeTitle = title;
     m_titleLabel->setText(title);
     m_subtitleLabel->setText(subtitle);
     m_hasVideo = false;
     m_videoBtn->setChecked(false);
     m_videoBtn->setEnabled(false);
-    m_videoWidget->setVisible(false);
+    if (m_videoPip != nullptr) {
+        m_videoPip->setVisible(false);
+        m_videoPip->setTitle(title);
+    }
     m_durationLabel->setText(QStringLiteral("LIVE"));
     m_seekSlider->setRange(0, 0);
     m_seekSlider->setEnabled(false);
     m_player->setMedia(QMediaContent(url));
     m_player->play();
     refreshIcons();
-    QTimer::singleShot(0, this, &MediaPlayerWidget::dockHeightChanged);
 }
 
 void MediaPlayerWidget::onToggleVideo(bool checked)
 {
-    m_videoWidget->setVisible(checked && m_hasVideo);
-    QTimer::singleShot(0, this, &MediaPlayerWidget::dockHeightChanged);
+    if (m_videoPip != nullptr && m_hasVideo) {
+        m_videoPip->setVisible(checked);
+        if (checked) {
+            m_videoPip->repositionInParent();
+        }
+    }
 }
 
 void MediaPlayerWidget::onStateChanged(QMediaPlayer::State state)
@@ -427,9 +823,14 @@ void MediaPlayerWidget::onVideoAvailableChanged(bool available)
     m_hasVideo = available;
     m_videoBtn->setEnabled(available);
     m_videoBtn->setChecked(available);
-    m_videoWidget->setVisible(available);
+    if (m_videoPip != nullptr) {
+        m_videoPip->setTitle(m_activeTitle);
+        m_videoPip->setVisible(available);
+        if (available) {
+            m_videoPip->repositionInParent();
+        }
+    }
     refreshIcons();
-    QTimer::singleShot(0, this, &MediaPlayerWidget::dockHeightChanged);
 }
 
 void MediaPlayerWidget::onMuteToggled(bool muted)

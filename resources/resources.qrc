@@ -3,6 +3,7 @@
     <qresource prefix="/">
         <file>sql/001_init.sql</file>
         <file>sql/002_extensions.sql</file>
+        <file>sql/003_debts.sql</file>
         <file>sql/demo_data.sql</file>
         <file>themes/light.qss</file>
         <file>themes/dark.qss</file>

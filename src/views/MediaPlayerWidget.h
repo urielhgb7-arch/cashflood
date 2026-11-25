@@ -1,14 +1,15 @@
 /**
  * @file MediaPlayerWidget.h
- * @brief Lecteur audio et vidéo inspiré du lecteur Windows Media, ancré en bas de fenêtre.
+ * @brief Lecteur audio et vidéo style Windows Media ancré en bas, avec réglage des relais radio et sortie vidéo PiP.
  * @author Groupe 08
  */
 
 #ifndef CASHFLOOD_VIEWS_MEDIAPLAYERWIDGET_H
 #define CASHFLOOD_VIEWS_MEDIAPLAYERWIDGET_H
 
+#include <QList>
 #include <QMediaPlayer>
-#include <QStringList>
+#include <QString>
 #include <QUrl>
 #include <QWidget>
 
@@ -17,12 +18,23 @@ class QLabel;
 class QMenu;
 class QPushButton;
 class QSlider;
-class QVideoWidget;
+class SettingsService;
+class VideoPipOverlay;
+
+/**
+ * @brief Station radio rattachée à un relais (bouquet ou serveur personnalisé).
+ */
+struct RadioStation
+{
+    QString relay;
+    QString title;
+    QString subtitle;
+    QUrl url;
+    bool custom = false;
+};
 
 /**
  * @brief Barre lecteur audio/vidéo permanente en bas de l'application (style Windows Media).
- *        Regroupe métadonnées + pochette à gauche, contrôles de lecture et barre de temps
- *        au centre, source/vidéo/volume à droite.
  */
 class MediaPlayerWidget : public QWidget
 {
@@ -31,16 +43,22 @@ class MediaPlayerWidget : public QWidget
 public:
     explicit MediaPlayerWidget(QWidget *parent = nullptr);
 
+    void setSettingsService(SettingsService *settings);
+    void setVideoPipOverlay(VideoPipOverlay *pipOverlay);
     void setDarkTheme(bool dark);
 
-signals:
-    void dockHeightChanged();
+    const QList<RadioStation> &stations() const;
+    void addCustomStation(const RadioStation &station);
+    void removeCustomStation(int index);
+
+public slots:
+    void openStationSettings();
 
 private slots:
     void onPlayPause();
     void onStop();
-    void onPrevPreset();
-    void onNextPreset();
+    void onPrevStation();
+    void onNextStation();
     void onOpenFile();
     void onOpenUrl();
     void onToggleVideo(bool checked);
@@ -53,23 +71,25 @@ private slots:
     void onVolumeChanged(int value);
 
 private:
-    struct PresetStation {
-        QString title;
-        QString subtitle;
-        QUrl url;
-    };
-
-    void playPreset(int index);
+    void initDefaultStations();
+    void loadCustomStations();
+    void saveCustomStations() const;
+    void rebuildSourceMenu();
+    void playStation(int index);
     void playMedia(const QUrl &url, const QString &title, const QString &subtitle);
     void refreshIcons();
 
     QMediaPlayer *m_player = nullptr;
-    QVideoWidget *m_videoWidget = nullptr;
+    SettingsService *m_settings = nullptr;
+    VideoPipOverlay *m_videoPip = nullptr;
+
     QFrame *m_artBox = nullptr;
     QLabel *m_artIcon = nullptr;
     QLabel *m_titleLabel = nullptr;
     QLabel *m_subtitleLabel = nullptr;
     QPushButton *m_sourceBtn = nullptr;
+    QMenu *m_sourceMenu = nullptr;
+    QPushButton *m_stationSettingsBtn = nullptr;
     QPushButton *m_prevBtn = nullptr;
     QPushButton *m_playBtn = nullptr;
     QPushButton *m_nextBtn = nullptr;
@@ -83,8 +103,9 @@ private:
     QLabel *m_elapsedLabel = nullptr;
     QLabel *m_durationLabel = nullptr;
 
-    QList<PresetStation> m_presets;
-    int m_currentPreset = 0;
+    QList<RadioStation> m_stations;
+    int m_currentStation = 0;
+    QString m_activeTitle;
     bool m_dark = false;
     bool m_seeking = false;
     bool m_hasVideo = false;

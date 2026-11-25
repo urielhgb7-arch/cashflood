@@ -45,7 +45,11 @@ public:
         Globe,
         Video,
         ChevronDown,
-        ChevronUp
+        ChevronUp,
+        Debts,
+        Settings,
+        Close,
+        Expand
     };
 
     static QIcon icon(Kind kind, const QColor &color, int size = 20);

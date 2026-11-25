@@ -13,6 +13,7 @@ class AppContext;
 class BalanceLineChart;
 class BudgetBarChart;
 class CategoryPieChart;
+class DebtBarChart;
 class QComboBox;
 class QDateEdit;
 
@@ -31,9 +32,11 @@ private:
     QDateEdit *m_fromEdit = nullptr;
     QDateEdit *m_toEdit = nullptr;
     QComboBox *m_accountCombo = nullptr;
+    QComboBox *m_pieKindCombo = nullptr;
     CategoryPieChart *m_pieChart = nullptr;
     BalanceLineChart *m_lineChart = nullptr;
     BudgetBarChart *m_barChart = nullptr;
+    DebtBarChart *m_debtChart = nullptr;
 };
 
 #endif // CASHFLOOD_VIEWS_CHARTSVIEW_H

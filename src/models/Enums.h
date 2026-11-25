@@ -72,12 +72,22 @@ enum class ThemeMode
     Dark   ///< Thème sombre ("dark" en base)
 };
 
+/**
+ * @brief Nature d'une dette ou créance.
+ */
+enum class DebtKind
+{
+    Payable,   ///< Dette à payer ("payable" en base)
+    Receivable ///< Créance à encaisser ("receivable" en base)
+};
+
 } // namespace CashfloodEnums
 
 // Exposition dans l'espace de noms global tout en isolant l'ADL de QTest::toString dans QCOMPARE
 using CashfloodEnums::AccountType;
 using CashfloodEnums::BudgetPeriod;
 using CashfloodEnums::CategoryKind;
+using CashfloodEnums::DebtKind;
 using CashfloodEnums::RecurrenceFrequency;
 using CashfloodEnums::ThemeMode;
 using CashfloodEnums::TransactionKind;
@@ -171,5 +181,15 @@ QString toString(ThemeMode mode);
  * @return Mode de thème correspondant, ou ThemeMode::Light si le texte est inconnu.
  */
 ThemeMode themeModeFromString(const QString &text, bool *ok = nullptr);
+
+/**
+ * @brief Convertit un type de dette en identifiant textuel pour SQLite ("payable" ou "receivable").
+ */
+QString toString(DebtKind kind);
+
+/**
+ * @brief Convertit un texte issu de SQLite en DebtKind (repli DebtKind::Payable).
+ */
+DebtKind debtKindFromString(const QString &text, bool *ok = nullptr);
 
 #endif // CASHFLOOD_MODELS_ENUMS_H

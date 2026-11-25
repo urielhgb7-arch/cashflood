@@ -9,8 +9,10 @@
 #include "services/AccountService.h"
 #include "services/AppContext.h"
 #include "services/BudgetService.h"
+#include "services/DebtService.h"
 #include "services/RecurrenceService.h"
 #include "services/SettingsService.h"
+#include "services/StatisticsService.h"
 #include "services/TransactionService.h"
 #include "utils/AppInfo.h"
 #include "views/AccountView.h"
@@ -18,6 +20,7 @@
 #include "views/CategoryView.h"
 #include "views/ChartsView.h"
 #include "views/DashboardView.h"
+#include "views/DebtView.h"
 #include "views/FloatingThemeButton.h"
 #include "views/ImportExportDialog.h"
 #include "views/MediaPlayerWidget.h"
@@ -30,6 +33,7 @@
 #include "views/TransactionDialog.h"
 #include "views/TransactionView.h"
 #include "views/UiIcons.h"
+#include "views/VideoPipOverlay.h"
 
 #include <QAction>
 #include <QButtonGroup>
@@ -49,6 +53,7 @@
 #include <QShortcut>
 #include <QStackedWidget>
 #include <QStatusBar>
+#include <QSystemTrayIcon>
 #include <QTimer>
 #include <QVBoxLayout>
 #include <QVariant>
@@ -140,6 +145,7 @@ MainWindow::MainWindow(AppContext &context, QWidget *parent)
     m_themeManager->apply(initialMode);
 
     setupLayout();
+    setupSystemTray();
     updateThemeChrome(initialMode);
 
     menuBar()->hide();
@@ -157,10 +163,13 @@ MainWindow::MainWindow(AppContext &context, QWidget *parent)
             this, &MainWindow::updateTopBalance);
     connect(&m_context, &AppContext::dataReset,
             this, &MainWindow::updateTopBalance);
+    connect(&m_context, &AppContext::notificationRequested,
+            this, &MainWindow::notifyDesktop);
 
     updateTopBalance();
     positionFloatingButton();
     QTimer::singleShot(0, this, &MainWindow::positionFloatingButton);
+    QTimer::singleShot(1800, this, &MainWindow::checkStartupInsights);
 }
 
 void MainWindow::navigateToPage(int index)
@@ -225,6 +234,7 @@ void MainWindow::setupLayout()
         QStringLiteral("Catégories"),
         QStringLiteral("Budgets"),
         QStringLiteral("Échéances"),
+        QStringLiteral("Dettes"),
         QStringLiteral("Analyses"),
         QStringLiteral("Bourse")
     };
@@ -235,6 +245,7 @@ void MainWindow::setupLayout()
         QStringLiteral("Catégories"),
         QStringLiteral("Budgets"),
         QStringLiteral("Transactions récurrentes"),
+        QStringLiteral("Dettes & Créances"),
         QStringLiteral("Graphiques & Statistiques"),
         QStringLiteral("Marchés boursiers & BRVM")
     };
@@ -292,25 +303,29 @@ void MainWindow::setupLayout()
     m_stack->addWidget(new CategoryView(m_context, m_stack));
     m_stack->addWidget(new BudgetView(m_context, m_stack));
     m_stack->addWidget(new RecurringView(m_context, m_stack));
+    m_stack->addWidget(new DebtView(m_context, m_stack));
     m_stack->addWidget(new ChartsView(m_context, m_stack));
     m_stack->addWidget(new StockView(m_context, m_stack));
 
-    // --- Barre lecteur audio/vidéo style Windows Media ancrée en bas ---
+    // --- Barre lecteur audio/vidéo Windows Media en bas + Vidéo PiP en coin ---
+    m_videoPip = new VideoPipOverlay(this);
     m_mediaPlayer = new MediaPlayerWidget(central);
+    m_mediaPlayer->setSettingsService(&m_context.settings());
+    m_mediaPlayer->setVideoPipOverlay(m_videoPip);
 
     connect(m_navGroup, qOverload<int>(&QButtonGroup::buttonClicked), m_stack, &QStackedWidget::setCurrentIndex);
     connect(quickAddBtn, &QPushButton::clicked, this, &MainWindow::onQuickAddTransaction);
-    connect(m_mediaPlayer, &MediaPlayerWidget::dockHeightChanged, this, &MainWindow::positionFloatingButton);
 
     rootLayout->addWidget(topBar);
     rootLayout->addWidget(m_stack, 1);
     rootLayout->addWidget(m_mediaPlayer);
     setCentralWidget(central);
 
-    // --- Bouton rond flottant clair/sombre au-dessus de l'interface ---
+    // --- Bouton rond flottant clair/sombre + lecteur vidéo PiP par-dessus l'interface ---
     m_floatingThemeBtn = new FloatingThemeButton(this);
     connect(m_floatingThemeBtn, &QAbstractButton::clicked,
             this, &MainWindow::onToggleThemeAnimated);
+    m_videoPip->raise();
 }
 
 void MainWindow::setupToolsMenu(QPushButton *toolsBtn)
@@ -340,6 +355,8 @@ void MainWindow::setupToolsMenu(QPushButton *toolsBtn)
     QAction *genRecAct = menu->addAction(QStringLiteral("Générer les échéances dues"));
     connect(genRecAct, &QAction::triggered, this, [this]() {
         const int n = m_context.recurrences().generateDue(QDate::currentDate());
+        notifyDesktop(QStringLiteral("Échéances récurrentes"),
+                      QStringLiteral("%1 opération(s) générée(s) automatiquement.").arg(n));
         QMessageBox::information(this,
                                  QStringLiteral("Échéances"),
                                  QStringLiteral("%1 échéance(s) générée(s).").arg(n));
@@ -377,6 +394,80 @@ void MainWindow::setupToolsMenu(QPushButton *toolsBtn)
     toolsBtn->setMenu(menu);
 }
 
+void MainWindow::setupSystemTray()
+{
+    if (!QSystemTrayIcon::isSystemTrayAvailable()) {
+        return;
+    }
+
+    m_trayIcon = new QSystemTrayIcon(QIcon(QStringLiteral(":/icons/app_icon.png")), this);
+    m_trayIcon->setToolTip(AppInfo::displayName());
+
+    auto *trayMenu = new QMenu(this);
+    QAction *openAct = trayMenu->addAction(QStringLiteral("Ouvrir Ca$hfl00d"));
+    connect(openAct, &QAction::triggered, this, [this]() {
+        showNormal();
+        raise();
+        activateWindow();
+    });
+
+    QAction *addAct = trayMenu->addAction(QStringLiteral("+ Nouvelle transaction"));
+    connect(addAct, &QAction::triggered, this, &MainWindow::onQuickAddTransaction);
+
+    trayMenu->addSeparator();
+    QAction *quitAct = trayMenu->addAction(QStringLiteral("Quitter"));
+    connect(quitAct, &QAction::triggered, this, &QWidget::close);
+
+    m_trayIcon->setContextMenu(trayMenu);
+    connect(m_trayIcon, &QSystemTrayIcon::activated, this, [this](QSystemTrayIcon::ActivationReason reason) {
+        if (reason == QSystemTrayIcon::Trigger || reason == QSystemTrayIcon::DoubleClick) {
+            showNormal();
+            raise();
+            activateWindow();
+        }
+    });
+    m_trayIcon->show();
+}
+
+void MainWindow::notifyDesktop(const QString &title, const QString &message, bool isWarning)
+{
+    if (!m_context.settings().desktopNotificationsEnabled()) {
+        return;
+    }
+    if (m_trayIcon != nullptr && QSystemTrayIcon::supportsMessages()) {
+        m_trayIcon->showMessage(title,
+                                message,
+                                isWarning ? QSystemTrayIcon::Warning : QSystemTrayIcon::Information,
+                                5500);
+    }
+}
+
+void MainWindow::checkStartupInsights()
+{
+    if (!m_context.settings().desktopNotificationsEnabled()) {
+        return;
+    }
+    const QList<Debt> dueDebts = m_context.debts().dueSoonOrOverdue(QDate::currentDate(), 3);
+    if (!dueDebts.isEmpty()) {
+        notifyDesktop(
+            QStringLiteral("Échéance dette proche ou dépassée"),
+            QStringLiteral("%1 dette(s)/créance(s) nécessitent votre attention (%2).")
+                .arg(dueDebts.size())
+                .arg(dueDebts.first().title),
+            true);
+        return;
+    }
+
+    const MonthlySummary ms = m_context.statistics().monthlySummary(QDate::currentDate());
+    if (ms.income > 0 && ms.net > 0) {
+        notifyDesktop(
+            QStringLiteral("Santé financière positive"),
+            QStringLiteral("Votre solde net du mois est excédentaire (+%1).")
+                .arg(AppInfo::formatAmount(ms.net)),
+            false);
+    }
+}
+
 void MainWindow::positionFloatingButton()
 {
     if (m_floatingThemeBtn == nullptr) {
@@ -389,6 +480,12 @@ void MainWindow::positionFloatingButton()
     m_floatingThemeBtn->move(width() - m_floatingThemeBtn->width() - margin,
                              height() - m_floatingThemeBtn->height() - margin - mediaOffset);
     m_floatingThemeBtn->raise();
+    if (m_videoPip != nullptr) {
+        m_videoPip->setBottomReservedHeight(mediaOffset + 14);
+        if (m_videoPip->isVisible()) {
+            m_videoPip->raise();
+        }
+    }
 }
 
 void MainWindow::onToggleThemeAnimated()
@@ -443,6 +540,7 @@ void MainWindow::showBudgetAlert(int budgetId)
                             .arg(st.budget.name,
                                  AppInfo::formatAmount(st.spent),
                                  AppInfo::formatAmount(st.budget.limitAmount));
+    notifyDesktop(QStringLiteral("Alerte budget dépassé"), msg, true);
     QMessageBox::warning(this, QStringLiteral("Alerte de budget"), msg);
 }
 
@@ -500,13 +598,14 @@ void MainWindow::updateThemeChrome(ThemeMode mode)
         UiIcons::Kind::Categories,
         UiIcons::Kind::Budgets,
         UiIcons::Kind::Recurring,
+        UiIcons::Kind::Debts,
         UiIcons::Kind::Charts,
         UiIcons::Kind::Stocks
     };
 
-    for (int i = 0; i < 8; ++i) {
+    for (int i = 0; i < 9; ++i) {
         if (QAbstractButton *btn = m_navGroup->button(i)) {
-            btn->setIcon(UiIcons::icon(navKinds[i], iconColor, 16));
+            btn->setIcon(UiIcons::icon(navKinds[i], iconColor, 15));
         }
     }
 

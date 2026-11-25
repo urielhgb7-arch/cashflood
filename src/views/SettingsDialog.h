@@ -10,6 +10,7 @@
 #include <QDialog>
 
 class AppContext;
+class QCheckBox;
 class QComboBox;
 class ThemeManager;
 
@@ -26,6 +27,7 @@ private:
     AppContext &m_context;
     ThemeManager &m_themeManager;
     QComboBox *m_themeCombo = nullptr;
+    QCheckBox *m_desktopNotifCheck = nullptr;
 };
 
 #endif // CASHFLOOD_VIEWS_SETTINGSDIALOG_H

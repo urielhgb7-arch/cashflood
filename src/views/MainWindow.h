@@ -18,12 +18,14 @@ class QButtonGroup;
 class QLabel;
 class QPushButton;
 class QStackedWidget;
+class QSystemTrayIcon;
 class ThemeManager;
+class VideoPipOverlay;
 
 /**
- * @brief Orchestre les 8 vues principales via une barre horizontale unifiée,
- *        un mini-lecteur audio/vidéo non bloquant et un bouton rond flottant
- *        déclenchant une transition radiale clair/sombre.
+ * @brief Orchestre les 9 vues principales via une barre horizontale unifiée,
+ *        un lecteur audio/vidéo Windows-style avec PiP, des notifications PC
+ *        et un bouton rond flottant déclenchant une transition radiale clair/sombre.
  */
 class MainWindow : public QMainWindow
 {
@@ -42,6 +44,7 @@ private slots:
     void onToggleThemeAnimated();
     void onQuickAddTransaction();
     void showBudgetAlert(int budgetId);
+    void notifyDesktop(const QString &title, const QString &message, bool isWarning = false);
     void onResetRequested();
     void onLoadDemoRequested();
     void updateTopBalance();
@@ -50,6 +53,8 @@ private slots:
 private:
     void setupLayout();
     void setupToolsMenu(QPushButton *toolsBtn);
+    void setupSystemTray();
+    void checkStartupInsights();
     void positionFloatingButton();
 
     AppContext &m_context;
@@ -58,7 +63,9 @@ private:
     QStackedWidget *m_stack = nullptr;
     QLabel *m_balancePill = nullptr;
     MediaPlayerWidget *m_mediaPlayer = nullptr;
+    VideoPipOverlay *m_videoPip = nullptr;
     FloatingThemeButton *m_floatingThemeBtn = nullptr;
+    QSystemTrayIcon *m_trayIcon = nullptr;
 };
 
 #endif // CASHFLOOD_VIEWS_MAINWINDOW_H

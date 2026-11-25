@@ -9,12 +9,14 @@
 #include "services/AccountService.h"
 #include "services/AppContext.h"
 #include "services/BudgetService.h"
+#include "services/DebtService.h"
 #include "services/SettingsService.h"
 #include "services/StatisticsService.h"
 #include "services/TransactionService.h"
 #include "views/BalanceLineChart.h"
 #include "views/BudgetBarChart.h"
 #include "views/CategoryPieChart.h"
+#include "views/DebtBarChart.h"
 
 #include <QComboBox>
 #include <QDateEdit>
@@ -50,7 +52,7 @@ ChartsView::ChartsView(AppContext &context, QWidget *parent)
 
     auto *title = new QLabel(QStringLiteral("Graphiques & Analyses"), this);
     title->setProperty("pageTitle", true);
-    auto *subtitle = new QLabel(QStringLiteral("Analysez la répartition de vos dépenses, la tendance de votre solde et vos budgets."), this);
+    auto *subtitle = new QLabel(QStringLiteral("Analysez dépenses, revenus, tendance de votre solde, budgets et dettes."), this);
     subtitle->setProperty("pageSubtitle", true);
 
     auto *controlsCard = new QFrame(this);
@@ -69,12 +71,18 @@ ChartsView::ChartsView(AppContext &context, QWidget *parent)
 
     m_accountCombo = new QComboBox(controlsCard);
 
+    m_pieKindCombo = new QComboBox(controlsCard);
+    m_pieKindCombo->addItem(QStringLiteral("Dépenses"), 0);
+    m_pieKindCombo->addItem(QStringLiteral("Revenus"), 1);
+
     controls->addWidget(new QLabel(QStringLiteral("Du :"), controlsCard));
     controls->addWidget(m_fromEdit);
     controls->addWidget(new QLabel(QStringLiteral("Au :"), controlsCard));
     controls->addWidget(m_toEdit);
     controls->addWidget(new QLabel(QStringLiteral("Compte :"), controlsCard));
     controls->addWidget(m_accountCombo);
+    controls->addWidget(new QLabel(QStringLiteral("Répartition :"), controlsCard));
+    controls->addWidget(m_pieKindCombo);
     controls->addStretch();
 
     auto *grid = new QGridLayout();
@@ -82,10 +90,12 @@ ChartsView::ChartsView(AppContext &context, QWidget *parent)
     m_pieChart = new CategoryPieChart(this);
     m_lineChart = new BalanceLineChart(this);
     m_barChart = new BudgetBarChart(this);
+    m_debtChart = new DebtBarChart(this);
 
     grid->addWidget(wrapChartCard(m_pieChart, this), 0, 0);
     grid->addWidget(wrapChartCard(m_lineChart, this), 0, 1);
-    grid->addWidget(wrapChartCard(m_barChart, this), 1, 0, 1, 2);
+    grid->addWidget(wrapChartCard(m_barChart, this), 1, 0);
+    grid->addWidget(wrapChartCard(m_debtChart, this), 1, 1);
 
     layout->addWidget(title);
     layout->addWidget(subtitle);
@@ -95,14 +105,17 @@ ChartsView::ChartsView(AppContext &context, QWidget *parent)
     connect(m_fromEdit, &QDateEdit::dateChanged, this, &ChartsView::refresh);
     connect(m_toEdit, &QDateEdit::dateChanged, this, &ChartsView::refresh);
     connect(m_accountCombo, qOverload<int>(&QComboBox::currentIndexChanged), this, &ChartsView::refresh);
+    connect(m_pieKindCombo, qOverload<int>(&QComboBox::currentIndexChanged), this, &ChartsView::refresh);
     connect(&m_context.transactions(), &TransactionService::transactionsChanged, this, &ChartsView::refresh);
     connect(&m_context.budgets(), &BudgetService::budgetsChanged, this, &ChartsView::refresh);
+    connect(&m_context.debts(), &DebtService::debtsChanged, this, &ChartsView::refresh);
     connect(&m_context.accounts(), &AccountService::accountsChanged, this, &ChartsView::refresh);
     connect(&m_context, &AppContext::dataReset, this, &ChartsView::refresh);
     connect(&m_context.settings(), &SettingsService::themeModeChanged, this, [this](ThemeMode mode) {
         m_pieChart->applyTheme(mode);
         m_lineChart->applyTheme(mode);
         m_barChart->applyTheme(mode);
+        m_debtChart->applyTheme(mode);
     });
 
     refresh();
@@ -124,15 +137,21 @@ void ChartsView::refresh()
     const QDate from = m_fromEdit->date();
     const QDate to = m_toEdit->date();
     const int accountId = m_accountCombo->currentData().toInt();
+    const bool showIncome = (m_pieKindCombo->currentData().toInt() == 1);
 
-    m_pieChart->setData(m_context.statistics().expensesByCategory(from, to),
-                        QStringLiteral("Dépenses par catégorie"));
+    m_pieChart->setData(
+        showIncome ? m_context.statistics().incomeByCategory(from, to)
+                   : m_context.statistics().expensesByCategory(from, to),
+        showIncome ? QStringLiteral("Revenus par catégorie")
+                   : QStringLiteral("Dépenses par catégorie"));
     m_lineChart->setData(m_context.statistics().balanceHistory(accountId, from, to),
                          QStringLiteral("Évolution du solde"));
     m_barChart->setData(m_context.budgets().allStatuses(to));
+    m_debtChart->setData(m_context.debts().findAll());
 
     const ThemeMode mode = m_context.settings().themeMode();
     m_pieChart->applyTheme(mode);
     m_lineChart->applyTheme(mode);
     m_barChart->applyTheme(mode);
+    m_debtChart->applyTheme(mode);
 }

@@ -81,6 +81,12 @@ QString AppInfo::extensionsSqlResourcePath()
     return QStringLiteral(":/sql/002_extensions.sql");
 }
 
+QString AppInfo::debtsSqlResourcePath()
+{
+    // Chemin virtuel de la migration 003 (dettes et créances)
+    return QStringLiteral(":/sql/003_debts.sql");
+}
+
 QString AppInfo::demoDataSqlResourcePath()
 {
     // Chemin virtuel du jeu de données fictives de démonstration

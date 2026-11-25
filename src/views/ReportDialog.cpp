@@ -65,6 +65,10 @@ void ReportDialog::onExportPdf()
 
     m_context.settings().setLastDirectory(QFileInfo(path).absolutePath());
     if (m_context.reports().exportMonthlyPdf(month, path)) {
+        m_context.pushNotification(
+            QStringLiteral("Rapport PDF généré"),
+            QStringLiteral("Le fichier %1 est prêt dans %2.")
+                .arg(QFileInfo(path).fileName(), QFileInfo(path).absolutePath()));
         QMessageBox::information(this,
                                  QStringLiteral("Rapport généré"),
                                  QStringLiteral("Le rapport mensuel PDF a été enregistré :\n%1").arg(path));

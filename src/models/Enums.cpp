@@ -30,6 +30,10 @@ const QString kPeriodYearly = QStringLiteral("yearly");
 const QString kThemeLight = QStringLiteral("light");
 const QString kThemeDark = QStringLiteral("dark");
 
+// Constantes textuelles stockées dans debts.kind
+const QString kDebtPayable = QStringLiteral("payable");
+const QString kDebtReceivable = QStringLiteral("receivable");
+
 /**
  * @brief Renseigne le booléen de statut si l'appelant a fourni un pointeur non nul.
  * @param ok Pointeur de sortie optionnel.
@@ -240,4 +244,24 @@ ThemeMode themeModeFromString(const QString &text, bool *ok)
 
     setConversionStatus(ok, false);
     return ThemeMode::Light;
+}
+
+QString toString(DebtKind kind)
+{
+    return (kind == DebtKind::Receivable) ? kDebtReceivable : kDebtPayable;
+}
+
+DebtKind debtKindFromString(const QString &text, bool *ok)
+{
+    if (text == kDebtPayable) {
+        setConversionStatus(ok, true);
+        return DebtKind::Payable;
+    }
+    if (text == kDebtReceivable) {
+        setConversionStatus(ok, true);
+        return DebtKind::Receivable;
+    }
+
+    setConversionStatus(ok, false);
+    return DebtKind::Payable;
 }

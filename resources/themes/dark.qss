@@ -34,7 +34,7 @@ QPushButton[navTab="true"] {
     color: #94A3B8;
     border: none;
     border-radius: 7px;
-    padding: 6px 8px;
+    padding: 6px 7px;
     font-weight: 500;
     font-size: 12px;
 }
@@ -181,6 +181,27 @@ QSlider#mediaSeekSlider::handle:horizontal, QSlider#mediaVolumeSlider::handle:ho
     height: 10px;
     margin: -4px 0;
     border-radius: 6px;
+}
+
+/* --- Lecteur Video Picture-in-Picture (coin reserve) --- */
+QFrame#videoPip {
+    background-color: #020617;
+    border: 1.5px solid #2DD4BF;
+    border-radius: 10px;
+}
+
+QFrame#videoPipHeader {
+    background-color: #0F172A;
+    border-bottom: 1px solid #1E293B;
+    border-top-left-radius: 9px;
+    border-top-right-radius: 9px;
+}
+
+QLabel#videoPipTitle {
+    color: #F8FAFC;
+    font-size: 12px;
+    font-weight: 600;
+    background: transparent;
 }
 
 /* --- En-tetes de pages --- */
