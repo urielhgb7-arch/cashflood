@@ -1,6 +1,6 @@
 /**
  * @file FloatingThemeButton.cpp
- * @brief Implémentation du bouton Option A (38x38 px aligné) clair/sombre.
+ * @brief Implémentation du bouton Option A (38x38 px aligné) avec croissant centré et droit.
  * @author Groupe 08
  */
 
@@ -67,8 +67,9 @@ void FloatingThemeButton::setDarkState(bool dark, bool animate)
     }
 
     m_spinAnim->stop();
-    m_spinAnim->setStartValue(0.0);
-    m_spinAnim->setEndValue(dark ? 180.0 : -180.0);
+    // En mode sombre le soleil termine a 180 deg, en mode clair la lune revient a 360 deg (droite)
+    m_spinAnim->setStartValue(dark ? 0.0 : 180.0);
+    m_spinAnim->setEndValue(dark ? 180.0 : 360.0);
     m_spinAnim->start();
 
     m_morphAnim->stop();
@@ -99,8 +100,6 @@ void FloatingThemeButton::paintEvent(QPaintEvent *event)
 
     const QRectF box = rect().adjusted(1.0, 1.0, -1.0, -1.0);
 
-    // En mode clair : bouton basalte #11130C avec croissant fin #EFEFE9
-    // En mode sombre : bouton Volt Chartreuse #E2FA3A avec soleil #0C0F02
     const QColor lightBg(QStringLiteral("#11130C"));
     const QColor darkBg(QStringLiteral("#E2FA3A"));
     const QColor bg(
@@ -127,12 +126,13 @@ void FloatingThemeButton::paintEvent(QPaintEvent *event)
                        QPointF(qCos(a) * 8.4, qSin(a) * 8.4));
         }
     } else {
-        // Croissant geometrique fin et equilibre
+        // Croissant geometrique droit, ouverture en haut a droite, centre optiquement dans le carre
         QPainterPath outer;
-        outer.addEllipse(QPointF(0.0, 0.0), 7.2, 7.2);
+        outer.addEllipse(QPointF(0.0, 0.0), 7.8, 7.8);
         QPainterPath inner;
-        inner.addEllipse(QPointF(3.8, -3.2), 6.2, 6.2);
+        inner.addEllipse(QPointF(4.4, -3.2), 6.4, 6.4);
         QPainterPath crescent = outer.subtracted(inner);
+        crescent.translate(-crescent.boundingRect().center());
 
         p.setPen(Qt::NoPen);
         p.setBrush(QColor(QStringLiteral("#F3F5EE")));

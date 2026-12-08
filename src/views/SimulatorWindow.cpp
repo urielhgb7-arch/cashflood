@@ -44,13 +44,35 @@ SimulatorWindow::SimulatorWindow(AppContext &context, QWidget *parent)
     , m_context(context)
 {
     setWindowTitle(QStringLiteral("Simulateur Trading, Investissement & Paiement"));
-    setWindowFlags(windowFlags() | Qt::WindowMinMaxButtonsHint);
-    resize(980, 650);
-    setMinimumSize(820, 540);
+    setWindowFlags((windowFlags() | Qt::WindowMinMaxButtonsHint) & ~Qt::WindowContextHelpButtonHint);
+    resize(1020, 680);
+    setMinimumSize(840, 560);
 
     auto *root = new QVBoxLayout(this);
-    root->setContentsMargins(16, 14, 16, 14);
-    root->setSpacing(10);
+    root->setContentsMargins(18, 16, 18, 16);
+    root->setSpacing(12);
+
+    // En-tete editorial 60/30/10 + bouton explicite pour ressortir du simulateur
+    auto *winHeader = new QHBoxLayout();
+    auto *titleCol = new QVBoxLayout();
+    titleCol->setSpacing(2);
+    auto *winTitle = new QLabel(QStringLiteral("Simulateur Trading, Investissement & Paiement"), this);
+    winTitle->setProperty("pageTitle", true);
+    auto *winSub = new QLabel(
+        QStringLiteral("Portefeuille virtuel et calculateurs isolés de vos comptes réels."),
+        this);
+    winSub->setProperty("pageSubtitle", true);
+    titleCol->addWidget(winTitle);
+    titleCol->addWidget(winSub);
+
+    auto *exitSimBtn = new QPushButton(QStringLiteral("Sortir du simulateur"), this);
+    exitSimBtn->setCursor(Qt::PointingHandCursor);
+    exitSimBtn->setToolTip(QStringLiteral("Fermer le simulateur et revenir à Ca$hfl00d"));
+    connect(exitSimBtn, &QPushButton::clicked, this, &QDialog::close);
+
+    winHeader->addLayout(titleCol, 1);
+    winHeader->addWidget(exitSimBtn);
+    root->addLayout(winHeader);
 
     auto *tabs = new QTabWidget(this);
 
@@ -67,9 +89,10 @@ SimulatorWindow::SimulatorWindow(AppContext &context, QWidget *parent)
         QStringLiteral("Portefeuille virtuel isole de vos vrais comptes : achetez et vendez au cours reel pour tester vos gains."),
         tradeTab);
     tradeHint->setProperty("muted", true);
-    auto *resetBtn = new QPushButton(QStringLiteral("Reinitialiser (1 000 000)"), tradeTab);
+    auto *resetBtn = new QPushButton(QStringLiteral("Réinitialiser (1 000 000 XOF)"), tradeTab);
+    resetBtn->setProperty("danger", true);
     resetBtn->setCursor(Qt::PointingHandCursor);
-    resetBtn->setToolTip(QStringLiteral("Remettre le portefeuille virtuel a zero"));
+    resetBtn->setToolTip(QStringLiteral("Remettre le portefeuille virtuel à zéro"));
     topInfoRow->addWidget(tradeHint, 1);
     topInfoRow->addWidget(resetBtn);
     tradeLay->addLayout(topInfoRow);
@@ -110,6 +133,7 @@ SimulatorWindow::SimulatorWindow(AppContext &context, QWidget *parent)
     }
 
     m_unitPriceLabel = new QLabel(QStringLiteral("Cours : -"), orderCard);
+    m_unitPriceLabel->setProperty("mono", true);
     m_unitPriceLabel->setStyleSheet(QStringLiteral("font-weight: 700;"));
     m_unitPriceLabel->setMinimumWidth(145);
 

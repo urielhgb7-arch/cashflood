@@ -589,3 +589,47 @@ QScrollBar::handle:vertical:hover {
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
     height: 0px;
 }
+
+/* --- Onglets & Groupes (Simulateur Trading & Paiement) --- */
+QTabWidget::pane {
+    background-color: #141611;
+    border: 1px solid #24281E;
+    border-radius: 12px;
+    top: -1px;
+}
+
+QTabBar::tab {
+    background-color: #1D2018;
+    color: #9EA999;
+    border: 1px solid #2B3023;
+    border-bottom: none;
+    border-top-left-radius: 9px;
+    border-top-right-radius: 9px;
+    padding: 8px 18px;
+    margin-right: 4px;
+    font-family: "Outfit", "DM Sans", sans-serif;
+    font-weight: 700;
+}
+
+QTabBar::tab:selected {
+    background-color: #E2FA3A;
+    color: #0C0F02;
+    border-color: #E2FA3A;
+}
+
+QGroupBox {
+    background-color: #181B14;
+    border: 1px solid #2B3023;
+    border-radius: 12px;
+    margin-top: 14px;
+    padding: 14px 12px 12px 12px;
+    font-family: "Outfit", "DM Sans", sans-serif;
+    font-weight: 700;
+    color: #F3F5EE;
+}
+
+QGroupBox::title {
+    subcontrol-origin: margin;
+    left: 14px;
+    padding: 0 6px;
+}

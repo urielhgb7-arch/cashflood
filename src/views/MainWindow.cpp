@@ -220,6 +220,21 @@ MainWindow::MainWindow(AppContext &context, QWidget *parent)
     auto *privShortcut = new QShortcut(QKeySequence(QStringLiteral("Ctrl+H")), this);
     connect(privShortcut, &QShortcut::activated, this, &MainWindow::togglePrivacyMode);
 
+    auto *helpShortcut = new QShortcut(QKeySequence(QStringLiteral("F1")), this);
+    connect(helpShortcut, &QShortcut::activated, this, [this]() {
+        QMessageBox::information(
+            this,
+            QStringLiteral("Consignes & Raccourcis Ca$hfl00d"),
+            QStringLiteral("<b>Socle & Fonctionnalités disponibles :</b><br/>"
+                           "- <b>F1 à F6</b> : Transactions, Comptes, Catégories (Règles Glisser-Déposer), Budgets/Tirelires, Filtres & Réinitialisation.<br/>"
+                           "- <b>Bonus</b> : Thème 60/30/10 Volt Chartreuse, Heatmap GitHub exacte, Flux Sankey, Calendrier Année/Mois/Semaine/Jour, Pôle Crypto & BRVM, Simulateur, Dettes Optimiseur, PDF & Audio/Vidéo détachable.<br/><br/>"
+                           "<b>Raccourcis clavier :</b><br/>"
+                           "- <code>Ctrl+K</code> : Recherche visuelle & Saisie express (-4500 transport)<br/>"
+                           "- <code>Ctrl+H</code> : Mode Discret (masquer les soldes)<br/>"
+                           "- <code>Ctrl+T</code> : Basculer thème Clair / Sombre<br/>"
+                           "- <code>F1</code> : Afficher ces consignes"));
+    });
+
     connect(&m_context.settings(), &SettingsService::themeModeChanged,
             this, &MainWindow::updateThemeChrome);
     connect(&m_context.settings(), &SettingsService::privacyModeChanged,
@@ -561,6 +576,20 @@ void MainWindow::setupToolsMenu(QPushButton *toolsBtn)
             QStringLiteral("À propos de %1").arg(AppInfo::displayName()),
             QStringLiteral("<b>%1</b> v%2<br/>Gestion financière personnelle en C++/Qt (SQLite).<br/>Épreuve pratique Qt - Groupe 08.")
                 .arg(AppInfo::displayName(), AppInfo::version()));
+    });
+
+    QAction *guideAct = menu->addAction(QStringLiteral("Guide & Consignes (F1)..."));
+    connect(guideAct, &QAction::triggered, this, [this]() {
+        QMessageBox::information(
+            this,
+            QStringLiteral("Consignes & Raccourcis Ca$hfl00d"),
+            QStringLiteral("<b>Socle & Fonctionnalités disponibles :</b><br/>"
+                           "- <b>F1 à F6</b> : Transactions, Comptes, Catégories (Règles Glisser-Déposer), Budgets/Tirelires, Filtres & Réinitialisation.<br/>"
+                           "- <b>Bonus</b> : Thème 60/30/10 Volt Chartreuse, Heatmap GitHub exacte, Flux Sankey, Calendrier Année/Mois/Semaine/Jour, Pôle Crypto & BRVM, Simulateur, Dettes Optimiseur, PDF & Audio/Vidéo détachable.<br/><br/>"
+                           "<b>Raccourcis clavier :</b><br/>"
+                           "- <code>Ctrl+K</code> : Recherche visuelle & Saisie express (-4500 transport)<br/>"
+                           "- <code>Ctrl+H</code> : Mode Discret (masquer les soldes)<br/>"
+                           "- <code>Ctrl+T</code> : Basculer thème Clair / Sombre"));
     });
 
     menu->addSeparator();
