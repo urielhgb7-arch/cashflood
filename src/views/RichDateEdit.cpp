@@ -1,6 +1,6 @@
 /**
  * @file RichDateEdit.cpp
- * @brief Implémentation du calendrier popup Année / Mois / Semaine / Jour.
+ * @brief Implémentation du calendrier popup Année / Mois / Semaine / Jour sans troncature.
  * @author Groupe 08
  */
 
@@ -18,6 +18,8 @@
 #include <QPushButton>
 #include <QVBoxLayout>
 
+#include <functional>
+
 namespace {
 
 /**
@@ -27,6 +29,7 @@ class CalendarPopup : public QFrame
 {
 public:
     CalendarPopup(const QDate &initial,
+                  bool monthOnly,
                   std::function<void(const QDate &)> onPickDate,
                   std::function<void(const QDate &, const QDate &)> onPickWeek,
                   QWidget *parent = nullptr)
@@ -34,36 +37,50 @@ public:
         , m_selected(initial.isValid() ? initial : QDate::currentDate())
         , m_viewYear(m_selected.year())
         , m_viewMonth(m_selected.month())
+        , m_monthOnly(monthOnly)
         , m_onPickDate(std::move(onPickDate))
         , m_onPickWeek(std::move(onPickWeek))
     {
         setObjectName(QStringLiteral("richCalendarPopup"));
         setProperty("card", true);
-        setFixedWidth(366);
+        setFixedWidth(414);
 
         auto *root = new QVBoxLayout(this);
         root->setContentsMargins(12, 12, 12, 12);
         root->setSpacing(10);
+
+        const QString navStyle = QStringLiteral("padding: 0px; font-weight: 700; font-size: 12px;");
+        const QString compactSegStyle = QStringLiteral("padding: 2px 4px; font-size: 11px; font-weight: 600;");
 
         // 1. Barre Annee + Semaine directe
         auto *topBar = new QHBoxLayout();
         topBar->setSpacing(6);
 
         auto *prevYear = new QPushButton(QStringLiteral("<"), this);
-        prevYear->setFixedSize(28, 28);
+        prevYear->setFixedSize(30, 28);
+        prevYear->setStyleSheet(navStyle);
+        prevYear->setCursor(Qt::PointingHandCursor);
         m_yearLabel = new QLabel(this);
         m_yearLabel->setProperty("sectionTitle", true);
         m_yearLabel->setAlignment(Qt::AlignCenter);
+        m_yearLabel->setMinimumWidth(52);
         auto *nextYear = new QPushButton(QStringLiteral(">"), this);
-        nextYear->setFixedSize(28, 28);
+        nextYear->setFixedSize(30, 28);
+        nextYear->setStyleSheet(navStyle);
+        nextYear->setCursor(Qt::PointingHandCursor);
 
         auto *prevWeek = new QPushButton(QStringLiteral("<"), this);
-        prevWeek->setFixedSize(28, 28);
+        prevWeek->setFixedSize(30, 28);
+        prevWeek->setStyleSheet(navStyle);
+        prevWeek->setCursor(Qt::PointingHandCursor);
         m_weekLabel = new QLabel(this);
         m_weekLabel->setProperty("mono", true);
         m_weekLabel->setAlignment(Qt::AlignCenter);
+        m_weekLabel->setMinimumWidth(68);
         auto *nextWeek = new QPushButton(QStringLiteral(">"), this);
-        nextWeek->setFixedSize(28, 28);
+        nextWeek->setFixedSize(30, 28);
+        nextWeek->setStyleSheet(navStyle);
+        nextWeek->setCursor(Qt::PointingHandCursor);
 
         topBar->addWidget(prevYear);
         topBar->addWidget(m_yearLabel);
@@ -74,9 +91,9 @@ public:
         topBar->addWidget(nextWeek);
         root->addLayout(topBar);
 
-        // 2. Grille 12 Mois en 1 clic
+        // 2. Grille 12 Mois sans rognage (padding compact)
         auto *monthsGrid = new QGridLayout();
-        monthsGrid->setSpacing(4);
+        monthsGrid->setSpacing(5);
         const QStringList monthNames = {
             QStringLiteral("Jan"), QStringLiteral("Fév"), QStringLiteral("Mar"), QStringLiteral("Avr"),
             QStringLiteral("Mai"), QStringLiteral("Juin"), QStringLiteral("Juil"), QStringLiteral("Août"),
@@ -86,12 +103,20 @@ public:
             auto *btn = new QPushButton(monthNames.at(m), this);
             btn->setProperty("segment", true);
             btn->setCheckable(true);
-            btn->setFixedHeight(28);
+            btn->setFixedHeight(30);
+            btn->setStyleSheet(compactSegStyle);
             btn->setCursor(Qt::PointingHandCursor);
             connect(btn, &QPushButton::clicked, this, [this, m]() {
                 m_viewMonth = m + 1;
                 const int maxD = QDate(m_viewYear, m_viewMonth, 1).daysInMonth();
                 m_selected = QDate(m_viewYear, m_viewMonth, qMin(m_selected.day(), maxD));
+                if (m_monthOnly) {
+                    pickAndClose(QDate(m_viewYear, m_viewMonth, 1));
+                    return;
+                }
+                if (m_onPickDate) {
+                    m_onPickDate(m_selected);
+                }
                 rebuildGrid();
             });
             m_monthBtns.append(btn);
@@ -104,48 +129,71 @@ public:
         m_daysGrid->setSpacing(4);
         root->addLayout(m_daysGrid);
 
-        // 4. Raccourcis rapides
+        // 4. Raccourcis rapides + bouton Valider
         auto *presets = new QHBoxLayout();
         presets->setSpacing(6);
         auto *todayBtn = new QPushButton(QStringLiteral("Aujourd'hui"), this);
         auto *firstBtn = new QPushButton(QStringLiteral("1er mois"), this);
         auto *lastBtn = new QPushButton(QStringLiteral("Fin mois"), this);
-        todayBtn->setProperty("segment", true);
-        firstBtn->setProperty("segment", true);
-        lastBtn->setProperty("segment", true);
+        auto *applyBtn = new QPushButton(QStringLiteral("Valider"), this);
+        for (QPushButton *b : {todayBtn, firstBtn, lastBtn}) {
+            b->setProperty("segment", true);
+            b->setStyleSheet(QStringLiteral("padding: 4px 8px; font-size: 11px;"));
+            b->setCursor(Qt::PointingHandCursor);
+        }
+        applyBtn->setProperty("primary", true);
+        applyBtn->setStyleSheet(QStringLiteral("padding: 4px 12px; font-size: 11px; font-weight: 700;"));
+        applyBtn->setCursor(Qt::PointingHandCursor);
+
         connect(todayBtn, &QPushButton::clicked, this, [this]() { pickAndClose(QDate::currentDate()); });
         connect(firstBtn, &QPushButton::clicked, this, [this]() { pickAndClose(QDate(m_viewYear, m_viewMonth, 1)); });
         connect(lastBtn, &QPushButton::clicked, this, [this]() {
             const QDate base(m_viewYear, m_viewMonth, 1);
             pickAndClose(QDate(m_viewYear, m_viewMonth, base.daysInMonth()));
         });
+        connect(applyBtn, &QPushButton::clicked, this, [this]() { pickAndClose(m_selected); });
+
         presets->addWidget(todayBtn);
         presets->addWidget(firstBtn);
         presets->addWidget(lastBtn);
+        presets->addStretch();
+        presets->addWidget(applyBtn);
         root->addLayout(presets);
 
         connect(prevYear, &QPushButton::clicked, this, [this]() {
             --m_viewYear;
             const int maxD = QDate(m_viewYear, m_viewMonth, 1).daysInMonth();
             m_selected = QDate(m_viewYear, m_viewMonth, qMin(m_selected.day(), maxD));
+            if (m_onPickDate) {
+                m_onPickDate(m_selected);
+            }
             rebuildGrid();
         });
         connect(nextYear, &QPushButton::clicked, this, [this]() {
             ++m_viewYear;
             const int maxD = QDate(m_viewYear, m_viewMonth, 1).daysInMonth();
             m_selected = QDate(m_viewYear, m_viewMonth, qMin(m_selected.day(), maxD));
+            if (m_onPickDate) {
+                m_onPickDate(m_selected);
+            }
             rebuildGrid();
         });
         connect(prevWeek, &QPushButton::clicked, this, [this]() {
             m_selected = m_selected.addDays(-7);
             m_viewYear = m_selected.year();
             m_viewMonth = m_selected.month();
+            if (m_onPickDate) {
+                m_onPickDate(m_selected);
+            }
             rebuildGrid();
         });
         connect(nextWeek, &QPushButton::clicked, this, [this]() {
             m_selected = m_selected.addDays(7);
             m_viewYear = m_selected.year();
             m_viewMonth = m_selected.month();
+            if (m_onPickDate) {
+                m_onPickDate(m_selected);
+            }
             rebuildGrid();
         });
 
@@ -192,18 +240,23 @@ private:
         }
 
         const QDate firstOfMonth(m_viewYear, m_viewMonth, 1);
-        const int startOffset = firstOfMonth.dayOfWeek() - 1; // 0 = Lundi .. 6 = Dimanche
+        const int startOffset = firstOfMonth.dayOfWeek() - 1;
         const QDate gridStart = firstOfMonth.addDays(-startOffset);
 
         for (int row = 0; row < 6; ++row) {
             const QDate rowMonday = gridStart.addDays(row * 7);
-            const int rowWeek = rowMonday.weekNumber();
+            int rowWeekYear = 0;
+            const int rowWeek = rowMonday.weekNumber(&rowWeekYear);
+            const bool isCurrentRowWeek = (rowWeek == activeWk && rowWeekYear == weekYear);
+
             auto *wkBtn = new QPushButton(QStringLiteral("S%1").arg(rowWeek, 2, 10, QLatin1Char('0')), this);
-            wkBtn->setFixedSize(40, 30);
+            wkBtn->setFixedSize(52, 30);
             wkBtn->setProperty("segment", true);
             wkBtn->setCheckable(true);
-            wkBtn->setChecked(rowWeek == activeWk);
-            wkBtn->setToolTip(QStringLiteral("Sélectionner la semaine S%1 (%2 - %3)")
+            wkBtn->setChecked(isCurrentRowWeek);
+            wkBtn->setCursor(Qt::PointingHandCursor);
+            wkBtn->setStyleSheet(QStringLiteral("padding: 2px 4px; font-family: \"IBM Plex Mono\", monospace; font-size: 11px; font-weight: 700;"));
+            wkBtn->setToolTip(QStringLiteral("Sélectionner la semaine S%1 (%2 au %3)")
                                   .arg(rowWeek, 2, 10, QLatin1Char('0'))
                                   .arg(rowMonday.toString(QStringLiteral("dd/MM")),
                                        rowMonday.addDays(6).toString(QStringLiteral("dd/MM"))));
@@ -218,17 +271,18 @@ private:
             for (int col = 0; col < 7; ++col) {
                 const QDate cellDate = rowMonday.addDays(col);
                 auto *dayBtn = new QPushButton(QString::number(cellDate.day()), this);
-                dayBtn->setFixedSize(36, 30);
+                dayBtn->setFixedSize(38, 30);
                 dayBtn->setCursor(Qt::PointingHandCursor);
                 const bool inMonth = (cellDate.month() == m_viewMonth);
                 const bool isSelected = (cellDate == m_selected);
 
                 if (isSelected) {
                     dayBtn->setProperty("primary", true);
+                    dayBtn->setStyleSheet(QStringLiteral("padding: 0px; font-weight: 700; border-radius: 7px;"));
                 } else if (!inMonth) {
-                    dayBtn->setStyleSheet(QStringLiteral("opacity: 0.45; border-color: transparent; background: transparent;"));
+                    dayBtn->setStyleSheet(QStringLiteral("padding: 0px; opacity: 0.45; border-color: transparent; background: transparent;"));
                 } else {
-                    dayBtn->setStyleSheet(QStringLiteral("border-color: transparent; background: transparent;"));
+                    dayBtn->setStyleSheet(QStringLiteral("padding: 0px; border-color: transparent; background: transparent;"));
                 }
 
                 connect(dayBtn, &QPushButton::clicked, this, [this, cellDate]() {
@@ -242,6 +296,7 @@ private:
     QDate m_selected;
     int m_viewYear = 2026;
     int m_viewMonth = 1;
+    bool m_monthOnly = false;
     std::function<void(const QDate &)> m_onPickDate;
     std::function<void(const QDate &, const QDate &)> m_onPickWeek;
     QLabel *m_yearLabel = nullptr;
@@ -318,8 +373,10 @@ void RichDateEdit::refreshButtonText()
 
 void RichDateEdit::openPopup()
 {
+    const bool monthOnly = (m_format == QStringLiteral("MM/yyyy"));
     auto *popup = new CalendarPopup(
         m_date,
+        monthOnly,
         [this](const QDate &picked) { setDate(picked); },
         [this](const QDate &mon, const QDate &sun) { emit weekRangeSelected(mon, sun); },
         this);
@@ -329,8 +386,8 @@ void RichDateEdit::openPopup()
     const QRect screen = QApplication::desktop()->availableGeometry(this);
     int px = qBound(screen.left() + 8, below.x(), screen.right() - popup->width() - 8);
     int py = below.y();
-    if (py + 340 > screen.bottom()) {
-        py = mapToGlobal(QPoint(0, -340)).y();
+    if (py + 350 > screen.bottom()) {
+        py = mapToGlobal(QPoint(0, -350)).y();
     }
     popup->move(px, qMax(screen.top() + 8, py));
     popup->show();

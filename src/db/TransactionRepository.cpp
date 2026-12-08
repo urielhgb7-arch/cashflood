@@ -426,7 +426,8 @@ qint64 TransactionRepository::totalExpenses(const QList<int> &categoryIds,
 
 QList<CategoryTotal> TransactionRepository::totalsByCategory(TransactionKind kind,
                                                              const QDate &from,
-                                                             const QDate &to) const
+                                                             const QDate &to,
+                                                             int accountId) const
 {
     m_lastError.clear();
     QList<CategoryTotal> result;
@@ -442,6 +443,9 @@ QList<CategoryTotal> TransactionRepository::totalsByCategory(TransactionKind kin
     if (to.isValid()) {
         sql += QStringLiteral(" AND t.date <= :toDate");
     }
+    if (accountId > 0) {
+        sql += QStringLiteral(" AND t.account_id = :accountId");
+    }
     sql += QStringLiteral(" GROUP BY c.id, c.name, c.color ORDER BY total DESC, c.name ASC");
 
     QSqlQuery query(m_dbManager.database());
@@ -452,6 +456,9 @@ QList<CategoryTotal> TransactionRepository::totalsByCategory(TransactionKind kin
     }
     if (to.isValid()) {
         query.bindValue(QStringLiteral(":toDate"), to.toString(Qt::ISODate));
+    }
+    if (accountId > 0) {
+        query.bindValue(QStringLiteral(":accountId"), accountId);
     }
 
     if (!query.exec()) {

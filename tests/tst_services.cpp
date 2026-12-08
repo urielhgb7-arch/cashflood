@@ -199,6 +199,20 @@ private slots:
         QVERIFY2(ctx.reports().exportMonthlyPdf(QDate(2026, 11, 1), pdfPath),
                  qPrintable(ctx.reports().lastError()));
         QVERIFY(QFileInfo(pdfPath).size() > 1000);
+
+        // Export PDF personnalisé sur plage + compte ciblé
+        const QString periodPdfPath = dir.filePath(QStringLiteral("rapport_compte_periode.pdf"));
+        QVERIFY2(ctx.reports().exportPeriodPdf(QDate(2026, 11, 1),
+                                               QDate(2026, 11, 30),
+                                               periodPdfPath,
+                                               targetAccountId,
+                                               QStringLiteral("Compte Courant")),
+                 qPrintable(ctx.reports().lastError()));
+        QVERIFY(QFileInfo(periodPdfPath).size() > 1000);
+        const MonthlySummary accSummary = ctx.statistics().periodSummary(QDate(2026, 11, 1),
+                                                                         QDate(2026, 11, 30),
+                                                                         targetAccountId);
+        QVERIFY(accSummary.expenses >= 4500);
     }
 
     void testSettingsAndOfflineStockQuotes()

@@ -149,47 +149,76 @@ void drawDoubleCascadeLogo(QPainter &p, const QRectF &box)
 }
 
 /**
- * @brief Dessine l'en-tête exécutif basalte sombre avec Logo F, période et date d'édition.
+ * @brief Indique si la plage [from, to] correspond exactement à un mois calendaire complet.
  */
-void drawExecutiveHeader(PdfCanvas &c, const QDate &refMonth)
+bool isWholeCalendarMonth(const QDate &from, const QDate &to)
+{
+    return from.isValid() && to.isValid()
+           && from.day() == 1
+           && from.year() == to.year()
+           && from.month() == to.month()
+           && to.day() == to.daysInMonth();
+}
+
+/**
+ * @brief Dessine l'en-tête exécutif basalte sombre avec Logo F, plage et compte.
+ */
+void drawExecutiveHeader(PdfCanvas &c, const QDate &from, const QDate &to, const QString &accountLabel)
 {
     QPainter &p = c.painter;
-    const QRectF banner(kMargin, c.y, c.contentW(), 86.0);
+    const QRectF banner(kMargin, c.y, c.contentW(), 92.0);
+    const bool fullMonth = isWholeCalendarMonth(from, to);
 
     p.save();
     p.setPen(Qt::NoPen);
     p.setBrush(QColor(QStringLiteral("#11130C")));
     p.drawRoundedRect(banner, 14.0, 14.0);
 
-    drawDoubleCascadeLogo(p, QRectF(banner.left() + 20.0, banner.top() + 20.0, 46.0, 46.0));
+    drawDoubleCascadeLogo(p, QRectF(banner.left() + 20.0, banner.top() + 23.0, 46.0, 46.0));
 
     QFont tagFont = pdfFont(QStringLiteral("DM Sans"), 10, true);
     tagFont.setLetterSpacing(QFont::AbsoluteSpacing, 1.4);
     p.setFont(tagFont);
     p.setPen(QColor(QStringLiteral("#D4F026")));
-    p.drawText(QRectF(banner.left() + 80.0, banner.top() + 20.0, 320.0, 16.0),
+    p.drawText(QRectF(banner.left() + 80.0, banner.top() + 22.0, 320.0, 16.0),
                Qt::AlignLeft | Qt::AlignVCenter,
-               QStringLiteral("RAPPORT FINANCIER MENSUEL"));
+               fullMonth ? QStringLiteral("RAPPORT FINANCIER MENSUEL")
+                         : QStringLiteral("RAPPORT FINANCIER SUR PÉRIODE"));
 
     p.setFont(pdfFont(QStringLiteral("Outfit"), 23, true));
     p.setPen(QColor(QStringLiteral("#FFFFFF")));
-    p.drawText(QRectF(banner.left() + 80.0, banner.top() + 38.0, 320.0, 30.0),
+    p.drawText(QRectF(banner.left() + 80.0, banner.top() + 41.0, 320.0, 30.0),
                Qt::AlignLeft | Qt::AlignVCenter,
                AppInfo::displayName());
 
-    const QLocale fr(QLocale::French);
-    QString monthLabel = fr.toString(refMonth, QStringLiteral("MMMM yyyy"));
-    if (!monthLabel.isEmpty()) {
-        monthLabel[0] = monthLabel.at(0).toUpper();
+    QString periodText;
+    if (fullMonth) {
+        const QLocale fr(QLocale::French);
+        periodText = fr.toString(from, QStringLiteral("MMMM yyyy"));
+        if (!periodText.isEmpty()) {
+            periodText[0] = periodText.at(0).toUpper();
+        }
+    } else {
+        periodText = QStringLiteral("%1 -> %2")
+                         .arg(from.toString(QStringLiteral("dd/MM/yyyy")),
+                              to.toString(QStringLiteral("dd/MM/yyyy")));
     }
 
-    p.setFont(pdfFont(QStringLiteral("IBM Plex Mono"), 11, false, true));
+    const QString scopeName = accountLabel.trimmed().isEmpty()
+                                  ? QStringLiteral("Tous les comptes")
+                                  : accountLabel.trimmed();
+
+    p.setFont(pdfFont(QStringLiteral("IBM Plex Mono"), 10, false, true));
     p.setPen(QColor(QStringLiteral("#E2E6D7")));
-    p.drawText(QRectF(banner.right() - 250.0, banner.top() + 22.0, 230.0, 20.0),
+    p.drawText(QRectF(banner.right() - 290.0, banner.top() + 17.0, 270.0, 18.0),
                Qt::AlignRight | Qt::AlignVCenter,
-               QStringLiteral("Période : %1").arg(monthLabel));
+               QStringLiteral("Période : %1").arg(periodText));
+    p.setPen(QColor(QStringLiteral("#D4F026")));
+    p.drawText(QRectF(banner.right() - 290.0, banner.top() + 37.0, 270.0, 18.0),
+               Qt::AlignRight | Qt::AlignVCenter,
+               QStringLiteral("Compte : %1").arg(scopeName));
     p.setPen(QColor(QStringLiteral("#B9C0AC")));
-    p.drawText(QRectF(banner.right() - 250.0, banner.top() + 44.0, 230.0, 20.0),
+    p.drawText(QRectF(banner.right() - 290.0, banner.top() + 57.0, 270.0, 18.0),
                Qt::AlignRight | Qt::AlignVCenter,
                QStringLiteral("Édité le : %1").arg(QDate::currentDate().toString(QStringLiteral("dd/MM/yyyy"))));
     p.restore();
@@ -541,25 +570,46 @@ ReportService::ReportService(StatisticsService &statisticsService,
 
 bool ReportService::exportMonthlyPdf(const QDate &month, const QString &path) const
 {
+    const QDate refMonth = month.isValid()
+                               ? QDate(month.year(), month.month(), 1)
+                               : QDate(QDate::currentDate().year(), QDate::currentDate().month(), 1);
+    const QDate endMonth(refMonth.year(), refMonth.month(), refMonth.daysInMonth());
+    return exportPeriodPdf(refMonth, endMonth, path, 0, QString());
+}
+
+bool ReportService::exportPeriodPdf(const QDate &from,
+                                    const QDate &to,
+                                    const QString &path,
+                                    int accountId,
+                                    const QString &accountLabel) const
+{
     m_lastError.clear();
     if (path.trimmed().isEmpty()) {
         m_lastError = QStringLiteral("Le chemin de destination du PDF est vide.");
         return false;
     }
 
-    const QDate refMonth = month.isValid()
-                               ? QDate(month.year(), month.month(), 1)
-                               : QDate(QDate::currentDate().year(), QDate::currentDate().month(), 1);
+    const QDate startDate = from.isValid()
+                                ? from
+                                : QDate(QDate::currentDate().year(), QDate::currentDate().month(), 1);
+    const QDate endDate = to.isValid() ? to : startDate;
+    if (startDate > endDate) {
+        m_lastError = QStringLiteral("La date de début doit être antérieure ou égale à la date de fin.");
+        return false;
+    }
+
     ensurePdfFontsLoaded();
-    const MonthlySummary summary = m_statisticsService.monthlySummary(refMonth);
-    const QList<BudgetStatus> budgets = m_budgetService.allStatuses(refMonth);
+    const MonthlySummary summary = m_statisticsService.periodSummary(startDate, endDate, accountId);
+    const QList<BudgetStatus> budgets = m_budgetService.allStatuses(endDate);
 
     QPdfWriter writer(path);
     writer.setPageSize(QPageSize(QPageSize::A4));
     writer.setPageMargins(QMarginsF(0, 0, 0, 0), QPageLayout::Millimeter);
     writer.setResolution(150);
-    writer.setTitle(QStringLiteral("%1 - Rapport %2")
-                        .arg(AppInfo::displayName(), refMonth.toString(QStringLiteral("yyyy-MM"))));
+    writer.setTitle(QStringLiteral("%1 - Rapport %2_%3")
+                        .arg(AppInfo::displayName(),
+                             startDate.toString(QStringLiteral("yyyy-MM-dd")),
+                             endDate.toString(QStringLiteral("yyyy-MM-dd"))));
     writer.setCreator(AppInfo::displayName());
 
     QPainter painter;
@@ -575,7 +625,7 @@ bool ReportService::exportMonthlyPdf(const QDate &month, const QString &path) co
     painter.scale(scale, scale);
 
     PdfCanvas canvas{writer, painter, devRect.height() / scale, kMargin, 1};
-    drawExecutiveHeader(canvas, refMonth);
+    drawExecutiveHeader(canvas, startDate, endDate, accountLabel);
     drawKpiRow(canvas, summary);
     drawCategoryTable(canvas, summary);
     drawBudgetTable(canvas, budgets);

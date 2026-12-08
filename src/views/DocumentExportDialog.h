@@ -1,6 +1,6 @@
 /**
  * @file DocumentExportDialog.h
- * @brief Fenêtre compacte de sélection et génération de documents (PDF, CSV, JSON) depuis le Dock.
+ * @brief Fenêtre compacte de sélection et génération de documents (PDF, CSV, JSON) par période et par compte.
  * @author Groupe 08
  */
 
@@ -19,8 +19,7 @@
 #include <QString>
 
 /**
- * @brief Propose de générer un rapport mensuel PDF, un relevé CSV ou une archive JSON
- *        dans une modale dédiée lancée depuis le Dock ou le menu Outils.
+ * @brief Propose de générer un rapport PDF (plage début/fin et compte), un relevé CSV ou une archive JSON.
  */
 class DocumentExportDialog : public QDialog
 {
@@ -29,7 +28,7 @@ class DocumentExportDialog : public QDialog
 public:
     /**
      * @brief Construit la fenêtre de choix des documents à générer.
-     * @param context Contexte applicatif centralisant rapports et import/export.
+     * @param context Contexte applicatif centralisant rapports, comptes et import/export.
      * @param parent Fenêtre parente éventuelle.
      */
     explicit DocumentExportDialog(AppContext &context, QWidget *parent = nullptr);
@@ -53,7 +52,9 @@ private:
     void setStatusMessage(const QString &text, bool isError = false);
 
     AppContext &m_context;
-    RichDateEdit *m_monthEdit = nullptr;
+    RichDateEdit *m_fromEdit = nullptr;
+    RichDateEdit *m_toEdit = nullptr;
+    QComboBox *m_accountCombo = nullptr;
     QComboBox *m_csvScopeCombo = nullptr;
     QLabel *m_statusLabel = nullptr;
 };

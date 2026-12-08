@@ -29,10 +29,15 @@ class StatisticsService : public QObject
 public:
     explicit StatisticsService(TransactionRepository &transactionRepo, QObject *parent = nullptr);
 
-    QList<CategoryTotal> expensesByCategory(const QDate &from, const QDate &to) const;
-    QList<CategoryTotal> incomeByCategory(const QDate &from, const QDate &to) const;
+    QList<CategoryTotal> expensesByCategory(const QDate &from, const QDate &to, int accountId = 0) const;
+    QList<CategoryTotal> incomeByCategory(const QDate &from, const QDate &to, int accountId = 0) const;
     QList<BalancePoint> balanceHistory(int accountId, const QDate &from, const QDate &to) const;
     MonthlySummary monthlySummary(const QDate &month) const;
+
+    /**
+     * @brief Agrège revenus, dépenses, solde net et top catégories sur [from, to] pour un compte ou tous (0).
+     */
+    MonthlySummary periodSummary(const QDate &from, const QDate &to, int accountId = 0) const;
 
     /**
      * @brief Agrège le total des dépenses jour par jour sur [from, to] inclus.

@@ -15,14 +15,14 @@ StatisticsService::StatisticsService(TransactionRepository &transactionRepo, QOb
 {
 }
 
-QList<CategoryTotal> StatisticsService::expensesByCategory(const QDate &from, const QDate &to) const
+QList<CategoryTotal> StatisticsService::expensesByCategory(const QDate &from, const QDate &to, int accountId) const
 {
-    return m_transactionRepo.totalsByCategory(TransactionKind::Expense, from, to);
+    return m_transactionRepo.totalsByCategory(TransactionKind::Expense, from, to, accountId);
 }
 
-QList<CategoryTotal> StatisticsService::incomeByCategory(const QDate &from, const QDate &to) const
+QList<CategoryTotal> StatisticsService::incomeByCategory(const QDate &from, const QDate &to, int accountId) const
 {
-    return m_transactionRepo.totalsByCategory(TransactionKind::Income, from, to);
+    return m_transactionRepo.totalsByCategory(TransactionKind::Income, from, to, accountId);
 }
 
 QList<BalancePoint> StatisticsService::balanceHistory(int accountId,
@@ -34,18 +34,25 @@ QList<BalancePoint> StatisticsService::balanceHistory(int accountId,
 
 MonthlySummary StatisticsService::monthlySummary(const QDate &month) const
 {
-    MonthlySummary summary;
     const QDate ref = month.isValid() ? month : QDate::currentDate();
     const QDate start(ref.year(), ref.month(), 1);
     const QDate end(ref.year(), ref.month(), start.daysInMonth());
+    return periodSummary(start, end, 0);
+}
+
+MonthlySummary StatisticsService::periodSummary(const QDate &from, const QDate &to, int accountId) const
+{
+    MonthlySummary summary;
+    const QDate start = from.isValid() ? from : QDate(QDate::currentDate().year(), QDate::currentDate().month(), 1);
+    const QDate end = (to.isValid() && to >= start) ? to : start;
     summary.month = start;
 
-    const QList<CategoryTotal> incomes = incomeByCategory(start, end);
+    const QList<CategoryTotal> incomes = incomeByCategory(start, end, accountId);
     for (const CategoryTotal &item : incomes) {
         summary.income += item.total;
     }
 
-    summary.topExpenses = expensesByCategory(start, end);
+    summary.topExpenses = expensesByCategory(start, end, accountId);
     for (const CategoryTotal &item : summary.topExpenses) {
         summary.expenses += item.total;
     }

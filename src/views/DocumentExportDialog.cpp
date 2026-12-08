@@ -1,28 +1,24 @@
 /**
  * @file DocumentExportDialog.cpp
- * @brief Implémentation du centre de génération d'états et d'exports (PDF, CSV, JSON).
+ * @brief Implémentation du centre de génération d'états (PDF sur plage & compte, CSV, JSON).
  * @author Groupe 08
  */
 
 #include "views/DocumentExportDialog.h"
 
+#include "models/Account.h"
 #include "models/TransactionFilter.h"
-#include "services/AppContext.h"
+#include "services/AccountService.h"
 #include "services/ImportExportService.h"
 #include "services/ReportService.h"
 #include "services/SettingsService.h"
 #include "views/ImportExportDialog.h"
-#include "views/RichDateEdit.h"
 
-#include <QComboBox>
 #include <QDate>
 #include <QFileDialog>
 #include <QFileInfo>
-#include <QFrame>
 #include <QHBoxLayout>
-#include <QLabel>
 #include <QMessageBox>
-#include <QPushButton>
 #include <QVBoxLayout>
 
 DocumentExportDialog::DocumentExportDialog(AppContext &context, QWidget *parent)
@@ -30,7 +26,7 @@ DocumentExportDialog::DocumentExportDialog(AppContext &context, QWidget *parent)
     , m_context(context)
 {
     setWindowTitle(QStringLiteral("Générer un document ou un export"));
-    setMinimumWidth(560);
+    setMinimumWidth(620);
 
     auto *root = new QVBoxLayout(this);
     root->setContentsMargins(18, 16, 18, 16);
@@ -42,7 +38,7 @@ DocumentExportDialog::DocumentExportDialog(AppContext &context, QWidget *parent)
     auto *title = new QLabel(QStringLiteral("Générer un état financier ou un export"), this);
     title->setProperty("sectionTitle", true);
     auto *sub = new QLabel(
-        QStringLiteral("Choisissez le format souhaité pour produire votre document depuis les données locales."),
+        QStringLiteral("Définissez votre période (début et fin), le compte concerné puis le format souhaité."),
         this);
     sub->setProperty("muted", true);
     sub->setWordWrap(true);
@@ -57,27 +53,55 @@ DocumentExportDialog::DocumentExportDialog(AppContext &context, QWidget *parent)
     headRow->addWidget(topCloseBtn, 0, Qt::AlignTop);
     root->addLayout(headRow);
 
-    // Carte 1 : Rapport mensuel PDF
-    m_monthEdit = new RichDateEdit(QDate::currentDate(), this);
-    m_monthEdit->setDisplayFormat(QStringLiteral("MM/yyyy"));
-    m_monthEdit->setMinimumWidth(145);
+    // Carte 1 : Rapport PDF sur période et compte
+    const QDate today = QDate::currentDate();
+    m_fromEdit = new RichDateEdit(QDate(today.year(), today.month(), 1), this);
+    m_toEdit = new RichDateEdit(QDate(today.year(), today.month(), today.daysInMonth()), this);
+    connect(m_fromEdit, &RichDateEdit::weekRangeSelected, this, [this](const QDate &mon, const QDate &sun) {
+        m_fromEdit->setDate(mon);
+        m_toEdit->setDate(sun);
+    });
+
+    m_accountCombo = new QComboBox(this);
+    m_accountCombo->addItem(QStringLiteral("Tous les comptes"), 0);
+    for (const Account &acc : m_context.accounts().findAll()) {
+        m_accountCombo->addItem(acc.name, acc.id);
+    }
+
     auto *pdfControls = new QWidget(this);
-    auto *pdfCtrlLayout = new QHBoxLayout(pdfControls);
-    pdfCtrlLayout->setContentsMargins(0, 0, 0, 0);
-    pdfCtrlLayout->setSpacing(8);
-    auto *pdfPeriodLbl = new QLabel(QStringLiteral("Période :"), pdfControls);
-    pdfPeriodLbl->setProperty("muted", true);
-    pdfCtrlLayout->addWidget(pdfPeriodLbl);
-    pdfCtrlLayout->addWidget(m_monthEdit);
-    pdfCtrlLayout->addStretch();
+    auto *pdfCtrlLayout = new QVBoxLayout(pdfControls);
+    pdfCtrlLayout->setContentsMargins(0, 4, 0, 0);
+    pdfCtrlLayout->setSpacing(6);
+
+    auto *datesRow = new QHBoxLayout();
+    datesRow->setSpacing(8);
+    auto *fromLbl = new QLabel(QStringLiteral("Début :"), pdfControls);
+    fromLbl->setProperty("muted", true);
+    auto *toLbl = new QLabel(QStringLiteral("Fin :"), pdfControls);
+    toLbl->setProperty("muted", true);
+    datesRow->addWidget(fromLbl);
+    datesRow->addWidget(m_fromEdit);
+    datesRow->addWidget(toLbl);
+    datesRow->addWidget(m_toEdit);
+    datesRow->addStretch();
+
+    auto *accRow = new QHBoxLayout();
+    accRow->setSpacing(8);
+    auto *accLbl = new QLabel(QStringLiteral("Compte :"), pdfControls);
+    accLbl->setProperty("muted", true);
+    accRow->addWidget(accLbl);
+    accRow->addWidget(m_accountCombo, 1);
+
+    pdfCtrlLayout->addLayout(datesRow);
+    pdfCtrlLayout->addLayout(accRow);
 
     QPushButton *pdfBtn = nullptr;
     root->addWidget(buildFormatCard(
         QStringLiteral("PDF"),
         QStringLiteral("#D4F026"),
         UiIcons::Kind::Document,
-        QStringLiteral("Rapport mensuel PDF"),
-        QStringLiteral("Bilan du mois choisi : revenus, dépenses, solde net, répartition par catégorie et budgets."),
+        QStringLiteral("Rapport financier PDF"),
+        QStringLiteral("Bilan sur la période choisie : revenus, dépenses, solde net, catégories et budgets."),
         pdfControls,
         QStringLiteral("Générer PDF..."),
         true,
@@ -86,16 +110,15 @@ DocumentExportDialog::DocumentExportDialog(AppContext &context, QWidget *parent)
     // Carte 2 : Export CSV
     m_csvScopeCombo = new QComboBox(this);
     m_csvScopeCombo->addItem(QStringLiteral("Toutes les opérations"), 0);
-    m_csvScopeCombo->addItem(QStringLiteral("Uniquement le mois choisi ci-dessus"), 1);
+    m_csvScopeCombo->addItem(QStringLiteral("Selon la période et le compte choisis ci-dessus"), 1);
     auto *csvControls = new QWidget(this);
     auto *csvCtrlLayout = new QHBoxLayout(csvControls);
-    csvCtrlLayout->setContentsMargins(0, 0, 0, 0);
+    csvCtrlLayout->setContentsMargins(0, 4, 0, 0);
     csvCtrlLayout->setSpacing(8);
     auto *csvScopeLbl = new QLabel(QStringLiteral("Périmètre :"), csvControls);
     csvScopeLbl->setProperty("muted", true);
     csvCtrlLayout->addWidget(csvScopeLbl);
-    csvCtrlLayout->addWidget(m_csvScopeCombo);
-    csvCtrlLayout->addStretch();
+    csvCtrlLayout->addWidget(m_csvScopeCombo, 1);
 
     QPushButton *csvBtn = nullptr;
     root->addWidget(buildFormatCard(
@@ -227,13 +250,22 @@ void DocumentExportDialog::setStatusMessage(const QString &text, bool isError)
 
 void DocumentExportDialog::onGeneratePdf()
 {
-    const QDate month = m_monthEdit->date();
-    const QString suggested = QStringLiteral("%1/rapport_%2.pdf")
+    const QDate from = m_fromEdit->date();
+    const QDate to = m_toEdit->date();
+    if (from > to) {
+        setStatusMessage(QStringLiteral("La date de début doit être antérieure ou égale à la date de fin."), true);
+        return;
+    }
+
+    const int accountId = m_accountCombo->currentData().toInt();
+    const QString accountLabel = (accountId > 0) ? m_accountCombo->currentText() : QString();
+    const QString suggested = QStringLiteral("%1/rapport_%2_%3.pdf")
                                   .arg(m_context.settings().lastDirectory(),
-                                       month.toString(QStringLiteral("yyyy_MM")));
+                                       from.toString(QStringLiteral("yyyyMMdd")),
+                                       to.toString(QStringLiteral("yyyyMMdd")));
     const QString path = QFileDialog::getSaveFileName(
         this,
-        QStringLiteral("Enregistrer le rapport mensuel PDF"),
+        QStringLiteral("Enregistrer le rapport PDF"),
         suggested,
         QStringLiteral("PDF (*.pdf)"));
     if (path.isEmpty()) {
@@ -241,7 +273,7 @@ void DocumentExportDialog::onGeneratePdf()
     }
 
     m_context.settings().setLastDirectory(QFileInfo(path).absolutePath());
-    if (m_context.reports().exportMonthlyPdf(month, path)) {
+    if (m_context.reports().exportPeriodPdf(from, to, path, accountId, accountLabel)) {
         m_context.pushNotification(
             QStringLiteral("Rapport PDF généré"),
             QStringLiteral("%1 enregistré.").arg(QFileInfo(path).fileName()));
@@ -257,10 +289,18 @@ void DocumentExportDialog::onGenerateCsv()
     TransactionFilter filter;
     QString baseName = QStringLiteral("transactions.csv");
     if (m_csvScopeCombo != nullptr && m_csvScopeCombo->currentData().toInt() == 1) {
-        const QDate m = m_monthEdit->date();
-        filter.from = QDate(m.year(), m.month(), 1);
-        filter.to = QDate(m.year(), m.month(), m.daysInMonth());
-        baseName = QStringLiteral("transactions_%1.csv").arg(m.toString(QStringLiteral("yyyy_MM")));
+        const QDate from = m_fromEdit->date();
+        const QDate to = m_toEdit->date();
+        if (from > to) {
+            setStatusMessage(QStringLiteral("La date de début doit être antérieure ou égale à la date de fin."), true);
+            return;
+        }
+        filter.from = from;
+        filter.to = to;
+        filter.accountId = m_accountCombo->currentData().toInt();
+        baseName = QStringLiteral("transactions_%1_%2.csv")
+                       .arg(from.toString(QStringLiteral("yyyyMMdd")),
+                            to.toString(QStringLiteral("yyyyMMdd")));
     }
 
     const QString path = QFileDialog::getSaveFileName(

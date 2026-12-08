@@ -47,8 +47,12 @@ public:
 
     /**
      * @brief Agrège les montants par catégorie sur [from, to] inclus, triés par total décroissant.
+     * @param accountId Identifiant du compte à isoler (0 = tous les comptes).
      */
-    QList<CategoryTotal> totalsByCategory(TransactionKind kind, const QDate &from, const QDate &to) const;
+    QList<CategoryTotal> totalsByCategory(TransactionKind kind,
+                                          const QDate &from,
+                                          const QDate &to,
+                                          int accountId = 0) const;
 
     /**
      * @brief Calcule le solde en fin de chaque mois compris entre from et to inclus.
