@@ -22,6 +22,7 @@
 #include "views/CommandPaletteDialog.h"
 #include "views/DashboardView.h"
 #include "views/DebtView.h"
+#include "views/DocumentExportDialog.h"
 #include "views/FloatingThemeButton.h"
 #include "views/ImportExportDialog.h"
 #include "views/MacDockWidget.h"
@@ -326,6 +327,12 @@ void MainWindow::openCommandPalette()
     dlg.exec();
 }
 
+void MainWindow::openExportCenter()
+{
+    DocumentExportDialog dlg(m_context, this);
+    dlg.exec();
+}
+
 void MainWindow::togglePrivacyMode()
 {
     const bool next = !m_context.settings().privacyModeEnabled();
@@ -414,12 +421,13 @@ void MainWindow::setupLayout()
     quickAddBtn->setCursor(Qt::PointingHandCursor);
     quickAddBtn->setToolTip(QStringLiteral("Ajouter une transaction"));
 
-    auto *toolsBtn = new QPushButton(QStringLiteral("Outils"), topBar);
-    toolsBtn->setObjectName(QStringLiteral("toolsBtn"));
-    toolsBtn->setFixedHeight(38);
-    toolsBtn->setCursor(Qt::PointingHandCursor);
-    toolsBtn->setToolTip(QStringLiteral("Simulateur, PDF, import/export, PIN et paramètres"));
-    setupToolsMenu(toolsBtn);
+    m_toolsBtn = new QPushButton(QStringLiteral("Outils"), topBar);
+    m_toolsBtn->setObjectName(QStringLiteral("toolsBtn"));
+    m_toolsBtn->setFixedHeight(38);
+    m_toolsBtn->setIconSize(QSize(15, 15));
+    m_toolsBtn->setCursor(Qt::PointingHandCursor);
+    m_toolsBtn->setToolTip(QStringLiteral("Menu outils : simulateur, exports PDF/CSV, sécurité et réglages"));
+    setupToolsMenu(m_toolsBtn);
 
     // Option A : bouton lune/soleil 38x38 aligne dans la rangee d'actions
     m_floatingThemeBtn = new FloatingThemeButton(topBar);
@@ -429,7 +437,7 @@ void MainWindow::setupLayout()
     barLayout->addWidget(m_balancePill);
     barLayout->addWidget(m_privacyBtn);
     barLayout->addWidget(quickAddBtn);
-    barLayout->addWidget(toolsBtn);
+    barLayout->addWidget(m_toolsBtn);
     barLayout->addWidget(m_floatingThemeBtn);
 
     m_stack = new QStackedWidget(central);
@@ -482,13 +490,16 @@ void MainWindow::setupLayout()
     m_dock->addPageItem(QStringLiteral("Analyses"), QStringLiteral("Graphiques, Heatmap & Flux"), UiIcons::Kind::Charts, 7);
     m_dock->addPageItem(QStringLiteral("Bourse / Crypto"), QStringLiteral("BRVM, Actions & Pôle Crypto"), UiIcons::Kind::Stocks, 8);
     m_dock->addDivider();
+    m_dock->addUtilityItem(QStringLiteral("Exports PDF / CSV"), QStringLiteral("Générer états PDF, CSV ou JSON"), UiIcons::Kind::Document, QStringLiteral("export"));
     m_dock->addUtilityItem(QStringLiteral("Simulateur"), QStringLiteral("Simulateur Trading & Paiement"), UiIcons::Kind::Simulator, QStringLiteral("sim"));
     m_dock->addUtilityItem(QStringLiteral("Lecteur Média"), QStringLiteral("Afficher / Masquer Audio & Vidéo"), UiIcons::Kind::Video, QStringLiteral("media"));
     m_dock->addUtilityItem(QStringLiteral("Palette Ctrl+K"), QStringLiteral("Commandes rapides"), UiIcons::Kind::Search, QStringLiteral("cmd"));
 
     connect(m_dock, &MacDockWidget::pageSelected, this, &MainWindow::navigateToPage);
     connect(m_dock, &MacDockWidget::utilityTriggered, this, [this](const QString &key) {
-        if (key == QStringLiteral("sim")) {
+        if (key == QStringLiteral("export")) {
+            openExportCenter();
+        } else if (key == QStringLiteral("sim")) {
             openSimulator();
         } else if (key == QStringLiteral("media")) {
             toggleMediaDock();
@@ -505,25 +516,36 @@ void MainWindow::setupLayout()
 void MainWindow::setupToolsMenu(QPushButton *toolsBtn)
 {
     auto *menu = new QMenu(toolsBtn);
+    menu->setToolTipsVisible(true);
+    m_toolsActions.clear();
 
-    QAction *simAct = menu->addAction(QStringLiteral("Simulateur Trading et Paiement..."));
+    auto makeAction = [this, menu](const QString &text, UiIcons::Kind kind) {
+        QAction *act = menu->addAction(text);
+        m_toolsActions.append(qMakePair(act, kind));
+        return act;
+    };
+
+    QAction *simAct = makeAction(QStringLiteral("Simulateur Trading et Paiement..."), UiIcons::Kind::Simulator);
     connect(simAct, &QAction::triggered, this, &MainWindow::openSimulator);
 
-    QAction *cmdAct = menu->addAction(QStringLiteral("Palette de commandes (Ctrl+K)"));
+    QAction *cmdAct = makeAction(QStringLiteral("Palette de commandes (Ctrl+K)"), UiIcons::Kind::Search);
     connect(cmdAct, &QAction::triggered, this, &MainWindow::openCommandPalette);
 
-    QAction *mediaAct = menu->addAction(QStringLiteral("Afficher / Masquer le lecteur Média"));
+    QAction *mediaAct = makeAction(QStringLiteral("Afficher / Masquer le lecteur Média"), UiIcons::Kind::Video);
     connect(mediaAct, &QAction::triggered, this, &MainWindow::toggleMediaDock);
 
     menu->addSeparator();
 
-    QAction *importExportAct = menu->addAction(QStringLiteral("Importer / Exporter (CSV, JSON)..."));
+    QAction *exportCenterAct = makeAction(QStringLiteral("Centre d'exports (PDF, CSV, JSON)..."), UiIcons::Kind::Document);
+    connect(exportCenterAct, &QAction::triggered, this, &MainWindow::openExportCenter);
+
+    QAction *importExportAct = makeAction(QStringLiteral("Importer / Exporter (CSV, JSON)..."), UiIcons::Kind::Folder);
     connect(importExportAct, &QAction::triggered, this, [this]() {
         ImportExportDialog dlg(m_context, this);
         dlg.exec();
     });
 
-    QAction *pdfReportAct = menu->addAction(QStringLiteral("Rapport mensuel PDF..."));
+    QAction *pdfReportAct = makeAction(QStringLiteral("Rapport mensuel PDF..."), UiIcons::Kind::Document);
     connect(pdfReportAct, &QAction::triggered, this, [this]() {
         ReportDialog dlg(m_context, this);
         dlg.exec();
@@ -531,13 +553,13 @@ void MainWindow::setupToolsMenu(QPushButton *toolsBtn)
 
     menu->addSeparator();
 
-    QAction *tagsAct = menu->addAction(QStringLiteral("Gérer les étiquettes..."));
+    QAction *tagsAct = makeAction(QStringLiteral("Gérer les étiquettes..."), UiIcons::Kind::Categories);
     connect(tagsAct, &QAction::triggered, this, [this]() {
         TagManagerDialog dlg(m_context, this);
         dlg.exec();
     });
 
-    QAction *genRecAct = menu->addAction(QStringLiteral("Générer les échéances dues"));
+    QAction *genRecAct = makeAction(QStringLiteral("Générer les échéances dues"), UiIcons::Kind::Recurring);
     connect(genRecAct, &QAction::triggered, this, [this]() {
         const int n = m_context.recurrences().generateDue(QDate::currentDate());
         notifyDesktop(QStringLiteral("Échéances récurrentes"),
@@ -547,7 +569,7 @@ void MainWindow::setupToolsMenu(QPushButton *toolsBtn)
                                  QStringLiteral("%1 échéance(s) générée(s).").arg(n));
     });
 
-    QAction *pinAct = menu->addAction(QStringLiteral("Verrouillage PIN local..."));
+    QAction *pinAct = makeAction(QStringLiteral("Verrouillage PIN local..."), UiIcons::Kind::Lock);
     connect(pinAct, &QAction::triggered, this, [this]() {
         PinLockDialog dlg(m_context.settings(), PinLockDialog::Mode::Configure, this);
         dlg.exec();
@@ -555,21 +577,21 @@ void MainWindow::setupToolsMenu(QPushButton *toolsBtn)
 
     menu->addSeparator();
 
-    QAction *demoAct = menu->addAction(QStringLiteral("Charger les données de démonstration"));
+    QAction *demoAct = makeAction(QStringLiteral("Charger les données de démonstration"), UiIcons::Kind::Stocks);
     connect(demoAct, &QAction::triggered, this, &MainWindow::onLoadDemoRequested);
 
-    QAction *resetAct = menu->addAction(QStringLiteral("Réinitialiser toutes les données..."));
+    QAction *resetAct = makeAction(QStringLiteral("Réinitialiser toutes les données..."), UiIcons::Kind::Trash);
     connect(resetAct, &QAction::triggered, this, &MainWindow::onResetRequested);
 
     menu->addSeparator();
 
-    QAction *settingsAct = menu->addAction(QStringLiteral("Paramètres..."));
+    QAction *settingsAct = makeAction(QStringLiteral("Paramètres..."), UiIcons::Kind::Settings);
     connect(settingsAct, &QAction::triggered, this, [this]() {
         SettingsDialog dlg(m_context, *m_themeManager, this);
         dlg.exec();
     });
 
-    QAction *aboutAct = menu->addAction(QStringLiteral("À propos de Ca$hfl00d"));
+    QAction *aboutAct = makeAction(QStringLiteral("À propos de Ca$hfl00d"), UiIcons::Kind::Dashboard);
     connect(aboutAct, &QAction::triggered, this, [this]() {
         QMessageBox::about(
             this,
@@ -578,7 +600,7 @@ void MainWindow::setupToolsMenu(QPushButton *toolsBtn)
                 .arg(AppInfo::displayName(), AppInfo::version()));
     });
 
-    QAction *guideAct = menu->addAction(QStringLiteral("Guide & Consignes (F1)..."));
+    QAction *guideAct = makeAction(QStringLiteral("Guide && Consignes (F1)..."), UiIcons::Kind::Calendar);
     connect(guideAct, &QAction::triggered, this, [this]() {
         QMessageBox::information(
             this,
@@ -593,10 +615,23 @@ void MainWindow::setupToolsMenu(QPushButton *toolsBtn)
     });
 
     menu->addSeparator();
-    QAction *quitAct = menu->addAction(QStringLiteral("Quitter"));
+    QAction *quitAct = makeAction(QStringLiteral("Quitter"), UiIcons::Kind::Close);
     connect(quitAct, &QAction::triggered, this, &QWidget::close);
 
     toolsBtn->setMenu(menu);
+}
+
+void MainWindow::refreshToolsMenuIcons(bool isDark)
+{
+    const QColor iconColor = isDark ? QColor(QStringLiteral("#F3F5EE")) : QColor(QStringLiteral("#11130C"));
+    if (m_toolsBtn != nullptr) {
+        m_toolsBtn->setIcon(UiIcons::icon(UiIcons::Kind::Settings, iconColor, 15));
+    }
+    for (const auto &entry : m_toolsActions) {
+        if (entry.first != nullptr) {
+            entry.first->setIcon(UiIcons::icon(entry.second, iconColor, 15));
+        }
+    }
 }
 
 void MainWindow::setupSystemTray()
@@ -832,5 +867,6 @@ void MainWindow::updateThemeChrome(ThemeMode mode)
     if (m_mediaPlayer != nullptr) {
         m_mediaPlayer->setDarkTheme(isDark);
     }
+    refreshToolsMenuIcons(isDark);
     update();
 }

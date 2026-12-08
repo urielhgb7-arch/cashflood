@@ -8,8 +8,12 @@
 #define CASHFLOOD_VIEWS_MAINWINDOW_H
 
 #include "models/Enums.h"
+#include "views/UiIcons.h"
 
+#include <QAction>
+#include <QList>
 #include <QMainWindow>
+#include <QPair>
 
 class AppContext;
 class FloatingThemeButton;
@@ -40,6 +44,7 @@ public slots:
     void navigateToPage(int index);
     void openSimulator();
     void openCommandPalette();
+    void openExportCenter();
     void togglePrivacyMode();
     void toggleMediaDock();
 
@@ -61,6 +66,7 @@ private slots:
 private:
     void setupLayout();
     void setupToolsMenu(QPushButton *toolsBtn);
+    void refreshToolsMenuIcons(bool isDark);
     void setupSystemTray();
     void checkStartupInsights();
     void positionOverlays();
@@ -71,6 +77,8 @@ private:
     QLabel *m_routeTitle = nullptr;
     QLabel *m_balancePill = nullptr;
     QPushButton *m_privacyBtn = nullptr;
+    QPushButton *m_toolsBtn = nullptr;
+    QList<QPair<QAction *, UiIcons::Kind>> m_toolsActions;
     MediaPlayerWidget *m_mediaPlayer = nullptr;
     VideoPipOverlay *m_videoPip = nullptr;
     FloatingThemeButton *m_floatingThemeBtn = nullptr;

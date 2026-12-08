@@ -343,6 +343,21 @@ QIcon UiIcons::icon(Kind kind, const QColor &color, int size)
         p.drawLine(QPointF(10.5, 11.5), QPointF(13.5, 13.5));
         p.drawLine(QPointF(13.5, 13.5), QPointF(17.5, 8.5));
         break;
+    case Kind::Document: {
+        QPainterPath doc;
+        doc.moveTo(6.0, 3.5);
+        doc.lineTo(14.5, 3.5);
+        doc.lineTo(18.5, 7.5);
+        doc.lineTo(18.5, 20.5);
+        doc.lineTo(6.0, 20.5);
+        doc.closeSubpath();
+        p.drawPath(doc);
+        p.drawLine(QPointF(14.5, 3.5), QPointF(14.5, 7.5));
+        p.drawLine(QPointF(14.5, 7.5), QPointF(18.5, 7.5));
+        p.drawLine(QPointF(8.8, 12.0), QPointF(15.6, 12.0));
+        p.drawLine(QPointF(8.8, 15.8), QPointF(13.8, 15.8));
+        break;
+    }
     }
 
     return QIcon(pix);

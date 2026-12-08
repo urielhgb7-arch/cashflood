@@ -58,7 +58,8 @@ public:
         Lock,
         Search,
         Calendar,
-        Simulator
+        Simulator,
+        Document
     };
 
     static QIcon icon(Kind kind, const QColor &color, int size = 20);

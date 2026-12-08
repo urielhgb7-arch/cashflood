@@ -282,12 +282,24 @@ void MacDockWidget::paintEvent(QPaintEvent *event)
         it.hitRect = iconRect.adjusted(-3, -6, 3, 6);
 
         const bool isActive = (it.pageIndex >= 0 && it.pageIndex == m_activePage);
-        p.setBrush(isActive ? activeBg : iconCardBg);
-        p.setPen(QPen(isActive ? activeBg.darker(115) : iconCardBorder, 1.0));
+        const bool isExport = (!isActive && it.utilityKey == QStringLiteral("export"));
+        const QColor cardFill = isActive
+                                    ? activeBg
+                                    : (isExport
+                                           ? (dark ? QColor(34, 41, 16) : QColor(QStringLiteral("#F1F9C2")))
+                                           : iconCardBg);
+        const QColor cardBorder = isActive
+                                      ? activeBg.darker(115)
+                                      : (isExport ? activeBg : iconCardBorder);
+        const QColor glyphColor = isActive
+                                      ? activeFg
+                                      : (isExport ? (dark ? activeBg : QColor(QStringLiteral("#11130C"))) : iconFg);
+        p.setBrush(cardFill);
+        p.setPen(QPen(cardBorder, isExport ? 1.3 : 1.0));
         p.drawRoundedRect(iconRect, 11.0 * it.currentScale, 11.0 * it.currentScale);
 
         const int glyphPx = qRound(20.0 * it.currentScale);
-        const QIcon ico = UiIcons::icon(it.icon, isActive ? activeFg : iconFg, glyphPx);
+        const QIcon ico = UiIcons::icon(it.icon, glyphColor, glyphPx);
         const QPixmap pix = ico.pixmap(glyphPx, glyphPx);
         p.drawPixmap(QRectF(iconRect.center().x() - glyphPx / 2.0,
                             iconRect.center().y() - glyphPx / 2.0,

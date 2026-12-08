@@ -75,6 +75,11 @@ QLabel#balancePill {
     font-weight: 700;
 }
 
+QPushButton#toolsBtn {
+    padding: 0px 14px;
+    font-weight: 600;
+}
+
 QPushButton#toolsBtn::menu-indicator {
     image: none;
     width: 0px;
@@ -525,8 +530,17 @@ QComboBox QAbstractItemView {
     background-color: #FFFFFF;
     color: #11130C;
     border: 1px solid #DCDED3;
+    border-radius: 10px;
+    padding: 4px;
+    outline: none;
     selection-background-color: #EDF8A8;
     selection-color: #11130C;
+}
+
+QComboBox QAbstractItemView::item {
+    min-height: 28px;
+    padding: 5px 12px;
+    border-radius: 6px;
 }
 
 /* --- Progression --- */
@@ -555,18 +569,32 @@ QMenuBar {
 QMenuBar::item:selected, QMenu::item:selected {
     background-color: #EDF8A8;
     color: #11130C;
+    border-left: 3px solid #11130C;
 }
 
 QMenu {
     background-color: #FFFFFF;
     color: #11130C;
     border: 1px solid #DCDED3;
-    padding: 4px;
+    border-radius: 12px;
+    padding: 6px;
 }
 
 QMenu::item {
-    padding: 7px 24px 7px 14px;
-    border-radius: 6px;
+    padding: 8px 26px 8px 12px;
+    border-radius: 8px;
+    border-left: 3px solid transparent;
+}
+
+QMenu::icon {
+    padding-left: 6px;
+    padding-right: 4px;
+}
+
+QMenu::separator {
+    height: 1px;
+    background-color: #E5E6DD;
+    margin: 5px 10px;
 }
 
 QStatusBar {
