@@ -27,6 +27,7 @@
 #include "views/RecurringView.h"
 #include "views/ReportDialog.h"
 #include "views/SettingsDialog.h"
+#include "views/SimulatorWindow.h"
 #include "views/StockView.h"
 #include "views/TagManagerDialog.h"
 #include "views/ThemeManager.h"
@@ -137,8 +138,8 @@ MainWindow::MainWindow(AppContext &context, QWidget *parent)
 {
     setWindowTitle(AppInfo::displayName());
     setWindowIcon(QIcon(QStringLiteral(":/icons/app_icon.png")));
-    resize(1320, 820);
-    setMinimumSize(1020, 640);
+    resize(1360, 840);
+    setMinimumSize(1100, 660);
 
     // Application immédiate du thème persisté (clair ou sombre)
     const ThemeMode initialMode = m_context.settings().themeMode();
@@ -172,12 +173,30 @@ MainWindow::MainWindow(AppContext &context, QWidget *parent)
     QTimer::singleShot(1800, this, &MainWindow::checkStartupInsights);
 }
 
+MainWindow::~MainWindow()
+{
+    if (m_videoPip != nullptr && m_videoPip->parent() == nullptr) {
+        delete m_videoPip;
+        m_videoPip = nullptr;
+    }
+}
+
 void MainWindow::navigateToPage(int index)
 {
     if (QAbstractButton *btn = m_navGroup->button(index)) {
         btn->setChecked(true);
         m_stack->setCurrentIndex(index);
     }
+}
+
+void MainWindow::openSimulator()
+{
+    if (m_simulatorWindow == nullptr) {
+        m_simulatorWindow = new SimulatorWindow(m_context, this);
+    }
+    m_simulatorWindow->show();
+    m_simulatorWindow->raise();
+    m_simulatorWindow->activateWindow();
 }
 
 void MainWindow::resizeEvent(QResizeEvent *event)
@@ -193,20 +212,19 @@ void MainWindow::setupLayout()
     rootLayout->setContentsMargins(0, 0, 0, 0);
     rootLayout->setSpacing(0);
 
-    // --- Barre horizontale supérieure organisée en 3 zones (Marque | Navigation | Actions) ---
+    // Barre superieure agrandie et aeree
     auto *topBar = new QFrame(central);
     topBar->setObjectName(QStringLiteral("topBar"));
-    topBar->setFixedHeight(60);
+    topBar->setFixedHeight(70);
 
     auto *barLayout = new QHBoxLayout(topBar);
-    barLayout->setContentsMargins(14, 8, 14, 8);
-    barLayout->setSpacing(8);
+    barLayout->setContentsMargins(16, 10, 16, 10);
+    barLayout->setSpacing(10);
 
-    // Zone 1 : Marque
     auto *logoLabel = new QLabel(topBar);
     logoLabel->setPixmap(QPixmap(QStringLiteral(":/icons/app_icon.png"))
-                             .scaled(26, 26, Qt::KeepAspectRatio, Qt::SmoothTransformation));
-    logoLabel->setFixedSize(26, 26);
+                             .scaled(30, 30, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+    logoLabel->setFixedSize(30, 30);
     logoLabel->setStyleSheet(QStringLiteral("background: transparent;"));
 
     auto *brandTitle = new QLabel(AppInfo::displayName(), topBar);
@@ -217,12 +235,11 @@ void MainWindow::setupLayout()
     barLayout->addWidget(brandTitle);
     barLayout->addStretch(1);
 
-    // Zone 2 : Capsule de navigation segmentée (sans troncature)
     auto *navCapsule = new QFrame(topBar);
     navCapsule->setObjectName(QStringLiteral("navCapsule"));
     auto *navLayout = new QHBoxLayout(navCapsule);
-    navLayout->setContentsMargins(4, 3, 4, 3);
-    navLayout->setSpacing(1);
+    navLayout->setContentsMargins(6, 5, 6, 5);
+    navLayout->setSpacing(4);
 
     m_navGroup = new QButtonGroup(this);
     m_navGroup->setExclusive(true);
@@ -245,16 +262,16 @@ void MainWindow::setupLayout()
         QStringLiteral("Catégories"),
         QStringLiteral("Budgets"),
         QStringLiteral("Transactions récurrentes"),
-        QStringLiteral("Dettes & Créances"),
-        QStringLiteral("Graphiques & Statistiques"),
-        QStringLiteral("Marchés boursiers & BRVM")
+        QStringLiteral("Dettes et Créances"),
+        QStringLiteral("Graphiques et Statistiques"),
+        QStringLiteral("Marchés boursiers et BRVM")
     };
 
     for (int i = 0; i < labels.size(); ++i) {
         auto *tab = new QPushButton(labels.at(i), navCapsule);
         tab->setCheckable(true);
         tab->setProperty("navTab", true);
-        tab->setIconSize(QSize(14, 14));
+        tab->setIconSize(QSize(15, 15));
         tab->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Fixed);
         tab->setCursor(Qt::PointingHandCursor);
         tab->setToolTip(tooltips.at(i));
@@ -268,7 +285,6 @@ void MainWindow::setupLayout()
     barLayout->addWidget(navCapsule);
     barLayout->addStretch(1);
 
-    // Zone 3 : Solde + Actions rapides
     m_balancePill = new QLabel(QStringLiteral("0 XOF"), topBar);
     m_balancePill->setObjectName(QStringLiteral("balancePill"));
     m_balancePill->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Fixed);
@@ -278,24 +294,29 @@ void MainWindow::setupLayout()
     quickAddBtn->setProperty("primary", true);
     quickAddBtn->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Fixed);
     quickAddBtn->setCursor(Qt::PointingHandCursor);
-    quickAddBtn->setToolTip(QStringLiteral("Nouvelle transaction"));
+    quickAddBtn->setToolTip(QStringLiteral("Ajouter une transaction"));
 
     auto *toolsBtn = new QPushButton(QStringLiteral("Outils ▾"), topBar);
     toolsBtn->setObjectName(QStringLiteral("toolsBtn"));
     toolsBtn->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Fixed);
     toolsBtn->setCursor(Qt::PointingHandCursor);
+    toolsBtn->setToolTip(QStringLiteral("Simulateur, PDF, import/export et paramètres"));
     setupToolsMenu(toolsBtn);
 
     barLayout->addWidget(m_balancePill);
     barLayout->addWidget(quickAddBtn);
     barLayout->addWidget(toolsBtn);
+    // Espace reserve en haut a droite pour le bouton flottant lune/soleil
+    barLayout->addSpacing(58);
 
-    // --- Pile de vues principales ---
     m_stack = new QStackedWidget(central);
     auto *dashboard = new DashboardView(m_context, m_stack);
     connect(dashboard, &DashboardView::requestAddTransaction, this, &MainWindow::onQuickAddTransaction);
     connect(dashboard, &DashboardView::requestOpenAccounts, this, [this]() { navigateToPage(2); });
     connect(dashboard, &DashboardView::requestLoadDemo, this, &MainWindow::onLoadDemoRequested);
+
+    auto *stockView = new StockView(m_context, m_stack);
+    connect(stockView, &StockView::openSimulatorRequested, this, &MainWindow::openSimulator);
 
     m_stack->addWidget(dashboard);
     m_stack->addWidget(new TransactionView(m_context, m_stack));
@@ -305,7 +326,7 @@ void MainWindow::setupLayout()
     m_stack->addWidget(new RecurringView(m_context, m_stack));
     m_stack->addWidget(new DebtView(m_context, m_stack));
     m_stack->addWidget(new ChartsView(m_context, m_stack));
-    m_stack->addWidget(new StockView(m_context, m_stack));
+    m_stack->addWidget(stockView);
 
     // --- Barre lecteur audio/vidéo Windows Media en bas + Vidéo PiP en coin ---
     m_videoPip = new VideoPipOverlay(this);
@@ -331,6 +352,10 @@ void MainWindow::setupLayout()
 void MainWindow::setupToolsMenu(QPushButton *toolsBtn)
 {
     auto *menu = new QMenu(toolsBtn);
+
+    QAction *simAct = menu->addAction(QStringLiteral("Simulateur Trading et Paiement..."));
+    connect(simAct, &QAction::triggered, this, &MainWindow::openSimulator);
+    menu->addSeparator();
 
     QAction *importExportAct = menu->addAction(QStringLiteral("Importer / Exporter (CSV, JSON)..."));
     connect(importExportAct, &QAction::triggered, this, [this]() {
@@ -383,7 +408,7 @@ void MainWindow::setupToolsMenu(QPushButton *toolsBtn)
         QMessageBox::about(
             this,
             QStringLiteral("À propos de %1").arg(AppInfo::displayName()),
-            QStringLiteral("<b>%1</b> v%2<br/>Gestion financière personnelle en C++/Qt (SQLite).<br/>Épreuve pratique Qt — Groupe 08.")
+            QStringLiteral("<b>%1</b> v%2<br/>Gestion financière personnelle en C++/Qt (SQLite).<br/>Épreuve pratique Qt - Groupe 08.")
                 .arg(AppInfo::displayName(), AppInfo::version()));
     });
 
@@ -470,17 +495,16 @@ void MainWindow::checkStartupInsights()
 
 void MainWindow::positionFloatingButton()
 {
-    if (m_floatingThemeBtn == nullptr) {
-        return;
+    if (m_floatingThemeBtn != nullptr) {
+        // Place le bouton lune/soleil dans son emplacement en haut a droite (sans masquer le contenu)
+        m_floatingThemeBtn->move(width() - m_floatingThemeBtn->width() - 12,
+                                 (70 - m_floatingThemeBtn->height()) / 2);
+        m_floatingThemeBtn->raise();
     }
-    const int margin = 18;
-    const int mediaOffset = (m_mediaPlayer != nullptr && m_mediaPlayer->isVisible())
-                                ? m_mediaPlayer->height()
-                                : 0;
-    m_floatingThemeBtn->move(width() - m_floatingThemeBtn->width() - margin,
-                             height() - m_floatingThemeBtn->height() - margin - mediaOffset);
-    m_floatingThemeBtn->raise();
     if (m_videoPip != nullptr) {
+        const int mediaOffset = (m_mediaPlayer != nullptr && m_mediaPlayer->isVisible())
+                                    ? m_mediaPlayer->height()
+                                    : 0;
         m_videoPip->setBottomReservedHeight(mediaOffset + 14);
         if (m_videoPip->isVisible()) {
             m_videoPip->raise();
@@ -536,7 +560,7 @@ void MainWindow::showBudgetAlert(int budgetId)
         return;
     }
 
-    const QString msg = QStringLiteral("Budget « %1 » dépassé (%2 / %3) !")
+    const QString msg = QStringLiteral("Budget '%1' dépassé (%2 / %3) !")
                             .arg(st.budget.name,
                                  AppInfo::formatAmount(st.spent),
                                  AppInfo::formatAmount(st.budget.limitAmount));

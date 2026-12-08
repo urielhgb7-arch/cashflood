@@ -40,8 +40,11 @@
 #include <QPainter>
 #include <QPen>
 #include <QPushButton>
+#include <QShowEvent>
 #include <QStyle>
 #include <QTableView>
+#include <QTime>
+#include <QTimer>
 #include <QVBoxLayout>
 #include <QVariant>
 #include <functional>
@@ -227,7 +230,7 @@ StockView::StockView(AppContext &context, QWidget *parent)
     auto *headerRow = new QHBoxLayout();
     auto *titleCol = new QVBoxLayout();
     titleCol->setSpacing(2);
-    auto *title = new QLabel(QStringLiteral("Marchés & Bourse (BRVM · Monde)"), this);
+    auto *title = new QLabel(QStringLiteral("Marchés & Bourse (BRVM, Monde)"), this);
     title->setProperty("pageTitle", true);
     auto *subtitle = new QLabel(
         QStringLiteral("Glissez un actif du catalogue vers vos valeurs suivies ou directement sur le graphique."),
@@ -238,14 +241,20 @@ StockView::StockView(AppContext &context, QWidget *parent)
 
     m_symbolEdit = new QLineEdit(this);
     m_symbolEdit->setPlaceholderText(QStringLiteral("Symbole libre (TSLA, SNTS.BRVM, BTC-USD)..."));
-    m_symbolEdit->setFixedWidth(255);
+    m_symbolEdit->setFixedWidth(235);
     auto *addBtn = new QPushButton(QStringLiteral("Suivre"), this);
     addBtn->setProperty("primary", true);
     addBtn->setCursor(Qt::PointingHandCursor);
+    addBtn->setToolTip(QStringLiteral("Ajouter ce symbole a vos valeurs suivies"));
+
+    auto *simBtn = new QPushButton(QStringLiteral("Simulateur Trading"), this);
+    simBtn->setCursor(Qt::PointingHandCursor);
+    simBtn->setToolTip(QStringLiteral("Ouvrir la fenetre de simulation d'achat, vente et paiement"));
 
     headerRow->addLayout(titleCol, 1);
     headerRow->addWidget(m_symbolEdit);
     headerRow->addWidget(addBtn);
+    headerRow->addWidget(simBtn);
 
     auto *body = new QHBoxLayout();
     body->setSpacing(14);
@@ -295,13 +304,15 @@ StockView::StockView(AppContext &context, QWidget *parent)
 
     m_marketFilterCombo = new QComboBox(catalogCard);
     m_marketFilterCombo->addItem(QStringLiteral("Tous les marchés"), QString());
-    m_marketFilterCombo->addItem(QStringLiteral("BRVM (UEMOA · XOF)"), QStringLiteral("BRVM"));
+    m_marketFilterCombo->addItem(QStringLiteral("BRVM (UEMOA - XOF)"), QStringLiteral("BRVM"));
     m_marketFilterCombo->addItem(QStringLiteral("Actions US (USD)"), QStringLiteral("US"));
     m_marketFilterCombo->addItem(QStringLiteral("Actions Europe (EUR)"), QStringLiteral("Europe"));
     m_marketFilterCombo->addItem(QStringLiteral("Crypto & Indices"), QStringLiteral("Crypto & Indices"));
 
     m_catalogList = new MarketCatalogList(catalogCard);
     m_catalogList->setStyleSheet(QStringLiteral("border: none; background: transparent;"));
+    m_catalogList->setMouseTracking(true);
+    m_catalogList->viewport()->setMouseTracking(true);
     m_catalogList->setCursor(Qt::OpenHandCursor);
 
     catLay->addWidget(catLabel);
@@ -312,7 +323,7 @@ StockView::StockView(AppContext &context, QWidget *parent)
     leftColumn->addWidget(watchCard);
     leftColumn->addWidget(catalogCard, 1);
 
-    // --- Colonne droite : Devise + Look + Chronologie + Graphique ---
+    // Colonne droite : Devise, Style, Chronologie, Graphique
     auto *rightPane = new QVBoxLayout();
     rightPane->setSpacing(10);
 
@@ -325,10 +336,10 @@ StockView::StockView(AppContext &context, QWidget *parent)
     auto *topBar = new QHBoxLayout();
     topBar->setSpacing(8);
 
-    m_symbolHeaderLabel = new QLabel(QStringLiteral("—"), chartCard);
+    m_symbolHeaderLabel = new QLabel(QStringLiteral("-"), chartCard);
     m_symbolHeaderLabel->setStyleSheet(QStringLiteral("font-size: 20px; font-weight: 700; background: transparent;"));
 
-    m_priceLabel = new QLabel(QStringLiteral("—"), chartCard);
+    m_priceLabel = new QLabel(QStringLiteral("-"), chartCard);
     m_priceLabel->setStyleSheet(QStringLiteral("font-size: 20px; font-weight: 700; background: transparent;"));
 
     m_changePill = new QLabel(QStringLiteral("0.00 %"), chartCard);
@@ -364,6 +375,14 @@ StockView::StockView(AppContext &context, QWidget *parent)
 
     auto *refreshBtn = new QPushButton(QStringLiteral("Actualiser"), chartCard);
     refreshBtn->setCursor(Qt::PointingHandCursor);
+    refreshBtn->setToolTip(QStringLiteral("Forcer un rechargement immediat des cours"));
+
+    m_liveBtn = new QPushButton(QStringLiteral("Live auto"), chartCard);
+    m_liveBtn->setCheckable(true);
+    m_liveBtn->setChecked(true);
+    m_liveBtn->setProperty("segment", true);
+    m_liveBtn->setCursor(Qt::PointingHandCursor);
+    m_liveBtn->setToolTip(QStringLiteral("Actualisation automatique toutes les 8 secondes"));
 
     topBar->addWidget(m_symbolHeaderLabel);
     topBar->addWidget(m_priceLabel);
@@ -373,6 +392,7 @@ StockView::StockView(AppContext &context, QWidget *parent)
     topBar->addWidget(m_currencyCombo);
     topBar->addWidget(lineBtn);
     topBar->addWidget(candleBtn);
+    topBar->addWidget(m_liveBtn);
     topBar->addWidget(refreshBtn);
 
     // 8 horizons chronologiques
@@ -436,6 +456,9 @@ StockView::StockView(AppContext &context, QWidget *parent)
     m_table->setModel(m_quoteModel);
     m_table->setAlternatingRowColors(true);
     m_table->setShowGrid(false);
+    m_table->setMouseTracking(true);
+    m_table->viewport()->setMouseTracking(true);
+    m_table->setCursor(Qt::PointingHandCursor);
     m_table->verticalHeader()->setVisible(false);
     m_table->verticalHeader()->setDefaultSectionSize(32);
     m_table->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
@@ -452,6 +475,7 @@ StockView::StockView(AppContext &context, QWidget *parent)
     layout->addLayout(body, 1);
 
     connect(addBtn, &QPushButton::clicked, this, &StockView::onAddSymbol);
+    connect(simBtn, &QPushButton::clicked, this, &StockView::openSimulatorRequested);
     connect(m_symbolEdit, &QLineEdit::returnPressed, this, &StockView::onAddSymbol);
     connect(removeBtn, &QPushButton::clicked, this, &StockView::onRemoveSymbol);
     connect(refreshBtn, &QPushButton::clicked, this, &StockView::onRefreshSelected);
@@ -492,20 +516,29 @@ StockView::StockView(AppContext &context, QWidget *parent)
         if (sym.isEmpty()) {
             return;
         }
-        if (m_context.stocks().quotes(sym, m_timeframe).isEmpty()) {
-            m_statusLabel->setText(QStringLiteral("Chargement de %1...").arg(sym));
-            m_context.stocks().refresh(sym, m_timeframe);
-        } else {
+        if (!m_context.stocks().quotes(sym, m_timeframe).isEmpty()) {
             displaySymbolQuotes(sym);
         }
+        m_statusLabel->setText(QStringLiteral("Actualisation en direct de %1...").arg(sym));
+        m_context.stocks().refresh(sym, m_timeframe);
     });
 
     connect(m_symbolsList, &QListWidget::currentTextChanged, this, [this](const QString &sym) {
         if (!sym.isEmpty()) {
             displaySymbolQuotes(sym);
-            if (m_context.stocks().quotes(sym, m_timeframe).isEmpty()) {
-                m_context.stocks().refresh(sym, m_timeframe);
-            }
+            m_context.stocks().refresh(sym, m_timeframe);
+        }
+    });
+
+    m_liveTimer = new QTimer(this);
+    m_liveTimer->setInterval(8000);
+    connect(m_liveTimer, &QTimer::timeout, this, &StockView::onLiveTick);
+    connect(m_liveBtn, &QPushButton::toggled, this, [this](bool enabled) {
+        if (enabled) {
+            m_liveTimer->start();
+            onLiveTick();
+        } else {
+            m_liveTimer->stop();
         }
     });
 
@@ -527,6 +560,28 @@ StockView::StockView(AppContext &context, QWidget *parent)
     populateMarketCatalog();
     reloadSymbolsList();
     m_context.stocks().refreshFxRates();
+    m_liveTimer->start();
+}
+
+void StockView::showEvent(QShowEvent *event)
+{
+    QWidget::showEvent(event);
+    onLiveTick();
+}
+
+void StockView::onLiveTick()
+{
+    if (!isVisible() || !m_liveBtn->isChecked()) {
+        return;
+    }
+    const QString sym = currentSymbol();
+    if (!sym.isEmpty()) {
+        m_context.stocks().refresh(sym, m_timeframe);
+    }
+    ++m_liveTickCount;
+    if (m_liveTickCount % 4 == 0) {
+        m_context.stocks().refreshFxRates();
+    }
 }
 
 void StockView::followAndSelectSymbol(const QString &symbol)
@@ -629,10 +684,10 @@ void StockView::populateMarketCatalog()
         }
 
         auto *item = new QListWidgetItem(
-            QStringLiteral("%1 · %2 (%3)").arg(asset.symbol, asset.name, asset.currency),
+            QStringLiteral("%1 - %2 (%3)").arg(asset.symbol, asset.name, asset.currency),
             m_catalogList);
         item->setData(Qt::UserRole, asset.symbol);
-        item->setToolTip(QStringLiteral("Glissez vers « Mes valeurs suivies » ou double-cliquez pour suivre"));
+        item->setToolTip(QStringLiteral("Glissez vers 'Mes valeurs suivies' ou double-cliquez pour suivre"));
     }
 }
 
@@ -672,8 +727,8 @@ void StockView::updateQuoteHeader(const QString &symbol, const QList<StockQuote>
     const int decimals = (cur == QStringLiteral("XOF")) ? 0 : 2;
 
     if (list.isEmpty()) {
-        m_priceLabel->setText(QStringLiteral("—"));
-        m_changePill->setText(QStringLiteral("—"));
+        m_priceLabel->setText(QStringLiteral("-"));
+        m_changePill->setText(QStringLiteral("-"));
         m_changePill->setProperty("badge", QStringLiteral("neutral"));
         m_changePill->style()->unpolish(m_changePill);
         m_changePill->style()->polish(m_changePill);
@@ -692,11 +747,12 @@ void StockView::updateQuoteHeader(const QString &symbol, const QList<StockQuote>
     m_changePill->style()->polish(m_changePill);
 
     m_statusLabel->setText(
-        QStringLiteral("%1 points · Devise : %2 · Dernière séance : %3 (%4 %2)")
+        QStringLiteral("%1 points | Devise : %2 | Seance : %3 (%4 %2) | Maj : %5")
             .arg(list.size())
             .arg(cur)
             .arg(formatAxisLabel(list.last()))
-            .arg(QString::number(lastClose, 'f', decimals)));
+            .arg(QString::number(lastClose, 'f', decimals))
+            .arg(QTime::currentTime().toString(QStringLiteral("HH:mm:ss"))));
 }
 
 void StockView::renderLineChart(const QList<StockQuote> &list, bool dark)
@@ -728,6 +784,24 @@ void StockView::renderLineChart(const QList<StockQuote> &list, bool dark)
         minClose = qMin(minClose, q.close);
         maxClose = qMax(maxClose, q.close);
     }
+
+    const QString cur = m_context.stocks().displayCurrency();
+    const int decimals = (cur == QStringLiteral("XOF")) ? 0 : 2;
+    connect(lineSeries, &QtCharts::QLineSeries::hovered, this,
+            [this, list, cur, decimals](const QPointF &pt, bool state) {
+                if (!state || list.isEmpty()) {
+                    return;
+                }
+                const int idx = qBound(0, qRound(pt.x()), list.size() - 1);
+                const StockQuote &q = list.at(idx);
+                m_statusLabel->setText(
+                    QStringLiteral("%1 | Cours : %2 %3 (Ouv : %4, Haut : %5, Bas : %6)")
+                        .arg(formatAxisLabel(q))
+                        .arg(QString::number(q.close, 'f', decimals), cur)
+                        .arg(QString::number(q.open, 'f', decimals))
+                        .arg(QString::number(q.high, 'f', decimals))
+                        .arg(QString::number(q.low, 'f', decimals)));
+            });
 
     auto *areaSeries = new QtCharts::QAreaSeries(lineSeries);
     areaSeries->setPen(QPen(trendCol, 2.3));
@@ -790,7 +864,7 @@ void StockView::renderCandlestickChart(const QList<StockQuote> &list, bool dark)
         connect(set, &QtCharts::QCandlestickSet::hovered, this, [this, q, timeStr, cur, decimals](bool on) {
             if (on) {
                 m_statusLabel->setText(
-                    QStringLiteral("%1 (%2)  ·  Ouv : %3  |  Haut : %4  |  Bas : %5  |  Clôt : %6")
+                    QStringLiteral("%1 (%2) | Ouv : %3 | Haut : %4 | Bas : %5 | Clot : %6")
                         .arg(timeStr, cur)
                         .arg(QString::number(q.open, 'f', decimals))
                         .arg(QString::number(q.high, 'f', decimals))

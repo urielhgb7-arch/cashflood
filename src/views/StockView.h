@@ -18,7 +18,9 @@ class QLabel;
 class QLineEdit;
 class QListWidget;
 class QPushButton;
+class QShowEvent;
 class QTableView;
+class QTimer;
 class QuoteTableModel;
 
 namespace QtCharts {
@@ -27,9 +29,8 @@ class QChartView;
 } // namespace QtCharts
 
 /**
- * @brief Permet de parcourir les produits du marché (BRVM, US, Europe, Crypto/Indices),
- *        de les glisser-déposer dans les valeurs suivies, de choisir la devise d'affichage
- *        (XOF, EUR, USD, GBP), le style (Courbe ou Bougies) et l'horizon (1h à Max).
+ * @brief Affiche les cours boursiers (BRVM, US, Europe, Crypto) avec actualisation automatique,
+ *        catalogue glisser-deposer, conversion de devises et modes Courbe ou Bougies.
  */
 class StockView : public QWidget
 {
@@ -38,10 +39,17 @@ class StockView : public QWidget
 public:
     explicit StockView(AppContext &context, QWidget *parent = nullptr);
 
+signals:
+    void openSimulatorRequested();
+
+protected:
+    void showEvent(QShowEvent *event) override;
+
 private slots:
     void onAddSymbol();
     void onRemoveSymbol();
     void onRefreshSelected();
+    void onLiveTick();
     void onCatalogFilterChanged();
     void onQuotesUpdated(const QString &symbol, StockTimeframe timeframe);
     void onRefreshFailed(const QString &symbol, StockTimeframe timeframe, const QString &message);
@@ -74,11 +82,14 @@ private:
     QComboBox *m_currencyCombo = nullptr;
     QButtonGroup *m_styleGroup = nullptr;
     QButtonGroup *m_timeframeGroup = nullptr;
+    QPushButton *m_liveBtn = nullptr;
     QPushButton *m_toggleTableBtn = nullptr;
     QuoteTableModel *m_quoteModel = nullptr;
     QTableView *m_table = nullptr;
     QtCharts::QChart *m_chart = nullptr;
     QtCharts::QChartView *m_chartView = nullptr;
+    QTimer *m_liveTimer = nullptr;
+    int m_liveTickCount = 0;
 };
 
 #endif // CASHFLOOD_VIEWS_STOCKVIEW_H

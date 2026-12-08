@@ -215,7 +215,7 @@ bool StockService::removeSymbol(const QString &symbol)
 QList<MarketAsset> StockService::marketCatalog()
 {
     return QList<MarketAsset>{
-        // BRVM (Afrique de l'Ouest — UEMOA)
+        // BRVM (Afrique de l'Ouest, UEMOA)
         {QStringLiteral("SNTS.BRVM"), QStringLiteral("Sonatel Sénégal"), QStringLiteral("BRVM"), QStringLiteral("XOF")},
         {QStringLiteral("ORAC.BRVM"), QStringLiteral("Orange Côte d'Ivoire"), QStringLiteral("BRVM"), QStringLiteral("XOF")},
         {QStringLiteral("SGBC.BRVM"), QStringLiteral("Société Générale CI"), QStringLiteral("BRVM"), QStringLiteral("XOF")},

@@ -124,22 +124,22 @@ void FloatingThemeButton::paintEvent(QPaintEvent *event)
     p.rotate(m_spinAngle);
 
     if (m_darkFactor >= 0.5) {
-        // Icône Soleil doré pour revenir en mode clair
+        // Icône Soleil pour repasser en mode clair
         const QColor sunCol(QStringLiteral("#042F2E"));
         p.setPen(QPen(sunCol, 2.0, Qt::SolidLine, Qt::RoundCap));
         p.setBrush(sunCol);
-        p.drawEllipse(QPointF(0, 0), 4.8, 4.8);
+        p.drawEllipse(QPointF(0, 0), 4.6, 4.6);
         for (int i = 0; i < 8; ++i) {
             const qreal a = i * M_PI / 4.0;
-            p.drawLine(QPointF(qCos(a) * 7.6, qSin(a) * 7.6),
-                       QPointF(qCos(a) * 10.4, qSin(a) * 10.4));
+            p.drawLine(QPointF(qCos(a) * 7.4, qSin(a) * 7.4),
+                       QPointF(qCos(a) * 10.2, qSin(a) * 10.2));
         }
     } else {
-        // Icône Lune lumineuse pour passer en mode sombre
+        // Croissant de lune centré visuellement dans le disque
         QPainterPath moon;
-        moon.addEllipse(QPointF(0, 0), 8.2, 8.2);
+        moon.addEllipse(QPointF(-0.5, 0.0), 8.2, 8.2);
         QPainterPath cutout;
-        cutout.addEllipse(QPointF(4.2, -3.2), 6.8, 6.8);
+        cutout.addEllipse(QPointF(4.2, -3.4), 6.6, 6.6);
         moon = moon.subtracted(cutout);
         p.setPen(Qt::NoPen);
         p.setBrush(QColor(QStringLiteral("#F8FAFC")));

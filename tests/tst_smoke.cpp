@@ -69,7 +69,7 @@ private slots:
 
     /**
      * @brief Vérifie que le schéma 001_init.sql s'exécute sans erreur sur une base SQLite en mémoire
-     *        et que la catégorie par défaut « Non catégorisé » est bien insérée.
+     *        et que la catégorie par défaut 'Non catégorisé' est bien insérée.
      */
     void testInitialSchemaOnInMemorySqlite()
     {

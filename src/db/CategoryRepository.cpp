@@ -86,7 +86,7 @@ bool CategoryRepository::remove(int id)
     m_lastError.clear();
     const int defId = defaultCategoryId();
     if (id == defId) {
-        m_lastError = QStringLiteral("La catégorie par défaut « Non catégorisé » ne peut pas être supprimée.");
+        m_lastError = QStringLiteral("La catégorie par défaut 'Non catégorisé' ne peut pas être supprimée.");
         return false;
     }
 
@@ -96,7 +96,7 @@ bool CategoryRepository::remove(int id)
         return false;
     }
 
-    // Réaffectation des transactions vers « Non catégorisé » avant suppression (contrainte RESTRICT)
+    // Réaffectation des transactions vers 'Non catégorisé' avant suppression (contrainte RESTRICT)
     QSqlQuery reassignTx(db);
     reassignTx.prepare(QStringLiteral(
         "UPDATE transactions SET category_id = :defaultId WHERE category_id = :id"));

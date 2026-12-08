@@ -227,13 +227,17 @@ AccountView::AccountView(AppContext &context, QWidget *parent)
 
     m_editBtn = new QPushButton(QStringLiteral("Modifier"), this);
     m_editBtn->setCursor(Qt::PointingHandCursor);
+    m_editBtn->setToolTip(QStringLiteral("Modifier le compte selectionne"));
     m_deleteBtn = new QPushButton(QStringLiteral("Supprimer"), this);
     m_deleteBtn->setProperty("danger", true);
     m_deleteBtn->setCursor(Qt::PointingHandCursor);
+    m_deleteBtn->setToolTip(QStringLiteral("Supprimer le compte selectionne"));
     m_upBtn = new QPushButton(QStringLiteral("Monter"), this);
     m_upBtn->setCursor(Qt::PointingHandCursor);
+    m_upBtn->setToolTip(QStringLiteral("Monter ce compte dans la liste"));
     m_downBtn = new QPushButton(QStringLiteral("Descendre"), this);
     m_downBtn->setCursor(Qt::PointingHandCursor);
+    m_downBtn->setToolTip(QStringLiteral("Descendre ce compte dans la liste"));
 
     auto *hint = new QLabel(QStringLiteral("Glissez-déposez une carte ou utilisez Monter / Descendre."), this);
     hint->setProperty("muted", true);
@@ -274,6 +278,8 @@ AccountView::AccountView(AppContext &context, QWidget *parent)
     m_listView->setModel(m_model);
     m_listView->setItemDelegate(new AccountCardDelegate(*m_model, m_context.settings(), m_listView));
     m_listView->setMouseTracking(true);
+    m_listView->viewport()->setMouseTracking(true);
+    m_listView->setCursor(Qt::PointingHandCursor);
     m_listView->setDragEnabled(true);
     m_listView->setAcceptDrops(true);
     m_listView->setDropIndicatorShown(true);
@@ -347,7 +353,7 @@ void AccountView::onDelete()
     const auto confirm = QMessageBox::question(
         this,
         QStringLiteral("Supprimer le compte"),
-        QStringLiteral("Voulez-vous supprimer le compte « %1 » ?").arg(acc.name));
+        QStringLiteral("Voulez-vous supprimer le compte '%1' ?").arg(acc.name));
     if (confirm != QMessageBox::Yes) {
         return;
     }
@@ -360,7 +366,7 @@ void AccountView::onDelete()
     const auto cascadeReply = QMessageBox::warning(
         this,
         QStringLiteral("Transactions liées"),
-        QStringLiteral("%1\n\nSupprimer quand même « %2 » et toutes ses transactions ?")
+        QStringLiteral("%1\n\nSupprimer quand même '%2' et toutes ses transactions ?")
             .arg(m_context.accounts().lastError(), acc.name),
         QMessageBox::Yes | QMessageBox::No,
         QMessageBox::No);
@@ -401,7 +407,7 @@ void AccountView::updateSummaryAndButtons()
 {
     const int count = m_model->rowCount();
     m_totalLabel->setText(AppInfo::formatAmount(m_context.accounts().totalBalance()));
-    m_countLabel->setText(QStringLiteral("%1 compte(s) configuré(s) · Double-cliquez sur une carte pour modifier").arg(count));
+    m_countLabel->setText(QStringLiteral("%1 compte(s) configuré(s) - Double-cliquez sur une carte pour modifier").arg(count));
 
     const bool empty = (count == 0);
     m_emptyState->setVisible(empty);

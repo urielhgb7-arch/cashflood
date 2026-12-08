@@ -198,7 +198,7 @@ void DashboardView::refresh()
 {
     const QDate today = QDate::currentDate();
     const QLocale fr(QLocale::French);
-    m_subtitleLabel->setText(QStringLiteral("Synthèse financière · %1 %2")
+    m_subtitleLabel->setText(QStringLiteral("Synthèse financière - %1 %2")
                                  .arg(fr.monthName(today.month()))
                                  .arg(today.year()));
 
@@ -234,7 +234,7 @@ void DashboardView::refresh()
         m_alertsLabel->setVisible(false);
     } else {
         m_alertsLabel->setVisible(true);
-        m_alertsLabel->setText(QStringLiteral("Alertes budgets : ") + alerts.join(QStringLiteral("  ·  ")));
+        m_alertsLabel->setText(QStringLiteral("Alertes budgets : ") + alerts.join(QStringLiteral("  |  ")));
         m_alertsLabel->setProperty("alertState", QStringLiteral("warn"));
         m_alertsLabel->style()->unpolish(m_alertsLabel);
         m_alertsLabel->style()->polish(m_alertsLabel);

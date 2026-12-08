@@ -473,7 +473,7 @@ MediaPlayerWidget::MediaPlayerWidget(QWidget *parent)
     m_titleLabel->setMaximumWidth(185);
 
     m_subtitleLabel = new QLabel(
-        QStringLiteral("%1 · Prêt").arg(m_stations.first().relay), dock);
+        QStringLiteral("%1 - Pret").arg(m_stations.first().relay), dock);
     m_subtitleLabel->setObjectName(QStringLiteral("mediaSubtitle"));
     m_subtitleLabel->setMinimumWidth(115);
     m_subtitleLabel->setMaximumWidth(185);
@@ -685,22 +685,22 @@ void MediaPlayerWidget::initDefaultStations()
 {
     m_stations = {
         {QStringLiteral("Radio France"), QStringLiteral("France Info"),
-         QStringLiteral("Actualités & Économie · En direct"),
+         QStringLiteral("Actualités & Économie (En direct)"),
          QUrl(QStringLiteral("https://icecast.radiofrance.fr/franceinfo-midfi.mp3")), false},
         {QStringLiteral("Radio France"), QStringLiteral("France Inter"),
-         QStringLiteral("Généraliste & Débats · En direct"),
+         QStringLiteral("Généraliste & Débats (En direct)"),
          QUrl(QStringLiteral("https://icecast.radiofrance.fr/franceinter-midfi.mp3")), false},
         {QStringLiteral("Radio France"), QStringLiteral("France Culture"),
-         QStringLiteral("Économie & Savoirs · En direct"),
+         QStringLiteral("Économie & Savoirs (En direct)"),
          QUrl(QStringLiteral("https://icecast.radiofrance.fr/franceculture-midfi.mp3")), false},
         {QStringLiteral("Radio France"), QStringLiteral("FIP"),
          QStringLiteral("Musique éclectique sans pub"),
          QUrl(QStringLiteral("https://icecast.radiofrance.fr/fip-midfi.mp3")), false},
         {QStringLiteral("SomaFM"), QStringLiteral("Groove Salad"),
-         QStringLiteral("Musique Focus · Ambient / Downtempo"),
+         QStringLiteral("Musique Focus (Ambient / Downtempo)"),
          QUrl(QStringLiteral("https://ice1.somafm.com/groovesalad-128-mp3")), false},
         {QStringLiteral("SomaFM"), QStringLiteral("Lush"),
-         QStringLiteral("Ambiance calme · Voix & Électro"),
+         QStringLiteral("Ambiance calme (Voix & Électro)"),
          QUrl(QStringLiteral("https://ice1.somafm.com/lush-128-mp3")), false},
         {QStringLiteral("SomaFM"), QStringLiteral("DEF CON Radio"),
          QStringLiteral("Électro & Rythme Tech"),
@@ -820,7 +820,7 @@ void MediaPlayerWidget::rebuildSourceMenu()
             sub = m_sourceMenu->addMenu(st.relay);
             relayMenus.insert(st.relay, sub);
         }
-        QAction *act = sub->addAction(QStringLiteral("%1 — %2").arg(st.title, st.subtitle));
+        QAction *act = sub->addAction(QStringLiteral("%1 (%2)").arg(st.title, st.subtitle));
         connect(act, &QAction::triggered, this, [this, i]() { playStation(i); });
     }
 
@@ -1088,7 +1088,7 @@ void MediaPlayerWidget::playStation(int index)
     m_radioMode = true;
     m_currentStation = index;
     const RadioStation &st = m_stations.at(index);
-    playMedia(st.url, st.title, QStringLiteral("%1 · %2").arg(st.relay, st.subtitle));
+    playMedia(st.url, st.title, QStringLiteral("%1 : %2").arg(st.relay, st.subtitle));
 }
 
 void MediaPlayerWidget::enqueueFiles(const QStringList &paths, bool replaceQueue)
@@ -1124,7 +1124,7 @@ void MediaPlayerWidget::playPlaylistIndex(int index)
     m_currentTrack = index;
     const MediaTrack &t = m_playlist.at(index);
     const QString counter = m_playlist.size() > 1
-                                ? QStringLiteral("Piste %1/%2 · %3").arg(index + 1).arg(m_playlist.size()).arg(t.subtitle)
+                                ? QStringLiteral("Piste %1/%2 (%3)").arg(index + 1).arg(m_playlist.size()).arg(t.subtitle)
                                 : t.subtitle;
     playMedia(t.url, t.title, counter);
 }

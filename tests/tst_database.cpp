@@ -125,7 +125,7 @@ private slots:
         tx.description = QStringLiteral("Déjeuner");
         QVERIFY(txRepo.insert(tx));
 
-        // La suppression de la catégorie déplace la transaction vers « Non catégorisé »
+        // La suppression de la catégorie déplace la transaction vers 'Non catégorisé'
         QVERIFY2(catRepo.remove(food.id), qPrintable(catRepo.lastError()));
         Transaction reloaded;
         QVERIFY(txRepo.findById(tx.id, reloaded));

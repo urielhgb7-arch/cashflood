@@ -57,7 +57,7 @@ public:
 
     /**
      * @brief Vide toutes les données utilisateur (F6) tout en préservant la table settings
-     *        et la catégorie système « Non catégorisé ».
+     *        et la catégorie système 'Non catégorisé'.
      * @return true si la réinitialisation atomique réussit.
      */
     bool resetAll();

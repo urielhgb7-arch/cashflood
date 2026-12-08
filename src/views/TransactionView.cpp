@@ -46,13 +46,16 @@ TransactionView::TransactionView(AppContext &context, QWidget *parent)
 
     m_editBtn = new QPushButton(QStringLiteral("Modifier"), this);
     m_editBtn->setCursor(Qt::PointingHandCursor);
+    m_editBtn->setToolTip(QStringLiteral("Selectionnez d'abord une transaction dans le tableau pour la modifier."));
     m_deleteBtn = new QPushButton(QStringLiteral("Supprimer"), this);
     m_deleteBtn->setProperty("danger", true);
     m_deleteBtn->setCursor(Qt::PointingHandCursor);
+    m_deleteBtn->setToolTip(QStringLiteral("Selectionnez d'abord une transaction dans le tableau pour la supprimer."));
     auto *addBtn = new QPushButton(QStringLiteral("  Nouvelle transaction"), this);
     addBtn->setProperty("primary", true);
     addBtn->setIcon(UiIcons::icon(UiIcons::Kind::Plus, QColor(Qt::white), 16));
     addBtn->setCursor(Qt::PointingHandCursor);
+    addBtn->setToolTip(QStringLiteral("Ajouter un nouveau revenu ou une depense"));
 
     headerRow->addLayout(titleCol, 1);
     headerRow->addWidget(m_editBtn);
@@ -78,6 +81,9 @@ TransactionView::TransactionView(AppContext &context, QWidget *parent)
     m_table->setAlternatingRowColors(true);
     m_table->setShowGrid(false);
     m_table->setSortingEnabled(true);
+    m_table->setMouseTracking(true);
+    m_table->viewport()->setMouseTracking(true);
+    m_table->setCursor(Qt::PointingHandCursor);
     m_table->verticalHeader()->setVisible(false);
     m_table->verticalHeader()->setDefaultSectionSize(38);
     m_table->horizontalHeader()->setStretchLastSection(false);
@@ -154,7 +160,7 @@ void TransactionView::onDelete()
     const auto answer = QMessageBox::question(
         this,
         QStringLiteral("Supprimer la transaction"),
-        QStringLiteral("Supprimer définitivement « %1 » ?").arg(current.description));
+        QStringLiteral("Supprimer définitivement '%1' ?").arg(current.description));
     if (answer != QMessageBox::Yes) {
         return;
     }

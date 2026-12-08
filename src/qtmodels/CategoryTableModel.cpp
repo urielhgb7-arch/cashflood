@@ -82,6 +82,10 @@ QVariant CategoryTableModel::data(const QModelIndex &index, int role) const
     if (role == Qt::DecorationRole && index.column() == 0) {
         return swatch(cat.color);
     }
+    if (role == Qt::ToolTipRole) {
+        return QStringLiteral("Categorie %1 (%2). Cliquez pour selectionner ou modifier.")
+            .arg(cat.name, kindLabel(cat.kind));
+    }
     if (role != Qt::DisplayRole) {
         return QVariant();
     }

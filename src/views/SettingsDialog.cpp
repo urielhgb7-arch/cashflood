@@ -43,7 +43,7 @@ SettingsDialog::SettingsDialog(AppContext &context,
     connect(testNotifBtn, &QPushButton::clicked, this, [this]() {
         m_context.settings().setDesktopNotificationsEnabled(m_desktopNotifCheck->isChecked());
         m_context.pushNotification(
-            QStringLiteral("Ca$hfl00d · Notifications actives"),
+            QStringLiteral("Ca$hfl00d : Notifications actives"),
             QStringLiteral("Vous recevrez des alertes PC après vos PDF, budgets ou dettes soldées."));
     });
 

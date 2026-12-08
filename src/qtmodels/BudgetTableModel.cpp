@@ -95,6 +95,14 @@ QVariant BudgetTableModel::data(const QModelIndex &index, int role) const
         return QBrush(QColor(QStringLiteral("#15803D")));
     }
 
+    if (role == Qt::ToolTipRole) {
+        return QStringLiteral("Budget %1 : %2 / %3 (%4%). Cliquez pour selectionner, double-cliquez pour modifier.")
+            .arg(st.budget.name,
+                 AppInfo::formatAmount(st.spent),
+                 AppInfo::formatAmount(st.budget.limitAmount),
+                 QString::number(st.percentUsed * 100.0, 'f', 0));
+    }
+
     if (role != Qt::DisplayRole) {
         return QVariant();
     }

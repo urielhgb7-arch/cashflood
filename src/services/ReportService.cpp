@@ -51,7 +51,7 @@ bool ReportService::exportMonthlyPdf(const QDate &month, const QString &path) co
                 ".warn { color: #B91C1C; font-weight: bold; }"
                 "</style></head><body>");
 
-    html += QStringLiteral("<h1>%1 — Rapport mensuel (%2)</h1>")
+    html += QStringLiteral("<h1>%1 - Rapport mensuel (%2)</h1>")
                 .arg(AppInfo::displayName(), refMonth.toString(QStringLiteral("MM/yyyy")));
     html += QStringLiteral("<p>Généré le %1</p>")
                 .arg(QDate::currentDate().toString(QStringLiteral("dd/MM/yyyy")));

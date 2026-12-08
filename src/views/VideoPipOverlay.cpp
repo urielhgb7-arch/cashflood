@@ -1,6 +1,6 @@
 /**
  * @file VideoPipOverlay.cpp
- * @brief Implémentation du lecteur vidéo flottant Picture-in-Picture (QImage + QVideoWidget).
+ * @brief Implementation du lecteur video flottant detachable hors fenetre.
  * @author Groupe 08
  */
 
@@ -19,9 +19,6 @@
 #include <QVariant>
 #include <QVideoWidget>
 
-/**
- * @brief Surface légère peignant chaque trame QImage décodée avec ratio préservé.
- */
 class VideoPipOverlay::FrameSurface : public QWidget
 {
 public:
@@ -65,8 +62,9 @@ private:
     QImage m_frame;
 };
 
-VideoPipOverlay::VideoPipOverlay(QWidget *parent)
-    : QFrame(parent)
+VideoPipOverlay::VideoPipOverlay(QWidget *hostWindow)
+    : QFrame(hostWindow)
+    , m_hostWindow(hostWindow)
 {
     setObjectName(QStringLiteral("videoPip"));
     setFrameShape(QFrame::NoFrame);
@@ -77,7 +75,6 @@ VideoPipOverlay::VideoPipOverlay(QWidget *parent)
     layout->setContentsMargins(1, 1, 1, 1);
     layout->setSpacing(0);
 
-    // 1. Barre de titre déplaçable à la souris
     m_headerBar = new QFrame(this);
     m_headerBar->setObjectName(QStringLiteral("videoPipHeader"));
     m_headerBar->setFixedHeight(32);
@@ -88,36 +85,42 @@ VideoPipOverlay::VideoPipOverlay(QWidget *parent)
     headLay->setContentsMargins(10, 2, 6, 2);
     headLay->setSpacing(4);
 
-    m_titleLabel = new QLabel(QStringLiteral("Lecteur vidéo PiP"), m_headerBar);
+    m_titleLabel = new QLabel(QStringLiteral("Video"), m_headerBar);
     m_titleLabel->setObjectName(QStringLiteral("videoPipTitle"));
     m_titleLabel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
 
-    m_cornerBtn = new QPushButton(QStringLiteral("↘"), m_headerBar);
+    m_detachBtn = new QPushButton(QStringLiteral("Sortir"), m_headerBar);
+    m_detachBtn->setProperty("mediaIcon", true);
+    m_detachBtn->setFixedHeight(22);
+    m_detachBtn->setCursor(Qt::PointingHandCursor);
+    m_detachBtn->setToolTip(QStringLiteral("Detacher la fenetre video pour la deplacer librement sur tout l'ecran"));
+
+    m_cornerBtn = new QPushButton(QStringLiteral("Coin"), m_headerBar);
     m_cornerBtn->setProperty("mediaIcon", true);
-    m_cornerBtn->setFixedSize(24, 24);
+    m_cornerBtn->setFixedHeight(22);
     m_cornerBtn->setCursor(Qt::PointingHandCursor);
-    m_cornerBtn->setToolTip(QStringLiteral("Changer de coin d'ancrage"));
+    m_cornerBtn->setToolTip(QStringLiteral("Changer de coin dans la fenetre"));
 
     m_sizeBtn = new QPushButton(m_headerBar);
     m_sizeBtn->setProperty("mediaIcon", true);
     m_sizeBtn->setFixedSize(24, 24);
     m_sizeBtn->setIconSize(QSize(13, 13));
     m_sizeBtn->setCursor(Qt::PointingHandCursor);
-    m_sizeBtn->setToolTip(QStringLiteral("Agrandir / réduire la fenêtre vidéo"));
+    m_sizeBtn->setToolTip(QStringLiteral("Agrandir ou reduire la fenetre video"));
 
     m_closeBtn = new QPushButton(m_headerBar);
     m_closeBtn->setProperty("mediaIcon", true);
     m_closeBtn->setFixedSize(24, 24);
     m_closeBtn->setIconSize(QSize(13, 13));
     m_closeBtn->setCursor(Qt::PointingHandCursor);
-    m_closeBtn->setToolTip(QStringLiteral("Fermer l'aperçu vidéo"));
+    m_closeBtn->setToolTip(QStringLiteral("Fermer la video"));
 
     headLay->addWidget(m_titleLabel, 1);
+    headLay->addWidget(m_detachBtn);
     headLay->addWidget(m_cornerBtn);
     headLay->addWidget(m_sizeBtn);
     headLay->addWidget(m_closeBtn);
 
-    // 2. Zone vidéo double surface (QImage WMF page 0 + QVideoWidget page 1)
     m_surfaceStack = new QStackedWidget(this);
     m_frameSurface = new FrameSurface(m_surfaceStack);
     m_videoWidget = new QVideoWidget(m_surfaceStack);
@@ -125,7 +128,6 @@ VideoPipOverlay::VideoPipOverlay(QWidget *parent)
     m_surfaceStack->addWidget(m_frameSurface);
     m_surfaceStack->addWidget(m_videoWidget);
 
-    // 3. Mini barre de contrôle rapide (-10s | Lecture/Pause | +10s)
     auto *miniBar = new QFrame(this);
     miniBar->setObjectName(QStringLiteral("videoPipHeader"));
     miniBar->setFixedHeight(30);
@@ -162,6 +164,7 @@ VideoPipOverlay::VideoPipOverlay(QWidget *parent)
     layout->addWidget(m_surfaceStack, 1);
     layout->addWidget(miniBar);
 
+    connect(m_detachBtn, &QPushButton::clicked, this, &VideoPipOverlay::toggleDetached);
     connect(m_cornerBtn, &QPushButton::clicked, this, &VideoPipOverlay::cycleCorner);
     connect(m_sizeBtn, &QPushButton::clicked, this, &VideoPipOverlay::toggleSize);
     connect(m_closeBtn, &QPushButton::clicked, this, [this]() {
@@ -198,7 +201,7 @@ void VideoPipOverlay::showNativeVideoSurface()
 
 void VideoPipOverlay::setTitle(const QString &title)
 {
-    m_titleLabel->setText(title.isEmpty() ? QStringLiteral("Vidéo en cours") : title);
+    m_titleLabel->setText(title.isEmpty() ? QStringLiteral("Video en cours") : title);
 }
 
 void VideoPipOverlay::setPlayingState(bool playing)
@@ -220,21 +223,72 @@ void VideoPipOverlay::setDarkTheme(bool dark)
 void VideoPipOverlay::setBottomReservedHeight(int px)
 {
     m_bottomReserved = px;
-    if (!m_customMoved) {
+    if (!m_detached && !m_customMoved) {
         repositionInParent();
     }
 }
 
+void VideoPipOverlay::setDetached(bool detached)
+{
+    if (m_detached == detached) {
+        return;
+    }
+    const bool wasVisible = isVisible();
+    const QPoint globalTopLeft = mapToGlobal(QPoint(0, 0));
+
+    m_detached = detached;
+    if (m_detached) {
+        setParent(nullptr);
+        setWindowFlags(Qt::Window | Qt::WindowStaysOnTopHint | Qt::FramelessWindowHint);
+        m_detachBtn->setText(QStringLiteral("Ancrer"));
+        m_detachBtn->setToolTip(QStringLiteral("Replacer la video dans la fenetre Ca$hfl00d"));
+        m_cornerBtn->setVisible(false);
+        move(globalTopLeft + QPoint(24, 24));
+        if (wasVisible) {
+            show();
+            raise();
+        }
+    } else {
+        setWindowFlags(Qt::Widget);
+        if (m_hostWindow != nullptr) {
+            setParent(m_hostWindow);
+        }
+        m_detachBtn->setText(QStringLiteral("Sortir"));
+        m_detachBtn->setToolTip(QStringLiteral("Detacher la fenetre video pour la deplacer librement sur tout l'ecran"));
+        m_cornerBtn->setVisible(true);
+        m_customMoved = false;
+        if (wasVisible) {
+            show();
+            repositionInParent();
+        }
+    }
+}
+
+bool VideoPipOverlay::isDetached() const
+{
+    return m_detached;
+}
+
+void VideoPipOverlay::toggleDetached()
+{
+    setDetached(!m_detached);
+}
+
 void VideoPipOverlay::repositionInParent()
 {
+    if (m_detached) {
+        if (isVisible()) {
+            raise();
+        }
+        return;
+    }
     QWidget *p = parentWidget();
     if (p == nullptr) {
         return;
     }
 
     const int marginX = 16;
-    const int topY = 72;
-    const int bottomRightReserve = 82;
+    const int topY = 82;
     const int pw = p->width();
     const int ph = p->height();
 
@@ -243,7 +297,7 @@ void VideoPipOverlay::repositionInParent()
 
     switch (m_corner) {
     case Corner::BottomRight:
-        x = qMax(marginX, pw - width() - bottomRightReserve);
+        x = qMax(marginX, pw - width() - marginX);
         y = qMax(topY, ph - height() - m_bottomReserved);
         break;
     case Corner::TopRight:
@@ -268,20 +322,15 @@ void VideoPipOverlay::cycleCorner()
 {
     m_customMoved = false;
     m_corner = static_cast<Corner>((static_cast<int>(m_corner) + 1) % 4);
-    static const char *kArrows[] = {"↘", "↗", "↙", "↖"};
-    m_cornerBtn->setText(QString::fromUtf8(kArrows[static_cast<int>(m_corner)]));
     repositionInParent();
 }
 
 void VideoPipOverlay::toggleSize()
 {
     m_large = !m_large;
-    setFixedSize(m_large ? QSize(540, 356) : QSize(372, 260));
-    if (!m_customMoved) {
+    setFixedSize(m_large ? QSize(560, 368) : QSize(372, 260));
+    if (!m_detached && !m_customMoved) {
         repositionInParent();
-    } else if (QWidget *p = parentWidget()) {
-        move(qBound(8, x(), qMax(8, p->width() - width() - 8)),
-             qBound(64, y(), qMax(64, p->height() - height() - m_bottomReserved)));
     }
 }
 
@@ -292,15 +341,24 @@ bool VideoPipOverlay::eventFilter(QObject *watched, QEvent *event)
             auto *me = static_cast<QMouseEvent *>(event);
             if (me->button() == Qt::LeftButton) {
                 m_dragging = true;
-                m_dragOffset = me->globalPos() - pos();
+                m_dragOffset = m_detached ? (me->globalPos() - frameGeometry().topLeft())
+                                          : (me->globalPos() - pos());
                 return true;
             }
         } else if (event->type() == QEvent::MouseMove && m_dragging) {
             auto *me = static_cast<QMouseEvent *>(event);
+            if (m_detached) {
+                move(me->globalPos() - m_dragOffset);
+                return true;
+            }
             QPoint next = me->globalPos() - m_dragOffset;
             if (QWidget *p = parentWidget()) {
-                next.setX(qBound(8, next.x(), qMax(8, p->width() - width() - 8)));
-                next.setY(qBound(64, next.y(), qMax(64, p->height() - height() - 78)));
+                // Si l'utilisateur glisse hors des limites de Ca$hfl00d, la fenetre sort librement sur le bureau
+                if (next.x() < -20 || next.y() < 0 || next.x() + width() > p->width() + 20 || next.y() + height() > p->height() + 20) {
+                    setDetached(true);
+                    m_dragOffset = me->globalPos() - frameGeometry().topLeft();
+                    return true;
+                }
             }
             m_customMoved = true;
             move(next);

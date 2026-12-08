@@ -55,7 +55,7 @@ AppContext::AppContext(QObject *parent)
                                               ? QStringLiteral("Dette soldée !")
                                               : QStringLiteral("Créance encaissée !");
                 pushNotification(kindLabel,
-                                 QStringLiteral("« %1 » est maintenant réglée à 100 %.").arg(title));
+                                 QStringLiteral("'%1' est maintenant réglée à 100 %.").arg(title));
             });
 }
 

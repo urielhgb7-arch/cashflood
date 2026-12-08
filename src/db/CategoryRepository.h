@@ -15,7 +15,7 @@
 class DatabaseManager;
 
 /**
- * @brief Gère la table categories tout en protégeant la catégorie système « Non catégorisé ».
+ * @brief Gère la table categories tout en protégeant la catégorie système 'Non catégorisé'.
  */
 class CategoryRepository
 {

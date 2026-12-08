@@ -13,7 +13,7 @@
 
 /**
  * @brief Décrit une catégorie permettant de classer les revenus et les dépenses.
- *        Une catégorie système « Non catégorisé » (type Both) est toujours conservée en base.
+ *        Une catégorie système 'Non catégorisé' (type Both) est toujours conservée en base.
  */
 struct Category
 {

@@ -1,6 +1,6 @@
 /**
  * @file VideoPipOverlay.h
- * @brief Fenêtre Picture-in-Picture (PiP) en coin d'écran compatible WMF (QImage) et QVideoWidget.
+ * @brief Fenetre video Picture-in-Picture detachable hors de la fenetre principale.
  * @author Groupe 08
  */
 
@@ -10,6 +10,7 @@
 #include <QFrame>
 #include <QImage>
 #include <QPoint>
+#include <QPointer>
 
 class QLabel;
 class QPushButton;
@@ -17,8 +18,7 @@ class QStackedWidget;
 class QVideoWidget;
 
 /**
- * @brief Lecteur vidéo flottant ancrable dans les 4 coins de l'application (ou déplaçable à la souris),
- *        avec contrôles rapides -10s / Lecture-Pause / +10s et format compact ou confort.
+ * @brief Lecteur video flottant ancrable ou detachable en fenetre libre sur tout l'ecran.
  */
 class VideoPipOverlay : public QFrame
 {
@@ -33,7 +33,7 @@ public:
         TopLeft = 3
     };
 
-    explicit VideoPipOverlay(QWidget *parent = nullptr);
+    explicit VideoPipOverlay(QWidget *hostWindow = nullptr);
 
     QVideoWidget *videoWidget() const;
     void setFrame(const QImage &frame);
@@ -43,6 +43,8 @@ public:
     void setPlayingState(bool playing);
     void setDarkTheme(bool dark);
     void setBottomReservedHeight(int px);
+    void setDetached(bool detached);
+    bool isDetached() const;
     void repositionInParent();
 
 signals:
@@ -57,12 +59,15 @@ protected:
 private slots:
     void cycleCorner();
     void toggleSize();
+    void toggleDetached();
 
 private:
     class FrameSurface;
 
+    QPointer<QWidget> m_hostWindow;
     QFrame *m_headerBar = nullptr;
     QLabel *m_titleLabel = nullptr;
+    QPushButton *m_detachBtn = nullptr;
     QPushButton *m_cornerBtn = nullptr;
     QPushButton *m_sizeBtn = nullptr;
     QPushButton *m_closeBtn = nullptr;
@@ -76,6 +81,7 @@ private:
 
     Corner m_corner = Corner::BottomRight;
     bool m_large = false;
+    bool m_detached = false;
     bool m_customMoved = false;
     bool m_dragging = false;
     bool m_dark = false;

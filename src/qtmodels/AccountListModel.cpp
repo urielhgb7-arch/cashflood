@@ -79,7 +79,12 @@ QVariant AccountListModel::data(const QModelIndex &index, int role) const
     }
     if (role == Qt::DisplayRole) {
         const qint64 bal = m_balances.value(acc.id, 0);
-        return QStringLiteral("%1 — %2")
+        return QStringLiteral("%1 (%2)")
+            .arg(acc.name, AppInfo::formatAmount(bal, acc.currency));
+    }
+    if (role == Qt::ToolTipRole) {
+        const qint64 bal = m_balances.value(acc.id, 0);
+        return QStringLiteral("%1 - Solde : %2. Cliquez pour selectionner ou glissez pour reordonner.")
             .arg(acc.name, AppInfo::formatAmount(bal, acc.currency));
     }
     return QVariant();

@@ -65,6 +65,9 @@ RecurringView::RecurringView(AppContext &context, QWidget *parent)
     m_table->setSelectionMode(QAbstractItemView::SingleSelection);
     m_table->setAlternatingRowColors(true);
     m_table->setShowGrid(false);
+    m_table->setMouseTracking(true);
+    m_table->viewport()->setMouseTracking(true);
+    m_table->setCursor(Qt::PointingHandCursor);
     m_table->verticalHeader()->setVisible(false);
     m_table->verticalHeader()->setDefaultSectionSize(38);
     m_table->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
@@ -136,7 +139,7 @@ void RecurringView::onDelete()
     const RecurringTransaction rec = m_model->recurringAt(idx.row());
     if (QMessageBox::question(this,
                               QStringLiteral("Supprimer la récurrence"),
-                              QStringLiteral("Supprimer « %1 » ? Les transactions déjà générées seront conservées.")
+                              QStringLiteral("Supprimer '%1' ? Les transactions déjà générées seront conservées.")
                                   .arg(rec.description))
         != QMessageBox::Yes) {
         return;

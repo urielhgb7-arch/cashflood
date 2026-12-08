@@ -41,13 +41,16 @@ CategoryView::CategoryView(AppContext &context, QWidget *parent)
 
     auto *editBtn = new QPushButton(QStringLiteral("Modifier"), this);
     editBtn->setCursor(Qt::PointingHandCursor);
+    editBtn->setToolTip(QStringLiteral("Modifier la categorie selectionnee"));
     auto *deleteBtn = new QPushButton(QStringLiteral("Supprimer"), this);
     deleteBtn->setProperty("danger", true);
     deleteBtn->setCursor(Qt::PointingHandCursor);
+    deleteBtn->setToolTip(QStringLiteral("Supprimer la categorie selectionnee"));
     auto *addBtn = new QPushButton(QStringLiteral("  Nouvelle catégorie"), this);
     addBtn->setProperty("primary", true);
     addBtn->setIcon(UiIcons::icon(UiIcons::Kind::Plus, QColor(Qt::white), 16));
     addBtn->setCursor(Qt::PointingHandCursor);
+    addBtn->setToolTip(QStringLiteral("Creer une nouvelle categorie"));
 
     headerRow->addLayout(titleCol, 1);
     headerRow->addWidget(editBtn);
@@ -61,6 +64,9 @@ CategoryView::CategoryView(AppContext &context, QWidget *parent)
     m_table->setSelectionMode(QAbstractItemView::SingleSelection);
     m_table->setAlternatingRowColors(true);
     m_table->setShowGrid(false);
+    m_table->setMouseTracking(true);
+    m_table->viewport()->setMouseTracking(true);
+    m_table->setCursor(Qt::PointingHandCursor);
     m_table->verticalHeader()->setVisible(false);
     m_table->verticalHeader()->setDefaultSectionSize(38);
     m_table->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
@@ -125,7 +131,7 @@ void CategoryView::onDelete()
     const auto reply = QMessageBox::question(
         this,
         QStringLiteral("Supprimer la catégorie"),
-        QStringLiteral("Supprimer « %1 » ? Ses transactions seront déplacées vers « Non catégorisé ».")
+        QStringLiteral("Supprimer '%1' ? Ses transactions seront déplacées vers 'Non catégorisé'.")
             .arg(cat.name));
     if (reply != QMessageBox::Yes) {
         return;

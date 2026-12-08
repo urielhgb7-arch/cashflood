@@ -21,7 +21,7 @@ class QSpinBox;
 
 /**
  * @brief Affiche une barre de recherche simple sur 1 ligne ; les filtres avancés
- *        (catégorie, étiquette, période, montants) se déplient au clic sur « Filtres ».
+ *        (catégorie, étiquette, période, montants) se déplient au clic sur 'Filtres'.
  */
 class FilterBar : public QWidget
 {

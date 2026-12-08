@@ -440,6 +440,9 @@ DebtView::DebtView(AppContext &context, QWidget *parent)
     m_table->setSelectionMode(QAbstractItemView::SingleSelection);
     m_table->setEditTriggers(QAbstractItemView::NoEditTriggers);
     m_table->setAlternatingRowColors(true);
+    m_table->setMouseTracking(true);
+    m_table->viewport()->setMouseTracking(true);
+    m_table->setCursor(Qt::PointingHandCursor);
     m_table->verticalHeader()->setVisible(false);
     m_table->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
     m_table->horizontalHeader()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
@@ -530,7 +533,7 @@ void DebtView::refresh()
 
         auto *titleItem = new QTableWidgetItem(d.title);
         titleItem->setData(Qt::UserRole, d.id);
-        auto *cpItem = new QTableWidgetItem(d.counterparty.isEmpty() ? QStringLiteral("—") : d.counterparty);
+        auto *cpItem = new QTableWidgetItem(d.counterparty.isEmpty() ? QStringLiteral("-") : d.counterparty);
         auto *kindItem = new QTableWidgetItem(d.kind == DebtKind::Payable
                                                   ? QStringLiteral("À payer")
                                                   : QStringLiteral("À recevoir"));
@@ -559,6 +562,17 @@ void DebtView::refresh()
         if (overdue) {
             dueItem->setForeground(QBrush(QColor(QStringLiteral("#EF4444"))));
         }
+
+        const QString rowTip = QStringLiteral("%1 (%2) : reste %3. Cliquez pour selectionner, double-cliquez pour regler.")
+                                   .arg(d.title,
+                                        d.counterparty.isEmpty() ? QStringLiteral("tiers") : d.counterparty,
+                                        AppInfo::formatAmount(d.remainingAmount()));
+        titleItem->setToolTip(rowTip);
+        cpItem->setToolTip(rowTip);
+        kindItem->setToolTip(rowTip);
+        amtItem->setToolTip(rowTip);
+        progItem->setToolTip(rowTip);
+        dueItem->setToolTip(rowTip);
 
         m_table->setItem(row, 0, titleItem);
         m_table->setItem(row, 1, cpItem);

@@ -28,7 +28,7 @@
 namespace {
 
 /**
- * @brief Peint une barre de progression compacte et lisible dans la colonne « Utilisation ».
+ * @brief Peint une barre de progression compacte et lisible dans la colonne 'Utilisation'.
  */
 class BudgetProgressDelegate : public QStyledItemDelegate
 {
@@ -117,9 +117,11 @@ BudgetView::BudgetView(AppContext &context, QWidget *parent)
 
     m_editBtn = new QPushButton(QStringLiteral("Modifier"), this);
     m_editBtn->setCursor(Qt::PointingHandCursor);
+    m_editBtn->setToolTip(QStringLiteral("Modifier le budget selectionne"));
     m_deleteBtn = new QPushButton(QStringLiteral("Supprimer"), this);
     m_deleteBtn->setProperty("danger", true);
     m_deleteBtn->setCursor(Qt::PointingHandCursor);
+    m_deleteBtn->setToolTip(QStringLiteral("Supprimer le budget selectionne"));
     auto *addBtn = new QPushButton(QStringLiteral("  Nouveau budget"), this);
     addBtn->setProperty("primary", true);
     addBtn->setIcon(UiIcons::icon(UiIcons::Kind::Plus, QColor(Qt::white), 16));
@@ -138,6 +140,9 @@ BudgetView::BudgetView(AppContext &context, QWidget *parent)
     m_table->setSelectionMode(QAbstractItemView::SingleSelection);
     m_table->setAlternatingRowColors(true);
     m_table->setShowGrid(false);
+    m_table->setMouseTracking(true);
+    m_table->viewport()->setMouseTracking(true);
+    m_table->setCursor(Qt::PointingHandCursor);
     m_table->verticalHeader()->setVisible(false);
     m_table->verticalHeader()->setDefaultSectionSize(42);
     m_table->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
@@ -201,7 +206,7 @@ void BudgetView::onDelete()
     const Budget b = m_model->budgetAt(idx.row());
     if (QMessageBox::question(this,
                               QStringLiteral("Supprimer le budget"),
-                              QStringLiteral("Supprimer définitivement « %1 » ?").arg(b.name))
+                              QStringLiteral("Supprimer définitivement '%1' ?").arg(b.name))
         != QMessageBox::Yes) {
         return;
     }

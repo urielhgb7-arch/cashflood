@@ -1,7 +1,4 @@
-/* ===========================================================================
- * light.qss — Systeme de design editorial clair pour Ca$hfl00d (B1)
- * Palette chaude monochrome (#F7F6F3 / #FFFFFF / #18181B) + accent emeraude/teal
- * =========================================================================== */
+/* light.qss : palette claire */
 
 QMainWindow, QDialog, QWidget {
     background-color: #F6F7F9;
@@ -10,7 +7,16 @@ QMainWindow, QDialog, QWidget {
     font-size: 13px;
 }
 
-/* --- Barre horizontale superieure (TopBar organisee en 3 zones) --- */
+QToolTip {
+    background-color: #18181B;
+    color: #F8FAFC;
+    border: 1px solid #3F3F46;
+    border-radius: 6px;
+    padding: 5px 8px;
+    font-size: 12px;
+}
+
+/* Barre superieure aggrandie */
 QFrame#topBar {
     background-color: #FFFFFF;
     border-bottom: 1px solid #E4E4E7;
@@ -18,25 +24,25 @@ QFrame#topBar {
 
 QFrame#navCapsule {
     background-color: #F4F4F5;
-    border: 1px solid #E4E4E7;
-    border-radius: 10px;
+    border: 1px solid #D4D4D8;
+    border-radius: 12px;
 }
 
 QLabel#brandTitle {
     color: #09090B;
-    font-size: 16px;
+    font-size: 17px;
     font-weight: 700;
     background: transparent;
 }
 
 QPushButton[navTab="true"] {
     background-color: transparent;
-    color: #52525B;
-    border: none;
-    border-radius: 7px;
-    padding: 6px 7px;
-    font-weight: 500;
-    font-size: 12px;
+    color: #3F3F46;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-weight: 600;
+    font-size: 13px;
 }
 
 QPushButton[navTab="true"]:hover {
@@ -47,7 +53,8 @@ QPushButton[navTab="true"]:hover {
 QPushButton[navTab="true"]:checked {
     background-color: #FFFFFF;
     color: #0F766E;
-    font-weight: 600;
+    border: 1px solid #99F6E4;
+    font-weight: 700;
 }
 
 QLabel#balancePill {
@@ -323,21 +330,38 @@ QFrame[banner="welcome"] {
     border-radius: 12px;
 }
 
-/* --- Tableaux & Listes --- */
-QTableView, QListView, QListWidget {
+/* Tableaux & Listes avec surbrillance visible */
+QTableView, QTableWidget, QListView, QListWidget {
     background-color: #FFFFFF;
     alternate-background-color: #FAFAFA;
     border: 1px solid #E4E4E7;
     border-radius: 12px;
     gridline-color: #F4F4F5;
-    selection-background-color: #E0F2FE;
+    selection-background-color: #CCFBF1;
     selection-color: #09090B;
     outline: none;
 }
 
-QTableView::item {
+QTableView::item, QTableWidget::item {
     padding: 6px 10px;
     border-bottom: 1px solid #F4F4F5;
+}
+
+QTableView::item:hover, QTableWidget::item:hover, QListView::item:hover, QListWidget::item:hover {
+    background-color: #F0FDFA;
+    color: #09090B;
+}
+
+QTableView::item:selected, QTableWidget::item:selected,
+QListView::item:selected, QListWidget::item:selected {
+    background-color: #CCFBF1;
+    color: #134E4A;
+    font-weight: 600;
+}
+
+QTableView::item:selected:!active, QTableWidget::item:selected:!active {
+    background-color: #E0F2FE;
+    color: #09090B;
 }
 
 QListView#accountCardsList {

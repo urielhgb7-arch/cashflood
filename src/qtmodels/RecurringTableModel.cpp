@@ -85,6 +85,13 @@ QVariant RecurringTableModel::data(const QModelIndex &index, int role) const
                    : QBrush(QColor(QStringLiteral("#DC2626")));
     }
 
+    if (role == Qt::ToolTipRole) {
+        return QStringLiteral("%1 (%2, %3). Cliquez pour selectionner, double-cliquez pour modifier.")
+            .arg(rec.description,
+                 frequencyLabel(rec.frequency),
+                 AppInfo::formatAmount(rec.amount));
+    }
+
     if (role != Qt::DisplayRole) {
         return QVariant();
     }

@@ -19,13 +19,12 @@ class QLabel;
 class QPushButton;
 class QStackedWidget;
 class QSystemTrayIcon;
+class SimulatorWindow;
 class ThemeManager;
 class VideoPipOverlay;
 
 /**
- * @brief Orchestre les 9 vues principales via une barre horizontale unifiée,
- *        un lecteur audio/vidéo Windows-style avec PiP, des notifications PC
- *        et un bouton rond flottant déclenchant une transition radiale clair/sombre.
+ * @brief Fenetre principale de l'application (navigation, lecteur media, themes, notifications).
  */
 class MainWindow : public QMainWindow
 {
@@ -33,9 +32,11 @@ class MainWindow : public QMainWindow
 
 public:
     explicit MainWindow(AppContext &context, QWidget *parent = nullptr);
+    ~MainWindow() override;
 
 public slots:
     void navigateToPage(int index);
+    void openSimulator();
 
 protected:
     void resizeEvent(QResizeEvent *event) override;
@@ -66,6 +67,7 @@ private:
     VideoPipOverlay *m_videoPip = nullptr;
     FloatingThemeButton *m_floatingThemeBtn = nullptr;
     QSystemTrayIcon *m_trayIcon = nullptr;
+    SimulatorWindow *m_simulatorWindow = nullptr;
 };
 
 #endif // CASHFLOOD_VIEWS_MAINWINDOW_H

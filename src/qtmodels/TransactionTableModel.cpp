@@ -116,6 +116,14 @@ QVariant TransactionTableModel::data(const QModelIndex &index, int role) const
         return colorSwatch(m_categoryColors.value(tx.categoryId));
     }
 
+    if (role == Qt::ToolTipRole) {
+        const QString currency = m_accountCurrencies.value(tx.accountId, QStringLiteral("XOF"));
+        return QStringLiteral("%1 (%2) : %3\nCliquez pour selectionner, double-cliquez pour modifier.")
+            .arg(tx.description.isEmpty() ? m_categoryNames.value(tx.categoryId) : tx.description,
+                 m_accountNames.value(tx.accountId),
+                 AppInfo::formatAmount(tx.amount, currency));
+    }
+
     if (role != Qt::DisplayRole) {
         return QVariant();
     }
