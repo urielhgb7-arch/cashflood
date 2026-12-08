@@ -10,14 +10,18 @@
 #include "services/AppContext.h"
 #include "services/BudgetService.h"
 #include "services/SettingsService.h"
+#include "utils/AppInfo.h"
 #include "views/BudgetDialog.h"
 #include "views/UiIcons.h"
 
+#include <QFrame>
 #include <QHBoxLayout>
 #include <QHeaderView>
+#include <QInputDialog>
 #include <QLabel>
 #include <QMessageBox>
 #include <QPainter>
+#include <QProgressBar>
 #include <QPushButton>
 #include <QStyledItemDelegate>
 #include <QTableView>
@@ -152,6 +156,30 @@ BudgetView::BudgetView(AppContext &context, QWidget *parent)
     layout->addLayout(headerRow);
     layout->addWidget(m_table, 1);
 
+    // Tirelires Actives (Objectifs d'epargne)
+    auto *bucketsCard = new QFrame(this);
+    bucketsCard->setProperty("card", true);
+    auto *bucketsOuter = new QVBoxLayout(bucketsCard);
+    bucketsOuter->setContentsMargins(14, 12, 14, 12);
+    bucketsOuter->setSpacing(8);
+
+    auto *bHead = new QHBoxLayout();
+    auto *bTitle = new QLabel(QStringLiteral("Tirelires Actives (Objectifs d'épargne)"), bucketsCard);
+    bTitle->setProperty("sectionTitle", true);
+    auto *addBucketBtn = new QPushButton(QStringLiteral("+ Nouvelle tirelire"), bucketsCard);
+    addBucketBtn->setCursor(Qt::PointingHandCursor);
+    bHead->addWidget(bTitle, 1);
+    bHead->addWidget(addBucketBtn);
+
+    m_bucketsLayout = new QVBoxLayout();
+    m_bucketsLayout->setSpacing(8);
+    bucketsOuter->addLayout(bHead);
+    bucketsOuter->addLayout(m_bucketsLayout);
+    layout->addWidget(bucketsCard);
+
+    connect(addBucketBtn, &QPushButton::clicked, this, &BudgetView::onAddBucket);
+    rebuildBuckets();
+
     connect(addBtn, &QPushButton::clicked, this, &BudgetView::onAdd);
     connect(m_editBtn, &QPushButton::clicked, this, &BudgetView::onEdit);
     connect(m_deleteBtn, &QPushButton::clicked, this, &BudgetView::onDelete);
@@ -221,4 +249,114 @@ void BudgetView::updateActionButtons()
     const bool hasSelection = m_table->currentIndex().isValid();
     m_editBtn->setEnabled(hasSelection);
     m_deleteBtn->setEnabled(hasSelection);
+}
+
+void BudgetView::rebuildBuckets()
+{
+    if (m_bucketsLayout == nullptr) {
+        return;
+    }
+    while (QLayoutItem *item = m_bucketsLayout->takeAt(0)) {
+        delete item->widget();
+        delete item;
+    }
+
+    const QList<SavingsBucket> buckets = m_context.settings().savingsBuckets();
+    if (buckets.isEmpty()) {
+        auto *empty = new QLabel(
+            QStringLiteral("Aucune tirelire configurée (ex. Fonds d'urgence, Voyage, Équipement)."),
+            this);
+        empty->setProperty("muted", true);
+        m_bucketsLayout->addWidget(empty);
+        return;
+    }
+
+    for (int i = 0; i < buckets.size(); ++i) {
+        const SavingsBucket &b = buckets.at(i);
+        auto *rowWidget = new QWidget(this);
+        auto *row = new QHBoxLayout(rowWidget);
+        row->setContentsMargins(0, 2, 0, 2);
+        row->setSpacing(10);
+
+        auto *lbl = new QLabel(
+            QStringLiteral("<b>%1</b> (%2 / %3)")
+                .arg(b.name.toHtmlEscaped(), AppInfo::formatAmount(b.currentAmount), AppInfo::formatAmount(b.targetAmount)),
+            rowWidget);
+        lbl->setMinimumWidth(260);
+
+        auto *bar = new QProgressBar(rowWidget);
+        bar->setRange(0, 100);
+        const int pct = (b.targetAmount > 0)
+                            ? qBound(0, static_cast<int>((b.currentAmount * 100) / b.targetAmount), 100)
+                            : 0;
+        bar->setValue(pct);
+
+        auto *fundBtn = new QPushButton(QStringLiteral("+ Verser"), rowWidget);
+        fundBtn->setCursor(Qt::PointingHandCursor);
+        connect(fundBtn, &QPushButton::clicked, this, [this, i]() {
+            bool ok = false;
+            const int amt = QInputDialog::getInt(
+                this,
+                QStringLiteral("Alimenter la tirelire"),
+                QStringLiteral("Montant à ajouter (XOF) :"),
+                25000, 1, 1000000000, 5000, &ok);
+            if (!ok) {
+                return;
+            }
+            QList<SavingsBucket> list = m_context.settings().savingsBuckets();
+            if (i >= 0 && i < list.size()) {
+                list[i].currentAmount += amt;
+                m_context.settings().saveSavingsBuckets(list);
+                rebuildBuckets();
+            }
+        });
+
+        auto *delBtn = new QPushButton(QStringLiteral("Suppr."), rowWidget);
+        delBtn->setProperty("danger", true);
+        delBtn->setCursor(Qt::PointingHandCursor);
+        connect(delBtn, &QPushButton::clicked, this, [this, i]() {
+            QList<SavingsBucket> list = m_context.settings().savingsBuckets();
+            if (i >= 0 && i < list.size()) {
+                list.removeAt(i);
+                m_context.settings().saveSavingsBuckets(list);
+                rebuildBuckets();
+            }
+        });
+
+        row->addWidget(lbl);
+        row->addWidget(bar, 1);
+        row->addWidget(fundBtn);
+        row->addWidget(delBtn);
+        m_bucketsLayout->addWidget(rowWidget);
+    }
+}
+
+void BudgetView::onAddBucket()
+{
+    bool okName = false;
+    const QString name = QInputDialog::getText(
+        this,
+        QStringLiteral("Nouvelle tirelire"),
+        QStringLiteral("Nom de l'objectif (ex. Fonds d'urgence) :"),
+        QLineEdit::Normal,
+        QString(),
+        &okName).trimmed();
+    if (!okName || name.isEmpty()) {
+        return;
+    }
+
+    bool okAmt = false;
+    const int target = QInputDialog::getInt(
+        this,
+        QStringLiteral("Objectif de la tirelire"),
+        QStringLiteral("Montant cible (XOF) :"),
+        500000, 1000, 1000000000, 25000, &okAmt);
+    if (!okAmt || target <= 0) {
+        return;
+    }
+
+    QList<SavingsBucket> list = m_context.settings().savingsBuckets();
+    list.append({name, target, 0});
+    m_context.settings().saveSavingsBuckets(list);
+    rebuildBuckets();
 }

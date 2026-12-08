@@ -10,10 +10,10 @@
 #include "services/AppContext.h"
 #include "services/CategoryService.h"
 #include "services/TagService.h"
+#include "views/RichDateEdit.h"
 
 #include <QCheckBox>
 #include <QComboBox>
-#include <QDateEdit>
 #include <QHBoxLayout>
 #include <QLineEdit>
 #include <QPushButton>
@@ -66,14 +66,10 @@ FilterBar::FilterBar(AppContext &context, QWidget *parent)
     m_tagCombo = new QComboBox(m_advancedPane);
 
     m_dateCheck = new QCheckBox(QStringLiteral("Période :"), m_advancedPane);
-    m_fromEdit = new QDateEdit(QDate::currentDate().addMonths(-1), m_advancedPane);
-    m_fromEdit->setCalendarPopup(true);
-    m_fromEdit->setDisplayFormat(QStringLiteral("dd/MM/yyyy"));
+    m_fromEdit = new RichDateEdit(QDate::currentDate().addMonths(-1), m_advancedPane);
     m_fromEdit->setEnabled(false);
 
-    m_toEdit = new QDateEdit(QDate::currentDate(), m_advancedPane);
-    m_toEdit->setCalendarPopup(true);
-    m_toEdit->setDisplayFormat(QStringLiteral("dd/MM/yyyy"));
+    m_toEdit = new RichDateEdit(QDate::currentDate(), m_advancedPane);
     m_toEdit->setEnabled(false);
 
     m_minAmountSpin = new QSpinBox(m_advancedPane);
@@ -116,8 +112,14 @@ FilterBar::FilterBar(AppContext &context, QWidget *parent)
         m_toEdit->setEnabled(checked);
         emitFilter();
     });
-    connect(m_fromEdit, &QDateEdit::dateChanged, this, &FilterBar::emitFilter);
-    connect(m_toEdit, &QDateEdit::dateChanged, this, &FilterBar::emitFilter);
+    connect(m_fromEdit, &RichDateEdit::dateChanged, this, &FilterBar::emitFilter);
+    connect(m_toEdit, &RichDateEdit::dateChanged, this, &FilterBar::emitFilter);
+    connect(m_fromEdit, &RichDateEdit::weekRangeSelected, this, [this](const QDate &mon, const QDate &sun) {
+        m_dateCheck->setChecked(true);
+        m_fromEdit->setDate(mon);
+        m_toEdit->setDate(sun);
+        emitFilter();
+    });
     connect(m_minAmountSpin, qOverload<int>(&QSpinBox::valueChanged), this, &FilterBar::emitFilter);
     connect(m_maxAmountSpin, qOverload<int>(&QSpinBox::valueChanged), this, &FilterBar::emitFilter);
     connect(resetBtn, &QPushButton::clicked, this, &FilterBar::resetFilters);

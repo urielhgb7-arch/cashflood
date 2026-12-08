@@ -11,6 +11,9 @@
 
 class AppContext;
 class CategoryTableModel;
+class QComboBox;
+class QLineEdit;
+class QListWidget;
 class QTableView;
 
 class CategoryView : public QWidget
@@ -24,11 +27,15 @@ private slots:
     void onAdd();
     void onEdit();
     void onDelete();
+    void reloadRules();
 
 private:
     AppContext &m_context;
     CategoryTableModel *m_model = nullptr;
     QTableView *m_table = nullptr;
+    QLineEdit *m_ruleKeywordEdit = nullptr;
+    QComboBox *m_ruleCategoryCombo = nullptr;
+    QListWidget *m_rulesList = nullptr;
 };
 
 #endif // CASHFLOOD_VIEWS_CATEGORYVIEW_H

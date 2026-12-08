@@ -42,6 +42,7 @@ private slots:
 
 private:
     int selectedDebtId() const;
+    void updateOptimizer();
 
     AppContext &m_context;
     QLabel *m_payableLabel = nullptr;
@@ -52,6 +53,8 @@ private:
     QLabel *m_overdueSub = nullptr;
 
     QButtonGroup *m_filterGroup = nullptr;
+    QButtonGroup *m_optModeGroup = nullptr;
+    QLabel *m_optimizerLabel = nullptr;
     QLineEdit *m_searchEdit = nullptr;
     QPushButton *m_settleBtn = nullptr;
     QPushButton *m_editBtn = nullptr;

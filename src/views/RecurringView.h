@@ -10,6 +10,7 @@
 #include <QWidget>
 
 class AppContext;
+class QLabel;
 class QTableView;
 class RecurringTableModel;
 
@@ -25,11 +26,13 @@ private slots:
     void onEdit();
     void onDelete();
     void onGenerateDue();
+    void updateRadar();
 
 private:
     AppContext &m_context;
     RecurringTableModel *m_model = nullptr;
     QTableView *m_table = nullptr;
+    QLabel *m_radarLabel = nullptr;
 };
 
 #endif // CASHFLOOD_VIEWS_RECURRINGVIEW_H

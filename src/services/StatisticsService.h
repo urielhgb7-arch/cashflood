@@ -1,6 +1,6 @@
 /**
  * @file StatisticsService.h
- * @brief Agrégations statistiques et synthèses mensuelles pour graphiques et rapports (B2, B6).
+ * @brief Agrégations statistiques, heatmap quotidienne, Reste à vivre et Score Santé (B2, B6).
  * @author Groupe 08
  */
 
@@ -13,12 +13,14 @@
 
 #include <QDate>
 #include <QList>
+#include <QMap>
 #include <QObject>
 
 class TransactionRepository;
 
 /**
- * @brief Expose des vues agrégées (dépenses/revenus par catégorie, courbe de solde, résumé mensuel).
+ * @brief Expose des vues agrégées, la série quotidienne pour la heatmap GitHub,
+ *        le Reste à vivre (Safe-to-Spend) et un score de santé financière (0-100).
  */
 class StatisticsService : public QObject
 {
@@ -31,6 +33,26 @@ public:
     QList<CategoryTotal> incomeByCategory(const QDate &from, const QDate &to) const;
     QList<BalancePoint> balanceHistory(int accountId, const QDate &from, const QDate &to) const;
     MonthlySummary monthlySummary(const QDate &month) const;
+
+    /**
+     * @brief Agrège le total des dépenses jour par jour sur [from, to] inclus.
+     */
+    QMap<QDate, qint64> dailyExpenses(const QDate &from, const QDate &to) const;
+
+    /**
+     * @brief Calcule le reste à vivre quotidien sécurisé jusqu'à la fin du mois.
+     */
+    qint64 safeToSpendDaily(qint64 totalLiquidBalance,
+                            qint64 upcomingFixedCosts,
+                            const QDate &refDate = QDate::currentDate()) const;
+
+    /**
+     * @brief Calcule un score déterministe de santé financière sur 100.
+     */
+    int financialHealthScore(const QDate &refDate,
+                             qint64 totalAssets,
+                             qint64 totalDebt,
+                             int budgetAlertsCount) const;
 
 private:
     TransactionRepository &m_transactionRepo;

@@ -1,6 +1,6 @@
 /**
  * @file MainWindow.h
- * @brief Fenêtre principale de Ca$hfl00d : barre horizontale, lecteur média, bouton rond flottant animé.
+ * @brief Fenêtre principale Ca$hfl00d : Dock macOS, fond grainé 60/30/10, Ctrl+K, PIN et transitions.
  * @author Groupe 08
  */
 
@@ -13,18 +13,20 @@
 
 class AppContext;
 class FloatingThemeButton;
+class MacDockWidget;
 class MediaPlayerWidget;
-class QButtonGroup;
 class QLabel;
 class QPushButton;
 class QStackedWidget;
 class QSystemTrayIcon;
 class SimulatorWindow;
+class StockView;
 class ThemeManager;
 class VideoPipOverlay;
 
 /**
- * @brief Fenetre principale de l'application (navigation, lecteur media, themes, notifications).
+ * @brief Fenêtre principale unifiant le Dock macOS, la barre supérieure épurée,
+ *        le fond grainé Volt Chartreuse et la palette de commandes Ctrl+K.
  */
 class MainWindow : public QMainWindow
 {
@@ -37,9 +39,13 @@ public:
 public slots:
     void navigateToPage(int index);
     void openSimulator();
+    void openCommandPalette();
+    void togglePrivacyMode();
+    void toggleMediaDock();
 
 protected:
     void resizeEvent(QResizeEvent *event) override;
+    void paintEvent(QPaintEvent *event) override;
 
 private slots:
     void onToggleThemeAnimated();
@@ -49,6 +55,7 @@ private slots:
     void onResetRequested();
     void onLoadDemoRequested();
     void updateTopBalance();
+    void updateDockBadges();
     void updateThemeChrome(ThemeMode mode);
 
 private:
@@ -56,18 +63,21 @@ private:
     void setupToolsMenu(QPushButton *toolsBtn);
     void setupSystemTray();
     void checkStartupInsights();
-    void positionFloatingButton();
+    void positionOverlays();
 
     AppContext &m_context;
     ThemeManager *m_themeManager = nullptr;
-    QButtonGroup *m_navGroup = nullptr;
     QStackedWidget *m_stack = nullptr;
+    QLabel *m_routeTitle = nullptr;
     QLabel *m_balancePill = nullptr;
+    QPushButton *m_privacyBtn = nullptr;
     MediaPlayerWidget *m_mediaPlayer = nullptr;
     VideoPipOverlay *m_videoPip = nullptr;
     FloatingThemeButton *m_floatingThemeBtn = nullptr;
+    MacDockWidget *m_dock = nullptr;
     QSystemTrayIcon *m_trayIcon = nullptr;
     SimulatorWindow *m_simulatorWindow = nullptr;
+    StockView *m_stockView = nullptr;
 };
 
 #endif // CASHFLOOD_VIEWS_MAINWINDOW_H

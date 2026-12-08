@@ -1,28 +1,31 @@
 /**
  * @file main.cpp
- * @brief Point d'entrée principal de l'application Ca$hfl00d (socle + bonus).
+ * @brief Point d'entrée principal de l'application Ca$hfl00d (socle + V3).
  * @author Groupe 08
  */
 
 #include "services/AppContext.h"
 #include "services/RecurrenceService.h"
+#include "services/SettingsService.h"
 #include "utils/AppInfo.h"
 #include "views/MainWindow.h"
+#include "views/PinLockDialog.h"
+#include "views/ThemeManager.h"
 
 #include <QApplication>
 #include <QIcon>
 #include <QMessageBox>
 
 /**
- * @brief Initialise Qt, le contexte applicatif SQLite, génère les échéances récurrentes dues
- *        puis ouvre MainWindow.
+ * @brief Initialise Qt, le contexte applicatif SQLite, vérifie le code PIN éventuel,
+ *        génère les échéances récurrentes dues puis ouvre MainWindow.
  */
 int main(int argc, char *argv[])
 {
     QApplication app(argc, argv);
     AppInfo::ensureResourcesLoaded();
+    ThemeManager::ensureFontsLoaded();
 
-    // Identité utilisée par QStandardPaths pour localiser cashflood.db + icône globale
     QCoreApplication::setApplicationName(AppInfo::appName());
     QCoreApplication::setApplicationVersion(AppInfo::version());
     QCoreApplication::setOrganizationName(AppInfo::organizationName());
@@ -38,7 +41,13 @@ int main(int argc, char *argv[])
         return 1;
     }
 
-    // Rattrapage silencieux des transactions récurrentes arrivées à échéance au démarrage
+    if (context.settings().hasPinLock()) {
+        PinLockDialog pinDlg(context.settings(), PinLockDialog::Mode::Unlock);
+        if (pinDlg.exec() != QDialog::Accepted) {
+            return 0;
+        }
+    }
+
     context.recurrences().generateDue(QDate::currentDate());
 
     MainWindow window(context);

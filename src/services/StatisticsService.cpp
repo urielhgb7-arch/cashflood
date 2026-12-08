@@ -1,12 +1,13 @@
 /**
  * @file StatisticsService.cpp
- * @brief Implémentation des calculs statistiques sur les transactions (B2, B6).
+ * @brief Implémentation des statistiques mensuelles, heatmap quotidienne, Safe-to-Spend et score santé.
  * @author Groupe 08
  */
 
 #include "services/StatisticsService.h"
 
 #include "db/TransactionRepository.h"
+#include "models/TransactionFilter.h"
 
 StatisticsService::StatisticsService(TransactionRepository &transactionRepo, QObject *parent)
     : QObject(parent)
@@ -51,4 +52,68 @@ MonthlySummary StatisticsService::monthlySummary(const QDate &month) const
 
     summary.net = summary.income - summary.expenses;
     return summary;
+}
+
+QMap<QDate, qint64> StatisticsService::dailyExpenses(const QDate &from, const QDate &to) const
+{
+    QMap<QDate, qint64> map;
+    if (!from.isValid() || !to.isValid() || from > to) {
+        return map;
+    }
+
+    TransactionFilter filter;
+    filter.kind = static_cast<int>(TransactionKind::Expense);
+    filter.from = from;
+    filter.to = to;
+
+    const QList<Transaction> list = m_transactionRepo.find(filter);
+    for (const Transaction &tx : list) {
+        if (tx.date.isValid() && tx.amount > 0) {
+            map[tx.date] += tx.amount;
+        }
+    }
+    return map;
+}
+
+qint64 StatisticsService::safeToSpendDaily(qint64 totalLiquidBalance,
+                                           qint64 upcomingFixedCosts,
+                                           const QDate &refDate) const
+{
+    const QDate ref = refDate.isValid() ? refDate : QDate::currentDate();
+    const int daysRemaining = qMax(1, ref.daysInMonth() - ref.day() + 1);
+    const qint64 available = qMax<qint64>(0, totalLiquidBalance - qMax<qint64>(0, upcomingFixedCosts));
+    return available / daysRemaining;
+}
+
+int StatisticsService::financialHealthScore(const QDate &refDate,
+                                            qint64 totalAssets,
+                             qint64 totalDebt,
+                                            int budgetAlertsCount) const
+{
+    const MonthlySummary ms = monthlySummary(refDate);
+    int score = 50;
+
+    if (ms.income > 0) {
+        const double savingsRate = static_cast<double>(ms.net) / static_cast<double>(ms.income);
+        score += qBound(-25, static_cast<int>(qRound(savingsRate * 60.0)), 25);
+    } else if (ms.expenses == 0) {
+        score += 5;
+    }
+
+    if (totalAssets > 0) {
+        const double debtRatio = static_cast<double>(qMax<qint64>(0, totalDebt))
+                                 / static_cast<double>(totalAssets);
+        if (debtRatio <= 0.15) {
+            score += 15;
+        } else if (debtRatio <= 0.45) {
+            score += 5;
+        } else {
+            score -= 15;
+        }
+    } else if (totalDebt > 0) {
+        score -= 15;
+    }
+
+    score += (budgetAlertsCount == 0) ? 10 : -qMin(20, budgetAlertsCount * 6);
+    return qBound(0, score, 100);
 }

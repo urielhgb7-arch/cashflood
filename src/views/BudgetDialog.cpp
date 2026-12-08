@@ -8,10 +8,10 @@
 
 #include "services/AppContext.h"
 #include "services/CategoryService.h"
+#include "views/RichDateEdit.h"
 
 #include <QCheckBox>
 #include <QComboBox>
-#include <QDateEdit>
 #include <QDialogButtonBox>
 #include <QFormLayout>
 #include <QLineEdit>
@@ -48,9 +48,7 @@ BudgetDialog::BudgetDialog(AppContext &context, const Budget &budget, QWidget *p
     }
 
     const QDate defaultStart(QDate::currentDate().year(), QDate::currentDate().month(), 1);
-    m_startDateEdit = new QDateEdit(budget.startDate.isValid() ? budget.startDate : defaultStart, this);
-    m_startDateEdit->setCalendarPopup(true);
-    m_startDateEdit->setDisplayFormat(QStringLiteral("dd/MM/yyyy"));
+    m_startDateEdit = new RichDateEdit(budget.startDate.isValid() ? budget.startDate : defaultStart, this);
 
     m_activeCheck = new QCheckBox(QStringLiteral("Budget actif"), this);
     m_activeCheck->setChecked(budget.active);

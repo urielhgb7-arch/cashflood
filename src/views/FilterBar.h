@@ -14,7 +14,7 @@
 class AppContext;
 class QCheckBox;
 class QComboBox;
-class QDateEdit;
+class RichDateEdit;
 class QLineEdit;
 class QPushButton;
 class QSpinBox;
@@ -52,8 +52,8 @@ private:
     QComboBox *m_categoryCombo = nullptr;
     QComboBox *m_tagCombo = nullptr;
     QCheckBox *m_dateCheck = nullptr;
-    QDateEdit *m_fromEdit = nullptr;
-    QDateEdit *m_toEdit = nullptr;
+    RichDateEdit *m_fromEdit = nullptr;
+    RichDateEdit *m_toEdit = nullptr;
     QSpinBox *m_minAmountSpin = nullptr;
     QSpinBox *m_maxAmountSpin = nullptr;
 };

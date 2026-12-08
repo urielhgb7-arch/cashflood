@@ -26,6 +26,7 @@
 #include <QColor>
 #include <QComboBox>
 #include <QDataStream>
+#include <QDoubleSpinBox>
 #include <QDragEnterEvent>
 #include <QDropEvent>
 #include <QFont>
@@ -36,6 +37,7 @@
 #include <QLinearGradient>
 #include <QLineEdit>
 #include <QListWidget>
+#include <QMessageBox>
 #include <QMimeData>
 #include <QPainter>
 #include <QPen>
@@ -251,10 +253,51 @@ StockView::StockView(AppContext &context, QWidget *parent)
     simBtn->setCursor(Qt::PointingHandCursor);
     simBtn->setToolTip(QStringLiteral("Ouvrir la fenetre de simulation d'achat, vente et paiement"));
 
+    auto *divBtn = new QPushButton(QStringLiteral("Dividendes BRVM"), this);
+    divBtn->setCursor(Qt::PointingHandCursor);
+    divBtn->setToolTip(QStringLiteral("Calendrier indicatif des dividendes BRVM"));
+
     headerRow->addLayout(titleCol, 1);
     headerRow->addWidget(m_symbolEdit);
     headerRow->addWidget(addBtn);
+    headerRow->addWidget(divBtn);
     headerRow->addWidget(simBtn);
+
+    // Onglets nets de separation des marches (evite de se perdre entre BRVM, Actions et Crypto)
+    auto *marketTabRow = new QHBoxLayout();
+    marketTabRow->setSpacing(6);
+    m_marketModeGroup = new QButtonGroup(this);
+    m_marketModeGroup->setExclusive(true);
+    const struct { const char *lbl; int idx; } mTabs[] = {
+        {"Tous les marchés", 0},
+        {"BRVM (XOF)", 1},
+        {"Actions US / EU", 2},
+        {"Pôle Crypto", 3}
+    };
+    for (const auto &mt : mTabs) {
+        auto *b = new QPushButton(QString::fromUtf8(mt.lbl), this);
+        b->setCheckable(true);
+        b->setProperty("segment", true);
+        b->setCursor(Qt::PointingHandCursor);
+        if (mt.idx == 0) {
+            b->setChecked(true);
+        }
+        m_marketModeGroup->addButton(b, mt.idx);
+        marketTabRow->addWidget(b);
+    }
+    marketTabRow->addStretch();
+
+    // Barre alerte de prix sur l'actif actif
+    m_alertThresholdSpin = new QDoubleSpinBox(this);
+    m_alertThresholdSpin->setRange(0.0, 1000000000.0);
+    m_alertThresholdSpin->setDecimals(2);
+    m_alertThresholdSpin->setPrefix(QStringLiteral("Seuil : "));
+    m_alertThresholdSpin->setFixedWidth(160);
+    auto *setAlertBtn = new QPushButton(QStringLiteral("Alerte prix"), this);
+    setAlertBtn->setCursor(Qt::PointingHandCursor);
+    setAlertBtn->setToolTip(QStringLiteral("Recevoir une notification PC si le cours dépasse ce seuil"));
+    marketTabRow->addWidget(m_alertThresholdSpin);
+    marketTabRow->addWidget(setAlertBtn);
 
     auto *body = new QHBoxLayout();
     body->setSpacing(14);
@@ -307,7 +350,10 @@ StockView::StockView(AppContext &context, QWidget *parent)
     m_marketFilterCombo->addItem(QStringLiteral("BRVM (UEMOA - XOF)"), QStringLiteral("BRVM"));
     m_marketFilterCombo->addItem(QStringLiteral("Actions US (USD)"), QStringLiteral("US"));
     m_marketFilterCombo->addItem(QStringLiteral("Actions Europe (EUR)"), QStringLiteral("Europe"));
-    m_marketFilterCombo->addItem(QStringLiteral("Crypto & Indices"), QStringLiteral("Crypto & Indices"));
+    m_marketFilterCombo->addItem(QStringLiteral("Pôle Crypto (Tous)"), QStringLiteral("CRYPTO_ALL"));
+    m_marketFilterCombo->addItem(QStringLiteral("  Crypto - Majeurs"), QStringLiteral("Crypto - Majeurs"));
+    m_marketFilterCombo->addItem(QStringLiteral("  Crypto - Stablecoins & Alt"), QStringLiteral("Crypto - Stablecoins"));
+    m_marketFilterCombo->addItem(QStringLiteral("Indices & Or"), QStringLiteral("Indices & Or"));
 
     m_catalogList = new MarketCatalogList(catalogCard);
     m_catalogList->setStyleSheet(QStringLiteral("border: none; background: transparent;"));
@@ -341,6 +387,11 @@ StockView::StockView(AppContext &context, QWidget *parent)
 
     m_priceLabel = new QLabel(QStringLiteral("-"), chartCard);
     m_priceLabel->setStyleSheet(QStringLiteral("font-size: 20px; font-weight: 700; background: transparent;"));
+    m_priceLabel->setProperty("mono", true);
+
+    m_pairEquivLabel = new QLabel(chartCard);
+    m_pairEquivLabel->setProperty("badge", QStringLiteral("neutral"));
+    m_pairEquivLabel->setVisible(false);
 
     m_changePill = new QLabel(QStringLiteral("0.00 %"), chartCard);
     m_changePill->setProperty("badge", QStringLiteral("neutral"));
@@ -386,6 +437,7 @@ StockView::StockView(AppContext &context, QWidget *parent)
 
     topBar->addWidget(m_symbolHeaderLabel);
     topBar->addWidget(m_priceLabel);
+    topBar->addWidget(m_pairEquivLabel);
     topBar->addWidget(m_changePill);
     topBar->addStretch();
     topBar->addWidget(new QLabel(QStringLiteral("Devise :"), chartCard));
@@ -451,6 +503,27 @@ StockView::StockView(AppContext &context, QWidget *parent)
     chartCardLay->addWidget(m_chartView, 1);
     chartCardLay->addWidget(m_statusLabel);
 
+    // Panneau Convertisseur Crypto / Devises instantane (visible sur actifs Crypto ou sur demande)
+    m_cryptoConvCard = new QFrame(this);
+    m_cryptoConvCard->setProperty("card", true);
+    auto *convLay = new QHBoxLayout(m_cryptoConvCard);
+    convLay->setContentsMargins(12, 8, 12, 8);
+    convLay->setSpacing(10);
+    auto *convTitle = new QLabel(QStringLiteral("Convertisseur rapide XOF -> Actif :"), m_cryptoConvCard);
+    convTitle->setProperty("sectionTitle", true);
+    m_convXofSpin = new QDoubleSpinBox(m_cryptoConvCard);
+    m_convXofSpin->setRange(0.0, 10000000000.0);
+    m_convXofSpin->setDecimals(0);
+    m_convXofSpin->setSingleStep(10000.0);
+    m_convXofSpin->setSuffix(QStringLiteral(" XOF"));
+    m_convXofSpin->setValue(100000.0);
+    m_convResultLabel = new QLabel(QStringLiteral("= -"), m_cryptoConvCard);
+    m_convResultLabel->setProperty("mono", true);
+    convLay->addWidget(convTitle);
+    convLay->addWidget(m_convXofSpin);
+    convLay->addWidget(m_convResultLabel, 1);
+    m_cryptoConvCard->setVisible(false);
+
     m_quoteModel = new QuoteTableModel(this);
     m_table = new QTableView(this);
     m_table->setModel(m_quoteModel);
@@ -466,16 +539,58 @@ StockView::StockView(AppContext &context, QWidget *parent)
     m_table->setVisible(false);
 
     rightPane->addWidget(chartCard, 1);
+    rightPane->addWidget(m_cryptoConvCard);
     rightPane->addWidget(m_table);
 
     body->addLayout(leftColumn);
     body->addLayout(rightPane, 1);
 
     layout->addLayout(headerRow);
+    layout->addLayout(marketTabRow);
     layout->addLayout(body, 1);
 
     connect(addBtn, &QPushButton::clicked, this, &StockView::onAddSymbol);
     connect(simBtn, &QPushButton::clicked, this, &StockView::openSimulatorRequested);
+    connect(divBtn, &QPushButton::clicked, this, [this]() {
+        QMessageBox::information(
+            this,
+            QStringLiteral("Calendrier indicatif Dividendes BRVM"),
+            QStringLiteral("Principaux détachements BRVM (à titre indicatif) :\n\n"
+                           "- Sonatel (SNTS.BRVM) : Mai / Juin (~7.2 % rendement)\n"
+                           "- Orange CI (ORAC.BRVM) : Mai / Juin (~6.8 % rendement)\n"
+                           "- SGBCI (SGBC.BRVM) : Juin (~6.5 % rendement)\n"
+                           "- Bank of Africa CI (BOAC.BRVM) : Juin / Juillet (~7.5 % rendement)\n"
+                           "- TotalEnergies CI (TTLC.BRVM) : Juillet (~5.9 % rendement)"));
+    });
+    connect(setAlertBtn, &QPushButton::clicked, this, [this]() {
+        const QString sym = currentSymbol();
+        const double threshold = m_alertThresholdSpin->value();
+        if (!sym.isEmpty() && threshold > 0.0) {
+            m_priceAlerts.insert(sym, threshold);
+            m_statusLabel->setText(QStringLiteral("Alerte enregistrée : notification dès que %1 >= %2")
+                                       .arg(sym)
+                                       .arg(QString::number(threshold, 'f', 2)));
+        }
+    });
+    connect(m_convXofSpin, qOverload<double>(&QDoubleSpinBox::valueChanged), this, [this]() {
+        updateCryptoConverter(m_lastDisplayedPrice);
+    });
+    connect(m_marketModeGroup, qOverload<int>(&QButtonGroup::buttonClicked), this, [this](int modeId) {
+        if (modeId == 0) {
+            m_marketFilterCombo->setCurrentIndex(0);
+        } else if (modeId == 1) {
+            m_marketFilterCombo->setCurrentIndex(m_marketFilterCombo->findData(QStringLiteral("BRVM")));
+        } else if (modeId == 2) {
+            m_marketFilterCombo->setCurrentIndex(m_marketFilterCombo->findData(QStringLiteral("US")));
+        } else if (modeId == 3) {
+            m_marketFilterCombo->setCurrentIndex(m_marketFilterCombo->findData(QStringLiteral("CRYPTO_ALL")));
+            if (!m_context.stocks().watchedSymbols().contains(QStringLiteral("BTC-USD"))) {
+                followAndSelectSymbol(QStringLiteral("BTC-USD"));
+            } else {
+                focusSymbol(QStringLiteral("BTC-USD"));
+            }
+        }
+    });
     connect(m_symbolEdit, &QLineEdit::returnPressed, this, &StockView::onAddSymbol);
     connect(removeBtn, &QPushButton::clicked, this, &StockView::onRemoveSymbol);
     connect(refreshBtn, &QPushButton::clicked, this, &StockView::onRefreshSelected);
@@ -584,6 +699,11 @@ void StockView::onLiveTick()
     }
 }
 
+void StockView::focusSymbol(const QString &symbol)
+{
+    followAndSelectSymbol(symbol);
+}
+
 void StockView::followAndSelectSymbol(const QString &symbol)
 {
     const QString clean = symbol.trimmed().toUpper();
@@ -673,7 +793,11 @@ void StockView::populateMarketCatalog()
 
     m_catalogList->clear();
     for (const MarketAsset &asset : StockService::marketCatalog()) {
-        if (!marketFilter.isEmpty() && asset.market != marketFilter) {
+        if (marketFilter == QStringLiteral("CRYPTO_ALL")) {
+            if (!asset.market.startsWith(QStringLiteral("Crypto"))) {
+                continue;
+            }
+        } else if (!marketFilter.isEmpty() && asset.market != marketFilter) {
             continue;
         }
         if (!query.isEmpty()
@@ -727,7 +851,10 @@ void StockView::updateQuoteHeader(const QString &symbol, const QList<StockQuote>
     const int decimals = (cur == QStringLiteral("XOF")) ? 0 : 2;
 
     if (list.isEmpty()) {
+        m_lastDisplayedPrice = 0.0;
         m_priceLabel->setText(QStringLiteral("-"));
+        m_pairEquivLabel->setVisible(false);
+        m_cryptoConvCard->setVisible(false);
         m_changePill->setText(QStringLiteral("-"));
         m_changePill->setProperty("badge", QStringLiteral("neutral"));
         m_changePill->style()->unpolish(m_changePill);
@@ -737,10 +864,27 @@ void StockView::updateQuoteHeader(const QString &symbol, const QList<StockQuote>
 
     const double firstOpen = (list.first().open > 0.0) ? list.first().open : list.first().close;
     const double lastClose = list.last().close;
+    m_lastDisplayedPrice = lastClose;
     const double pct = (firstOpen > 0.0) ? ((lastClose - firstOpen) / firstOpen * 100.0) : 0.0;
     const QString sign = (pct >= 0.0) ? QStringLiteral("+") : QString();
 
     m_priceLabel->setText(QStringLiteral("%1 %2").arg(QString::number(lastClose, 'f', decimals), cur));
+
+    const bool isCrypto = symbol.contains(QStringLiteral("-USD"), Qt::CaseInsensitive);
+    m_cryptoConvCard->setVisible(isCrypto || m_marketFilterCombo->currentData().toString().startsWith(QStringLiteral("Crypto")));
+    if (isCrypto) {
+        const double rateUsd = m_context.stocks().conversionRate(cur, QStringLiteral("USD"));
+        const double rateXof = m_context.stocks().conversionRate(cur, QStringLiteral("XOF"));
+        const QString altTxt = (cur == QStringLiteral("XOF"))
+                                   ? QStringLiteral("~ %1 USD").arg(QString::number(lastClose * rateUsd, 'f', 2))
+                                   : QStringLiteral("~ %1 XOF").arg(QString::number(lastClose * rateXof, 'f', 0));
+        m_pairEquivLabel->setText(altTxt);
+        m_pairEquivLabel->setVisible(true);
+    } else {
+        m_pairEquivLabel->setVisible(false);
+    }
+    updateCryptoConverter(lastClose);
+    checkPriceAlert(symbol, lastClose);
     m_changePill->setText(QStringLiteral("%1%2 %").arg(sign, QString::number(pct, 'f', 2)));
     m_changePill->setProperty("badge", pct >= 0.0 ? QStringLiteral("up") : QStringLiteral("down"));
     m_changePill->style()->unpolish(m_changePill);
@@ -753,6 +897,38 @@ void StockView::updateQuoteHeader(const QString &symbol, const QList<StockQuote>
             .arg(formatAxisLabel(list.last()))
             .arg(QString::number(lastClose, 'f', decimals))
             .arg(QTime::currentTime().toString(QStringLiteral("HH:mm:ss"))));
+}
+
+void StockView::updateCryptoConverter(double currentUnitPrice)
+{
+    if (m_convResultLabel == nullptr || m_convXofSpin == nullptr) {
+        return;
+    }
+    const QString sym = currentSymbol();
+    const QString cur = m_context.stocks().displayCurrency();
+    const double xofPrice = currentUnitPrice * m_context.stocks().conversionRate(cur, QStringLiteral("XOF"));
+    if (xofPrice <= 0.0) {
+        m_convResultLabel->setText(QStringLiteral("= -"));
+        return;
+    }
+    const double qty = m_convXofSpin->value() / xofPrice;
+    m_convResultLabel->setText(QStringLiteral("= %1 %2").arg(QString::number(qty, 'f', 6), sym));
+}
+
+void StockView::checkPriceAlert(const QString &symbol, double currentPrice)
+{
+    if (!m_priceAlerts.contains(symbol)) {
+        return;
+    }
+    const double target = m_priceAlerts.value(symbol);
+    if (target > 0.0 && currentPrice >= target) {
+        m_priceAlerts.remove(symbol);
+        m_context.pushNotification(
+            QStringLiteral("Alerte cours atteinte : %1").arg(symbol),
+            QStringLiteral("Le cours (%1 %2) a franchi votre seuil cible de %3.")
+                .arg(QString::number(currentPrice, 'f', 2), m_context.stocks().displayCurrency(), QString::number(target, 'f', 2)),
+            false);
+    }
 }
 
 void StockView::renderLineChart(const QList<StockQuote> &list, bool dark)

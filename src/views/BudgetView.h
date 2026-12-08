@@ -13,6 +13,7 @@ class AppContext;
 class BudgetTableModel;
 class QPushButton;
 class QTableView;
+class QVBoxLayout;
 
 class BudgetView : public QWidget
 {
@@ -26,6 +27,8 @@ private slots:
     void onEdit();
     void onDelete();
     void updateActionButtons();
+    void rebuildBuckets();
+    void onAddBucket();
 
 private:
     AppContext &m_context;
@@ -33,6 +36,7 @@ private:
     QTableView *m_table = nullptr;
     QPushButton *m_editBtn = nullptr;
     QPushButton *m_deleteBtn = nullptr;
+    QVBoxLayout *m_bucketsLayout = nullptr;
 };
 
 #endif // CASHFLOOD_VIEWS_BUDGETVIEW_H

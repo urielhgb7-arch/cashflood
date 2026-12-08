@@ -1,6 +1,6 @@
 /**
  * @file DashboardView.cpp
- * @brief Implémentation du tableau de bord bento adaptatif clair/sombre (B2).
+ * @brief Implémentation du tableau de bord 60/30/10 avec Reste à vivre, Score Santé et Heatmap GitHub.
  * @author Groupe 08
  */
 
@@ -9,18 +9,21 @@
 #include "services/AccountService.h"
 #include "services/AppContext.h"
 #include "services/BudgetService.h"
+#include "services/DebtService.h"
 #include "services/SettingsService.h"
 #include "services/StatisticsService.h"
 #include "services/TransactionService.h"
 #include "utils/AppInfo.h"
 #include "views/BalanceLineChart.h"
 #include "views/CategoryPieChart.h"
+#include "views/GitHubHeatmapWidget.h"
 
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLocale>
 #include <QPushButton>
+#include <QScrollArea>
 #include <QStringList>
 #include <QStyle>
 #include <QVBoxLayout>
@@ -36,8 +39,8 @@ QFrame *makeKpiCard(const QString &title,
     auto *card = new QFrame(parent);
     card->setProperty("kpiCard", true);
     auto *layout = new QVBoxLayout(card);
-    layout->setContentsMargins(16, 14, 16, 14);
-    layout->setSpacing(6);
+    layout->setContentsMargins(16, 13, 16, 13);
+    layout->setSpacing(5);
 
     auto *titleLbl = new QLabel(title, card);
     titleLbl->setProperty("kpiTitle", true);
@@ -72,33 +75,42 @@ DashboardView::DashboardView(AppContext &context, QWidget *parent)
     : QWidget(parent)
     , m_context(context)
 {
-    auto *layout = new QVBoxLayout(this);
-    layout->setContentsMargins(24, 20, 24, 20);
-    layout->setSpacing(16);
+    auto *outer = new QVBoxLayout(this);
+    outer->setContentsMargins(0, 0, 0, 0);
 
-    // --- En-tête éditorial de page ---
+    auto *scroll = new QScrollArea(this);
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    auto *content = new QWidget(scroll);
+    content->setObjectName(QStringLiteral("scrollContent"));
+    scroll->setWidget(content);
+    outer->addWidget(scroll);
+
+    auto *layout = new QVBoxLayout(content);
+    layout->setContentsMargins(24, 18, 24, 24);
+    layout->setSpacing(15);
+
     auto *headerRow = new QHBoxLayout();
     auto *titleCol = new QVBoxLayout();
     titleCol->setSpacing(2);
-    auto *pageTitle = new QLabel(QStringLiteral("Tableau de bord"), this);
+    auto *pageTitle = new QLabel(QStringLiteral("Tableau de bord"), content);
     pageTitle->setProperty("pageTitle", true);
-    m_subtitleLabel = new QLabel(this);
+    m_subtitleLabel = new QLabel(content);
     m_subtitleLabel->setProperty("pageSubtitle", true);
     titleCol->addWidget(pageTitle);
     titleCol->addWidget(m_subtitleLabel);
 
-    auto *addTxBtn = new QPushButton(QStringLiteral("+ Nouvelle transaction"), this);
+    auto *addTxBtn = new QPushButton(QStringLiteral("+ Nouvelle transaction"), content);
     addTxBtn->setProperty("primary", true);
     addTxBtn->setCursor(Qt::PointingHandCursor);
-    auto *accountsBtn = new QPushButton(QStringLiteral("Gérer les comptes"), this);
+    auto *accountsBtn = new QPushButton(QStringLiteral("Gérer les comptes"), content);
     accountsBtn->setCursor(Qt::PointingHandCursor);
 
     headerRow->addLayout(titleCol, 1);
     headerRow->addWidget(accountsBtn);
     headerRow->addWidget(addTxBtn);
 
-    // --- Bandeau d'accueil affiché automatiquement quand la base est encore vide ---
-    m_welcomeBanner = new QFrame(this);
+    m_welcomeBanner = new QFrame(content);
     m_welcomeBanner->setProperty("banner", QStringLiteral("welcome"));
     auto *welcomeLayout = new QHBoxLayout(m_welcomeBanner);
     welcomeLayout->setContentsMargins(16, 12, 16, 12);
@@ -117,14 +129,14 @@ DashboardView::DashboardView(AppContext &context, QWidget *parent)
     welcomeLayout->addWidget(firstAccBtn);
     welcomeLayout->addWidget(demoBtn);
 
-    // --- Grille Bento KPI (1 carte Hero Solde + 3 cartes mensuelles) ---
+    // Grille Bento KPI (60/30/10 strict)
     auto *kpiRow = new QHBoxLayout();
-    kpiRow->setSpacing(14);
+    kpiRow->setSpacing(12);
 
-    auto *heroCard = new QFrame(this);
+    auto *heroCard = new QFrame(content);
     heroCard->setProperty("heroCard", true);
     auto *heroLayout = new QVBoxLayout(heroCard);
-    heroLayout->setContentsMargins(18, 14, 18, 14);
+    heroLayout->setContentsMargins(18, 13, 18, 13);
     heroLayout->setSpacing(4);
     auto *heroLbl = new QLabel(QStringLiteral("SOLDE TOTAL CONSOLIDÉ"), heroCard);
     heroLbl->setProperty("heroLabel", true);
@@ -137,36 +149,45 @@ DashboardView::DashboardView(AppContext &context, QWidget *parent)
     heroLayout->addWidget(m_accountsCountLabel);
 
     kpiRow->addWidget(heroCard, 2);
-    kpiRow->addWidget(makeKpiCard(QStringLiteral("REVENUS DU MOIS"), QStringLiteral("income"), m_monthIncomeLabel, this), 1);
-    kpiRow->addWidget(makeKpiCard(QStringLiteral("DÉPENSES DU MOIS"), QStringLiteral("expense"), m_monthExpenseLabel, this), 1);
-    kpiRow->addWidget(makeKpiCard(QStringLiteral("SOLDE NET DU MOIS"), QStringLiteral("true"), m_monthNetLabel, this), 1);
+    kpiRow->addWidget(makeKpiCard(QStringLiteral("RESTE À VIVRE / JOUR"), QStringLiteral("true"), m_safeToSpendLabel, content), 1);
+    kpiRow->addWidget(makeKpiCard(QStringLiteral("SCORE SANTÉ"), QStringLiteral("true"), m_healthScoreLabel, content), 1);
+    kpiRow->addWidget(makeKpiCard(QStringLiteral("REVENUS DU MOIS"), QStringLiteral("income"), m_monthIncomeLabel, content), 1);
+    kpiRow->addWidget(makeKpiCard(QStringLiteral("DÉPENSES DU MOIS"), QStringLiteral("expense"), m_monthExpenseLabel, content), 1);
 
-    // --- Bandeau d'aperçu rapide de TOUS les comptes ---
-    auto *accountsHeader = new QLabel(QStringLiteral("Mes comptes"), this);
+    auto *accountsHeader = new QLabel(QStringLiteral("Mes comptes"), content);
     accountsHeader->setProperty("sectionTitle", true);
     m_accountsStripLayout = new QHBoxLayout();
     m_accountsStripLayout->setSpacing(12);
 
-    // --- Bandeau d'alertes budgétaires (stylé par propriété dynamique alertState) ---
-    m_alertsLabel = new QLabel(this);
+    m_alertsLabel = new QLabel(content);
     m_alertsLabel->setWordWrap(true);
 
-    // --- Deux graphiques encadrés dans des cartes propres ---
+    // Carte Heatmap exacte GitHub
+    auto *heatCard = new QFrame(content);
+    heatCard->setProperty("card", true);
+    auto *heatLay = new QVBoxLayout(heatCard);
+    heatLay->setContentsMargins(12, 8, 12, 10);
+    m_heatmap = new GitHubHeatmapWidget(heatCard);
+    heatLay->addWidget(m_heatmap);
+
+    // Graphiques Bento
     auto *chartsRow = new QHBoxLayout();
     chartsRow->setSpacing(14);
 
-    auto *pieCard = new QFrame(this);
+    auto *pieCard = new QFrame(content);
     pieCard->setProperty("card", true);
     auto *pieCardLayout = new QVBoxLayout(pieCard);
     pieCardLayout->setContentsMargins(10, 10, 10, 10);
     m_pieChart = new CategoryPieChart(pieCard);
+    m_pieChart->setMinimumHeight(250);
     pieCardLayout->addWidget(m_pieChart);
 
-    auto *lineCard = new QFrame(this);
+    auto *lineCard = new QFrame(content);
     lineCard->setProperty("card", true);
     auto *lineCardLayout = new QVBoxLayout(lineCard);
     lineCardLayout->setContentsMargins(10, 10, 10, 10);
     m_lineChart = new BalanceLineChart(lineCard);
+    m_lineChart->setMinimumHeight(250);
     lineCardLayout->addWidget(m_lineChart);
 
     chartsRow->addWidget(pieCard, 1);
@@ -178,18 +199,23 @@ DashboardView::DashboardView(AppContext &context, QWidget *parent)
     layout->addWidget(accountsHeader);
     layout->addLayout(m_accountsStripLayout);
     layout->addWidget(m_alertsLabel);
-    layout->addLayout(chartsRow, 1);
+    layout->addWidget(heatCard);
+    layout->addLayout(chartsRow);
 
     connect(addTxBtn, &QPushButton::clicked, this, &DashboardView::requestAddTransaction);
     connect(accountsBtn, &QPushButton::clicked, this, &DashboardView::requestOpenAccounts);
     connect(firstAccBtn, &QPushButton::clicked, this, &DashboardView::requestOpenAccounts);
     connect(demoBtn, &QPushButton::clicked, this, &DashboardView::requestLoadDemo);
+    connect(m_heatmap, &GitHubHeatmapWidget::yearChanged, this, &DashboardView::refreshHeatmap);
     connect(&m_context.transactions(), &TransactionService::transactionsChanged, this, &DashboardView::refresh);
     connect(&m_context.accounts(), &AccountService::accountsChanged, this, &DashboardView::refresh);
     connect(&m_context.budgets(), &BudgetService::budgetsChanged, this, &DashboardView::refresh);
+    connect(&m_context.debts(), &DebtService::debtsChanged, this, &DashboardView::refresh);
     connect(&m_context, &AppContext::dataReset, this, &DashboardView::refresh);
     connect(&m_context.settings(), &SettingsService::themeModeChanged,
             this, &DashboardView::applyThemeToCharts);
+    connect(&m_context.settings(), &SettingsService::privacyModeChanged,
+            this, &DashboardView::refresh);
 
     refresh();
 }
@@ -205,17 +231,23 @@ void DashboardView::refresh()
     const QList<Account> accounts = m_context.accounts().findAll();
     m_welcomeBanner->setVisible(accounts.isEmpty());
 
+    const bool privacy = m_context.settings().privacyModeEnabled();
     const MonthlySummary summary = m_context.statistics().monthlySummary(today);
+    const qint64 totalBal = m_context.accounts().totalBalance();
 
-    m_totalBalanceLabel->setText(AppInfo::formatAmount(m_context.accounts().totalBalance()));
-    m_accountsCountLabel->setText(QStringLiteral("%1 compte(s) actif(s)").arg(accounts.size()));
-    m_monthIncomeLabel->setText(AppInfo::formatAmount(summary.income));
-    m_monthExpenseLabel->setText(AppInfo::formatAmount(summary.expenses));
-    m_monthNetLabel->setText(AppInfo::formatAmount(summary.net));
+    qint64 totalDebt = 0;
+    qint64 upcomingPayables = 0;
+    for (const Debt &d : m_context.debts().findAll()) {
+        if (d.kind == DebtKind::Payable && !d.isSettled()) {
+            totalDebt += d.remainingAmount();
+            if (d.dueDate.isValid() && d.dueDate <= today.addDays(30)) {
+                upcomingPayables += d.remainingAmount();
+            }
+        }
+    }
 
-    rebuildAccountStrip();
+    const qint64 dailySafe = m_context.statistics().safeToSpendDaily(totalBal, upcomingPayables, today);
 
-    // Synthèse des budgets en alerte (>= 80% ou dépassés) sans couleurs figées en dur
     QStringList alerts;
     for (const BudgetStatus &st : m_context.budgets().allStatuses(today)) {
         if (!st.budget.active) {
@@ -230,6 +262,21 @@ void DashboardView::refresh()
         }
     }
 
+    const int score = m_context.statistics().financialHealthScore(today, totalBal, totalDebt, alerts.size());
+
+    auto maskIfNeeded = [privacy](qint64 amt) {
+        return privacy ? QStringLiteral("•••••• XOF") : AppInfo::formatAmount(amt);
+    };
+
+    m_totalBalanceLabel->setText(maskIfNeeded(totalBal));
+    m_accountsCountLabel->setText(QStringLiteral("%1 compte(s) actif(s)").arg(accounts.size()));
+    m_safeToSpendLabel->setText(maskIfNeeded(dailySafe) + QStringLiteral("/j"));
+    m_healthScoreLabel->setText(QStringLiteral("%1 / 100").arg(score));
+    m_monthIncomeLabel->setText(maskIfNeeded(summary.income));
+    m_monthExpenseLabel->setText(maskIfNeeded(summary.expenses));
+
+    rebuildAccountStrip();
+
     if (alerts.isEmpty()) {
         m_alertsLabel->setVisible(false);
     } else {
@@ -243,7 +290,17 @@ void DashboardView::refresh()
     m_pieChart->setData(summary.topExpenses, QStringLiteral("Dépenses du mois"));
     m_lineChart->setData(m_context.statistics().balanceHistory(0, today.addMonths(-5), today),
                          QStringLiteral("Évolution du solde (6 mois)"));
+
+    m_heatmap->setPrivacyMode(privacy);
+    refreshHeatmap(m_heatmap->selectedYear());
     applyThemeToCharts(m_context.settings().themeMode());
+}
+
+void DashboardView::refreshHeatmap(int year)
+{
+    const QDate jan1(year, 1, 1);
+    const QDate dec31(year, 12, 31);
+    m_heatmap->setYearData(year, m_context.statistics().dailyExpenses(jan1, dec31));
 }
 
 void DashboardView::rebuildAccountStrip()
@@ -262,11 +319,12 @@ void DashboardView::rebuildAccountStrip()
         return;
     }
 
+    const bool privacy = m_context.settings().privacyModeEnabled();
     const int maxShown = qMin(4, accounts.size());
     for (int i = 0; i < maxShown; ++i) {
         const Account &acc = accounts.at(i);
         const qint64 bal = m_context.accounts().balanceOf(acc.id);
-        const QString accent = acc.color.isEmpty() ? QStringLiteral("#0D9488") : acc.color;
+        const QString accent = acc.color.isEmpty() ? QStringLiteral("#11130C") : acc.color;
 
         auto *card = new QFrame(this);
         card->setProperty("card", true);
@@ -274,7 +332,6 @@ void DashboardView::rebuildAccountStrip()
         row->setContentsMargins(0, 10, 14, 10);
         row->setSpacing(12);
 
-        // Bandeau vertical couleur du compte
         auto *stripe = new QFrame(card);
         stripe->setFixedWidth(5);
         stripe->setStyleSheet(QStringLiteral("background-color: %1; border-radius: 2px;").arg(accent));
@@ -285,8 +342,11 @@ void DashboardView::rebuildAccountStrip()
         nameLbl->setStyleSheet(QStringLiteral("font-weight: 700; font-size: 13px; background: transparent;"));
         auto *typeLbl = new QLabel(accountTypeName(acc.type), card);
         typeLbl->setProperty("muted", true);
-        auto *balLbl = new QLabel(AppInfo::formatAmount(bal, acc.currency), card);
-        balLbl->setStyleSheet(QStringLiteral("font-weight: 700; font-size: 15px; background: transparent;"));
+        auto *balLbl = new QLabel(privacy ? QStringLiteral("•••••• %1").arg(acc.currency)
+                                          : AppInfo::formatAmount(bal, acc.currency),
+                                  card);
+        balLbl->setProperty("mono", true);
+        balLbl->setStyleSheet(QStringLiteral("font-weight: 700; font-size: 14px; background: transparent;"));
 
         info->addWidget(nameLbl);
         info->addWidget(typeLbl);
@@ -302,4 +362,5 @@ void DashboardView::applyThemeToCharts(ThemeMode mode)
 {
     m_pieChart->applyTheme(mode);
     m_lineChart->applyTheme(mode);
+    m_heatmap->setThemeMode(mode);
 }

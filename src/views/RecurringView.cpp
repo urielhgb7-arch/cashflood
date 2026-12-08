@@ -10,9 +10,11 @@
 #include "services/AccountService.h"
 #include "services/AppContext.h"
 #include "services/RecurrenceService.h"
+#include "utils/AppInfo.h"
 #include "views/RecurringDialog.h"
 #include "views/UiIcons.h"
 
+#include <QFrame>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QLabel>
@@ -73,8 +75,17 @@ RecurringView::RecurringView(AppContext &context, QWidget *parent)
     m_table->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
     m_table->setEditTriggers(QAbstractItemView::NoEditTriggers);
 
+    m_radarLabel = new QLabel(this);
+    m_radarLabel->setWordWrap(true);
+    m_radarLabel->setProperty("alertState", QStringLiteral("ok"));
+
     layout->addLayout(headerRow);
+    layout->addWidget(m_radarLabel);
     layout->addWidget(m_table, 1);
+
+    connect(m_model, &QAbstractItemModel::modelReset, this, &RecurringView::updateRadar);
+    connect(&m_context.recurrences(), &RecurrenceService::recurringChanged, this, &RecurringView::updateRadar);
+    updateRadar();
 
     connect(addBtn, &QPushButton::clicked, this, &RecurringView::onAdd);
     connect(editBtn, &QPushButton::clicked, this, &RecurringView::onEdit);
@@ -156,4 +167,45 @@ void RecurringView::onGenerateDue()
     QMessageBox::information(this,
                              QStringLiteral("Échéances générées"),
                              QStringLiteral("%1 transaction(s) récurrente(s) créée(s).").arg(count));
+}
+
+void RecurringView::updateRadar()
+{
+    if (m_radarLabel == nullptr) {
+        return;
+    }
+    qint64 annualOut = 0;
+    qint64 annualIn = 0;
+    int activeSubs = 0;
+    int dueSoon = 0;
+    const QDate today = QDate::currentDate();
+
+    for (const RecurringTransaction &r : m_context.recurrences().findAll()) {
+        if (!r.active) {
+            continue;
+        }
+        qint64 mult = 12;
+        if (r.frequency == RecurrenceFrequency::Daily) {
+            mult = 365;
+        } else if (r.frequency == RecurrenceFrequency::Weekly) {
+            mult = 52;
+        } else if (r.frequency == RecurrenceFrequency::Yearly) {
+            mult = 1;
+        }
+        if (r.kind == TransactionKind::Expense) {
+            annualOut += r.amount * mult;
+            ++activeSubs;
+        } else {
+            annualIn += r.amount * mult;
+        }
+        if (r.nextDue.isValid() && r.nextDue <= today.addDays(7)) {
+            ++dueSoon;
+        }
+    }
+
+    m_radarLabel->setText(
+        QStringLiteral("Radar Abonnements : %1 charge(s) active(s)  |  Coût mensuel moyen : <b>%2</b>  |  Coût annuel projeté : <b>%3</b>  |  Échéances sous 7 j : <b>%4</b>")
+            .arg(activeSubs)
+            .arg(AppInfo::formatAmount(annualOut / 12), AppInfo::formatAmount(annualOut))
+            .arg(dueSoon));
 }

@@ -9,8 +9,8 @@
 #include "services/AppContext.h"
 #include "services/ReportService.h"
 #include "services/SettingsService.h"
+#include "views/RichDateEdit.h"
 
-#include <QDateEdit>
 #include <QDialogButtonBox>
 #include <QFileDialog>
 #include <QFileInfo>
@@ -18,6 +18,7 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QVBoxLayout>
+#include <QVariant>
 
 ReportDialog::ReportDialog(AppContext &context, QWidget *parent)
     : QDialog(parent)
@@ -29,9 +30,8 @@ ReportDialog::ReportDialog(AppContext &context, QWidget *parent)
     auto *layout = new QVBoxLayout(this);
     auto *form = new QFormLayout();
 
-    m_monthEdit = new QDateEdit(QDate::currentDate(), this);
+    m_monthEdit = new RichDateEdit(QDate::currentDate(), this);
     m_monthEdit->setDisplayFormat(QStringLiteral("MM/yyyy"));
-    m_monthEdit->setCalendarPopup(true);
 
     form->addRow(QStringLiteral("Mois du rapport :"), m_monthEdit);
 

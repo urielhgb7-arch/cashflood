@@ -52,7 +52,13 @@ public:
         Expand,
         Rewind10,
         Forward10,
-        Playlist
+        Playlist,
+        Eye,
+        EyeOff,
+        Lock,
+        Search,
+        Calendar,
+        Simulator
     };
 
     static QIcon icon(Kind kind, const QColor &color, int size = 20);

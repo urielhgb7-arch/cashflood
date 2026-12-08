@@ -1,6 +1,6 @@
 /**
  * @file FloatingThemeButton.h
- * @brief Bouton rond flottant animé pour basculer entre thème clair et thème sombre (B1).
+ * @brief Bouton Option A (38x38 px aligné) pour basculer entre thème clair et thème sombre.
  * @author Groupe 08
  */
 
@@ -12,8 +12,8 @@
 class QPropertyAnimation;
 
 /**
- * @brief Bouton circulaire flottant (50x50 px) avec rotation et morphing soleil/lune
- *        servant d'origine à la transition radiale clair/sombre.
+ * @brief Bouton carré arrondi (38x38 px) aligné sur la barre d'actions, avec rotation
+ *        et morphing soleil/lune servant d'origine à la transition radiale clair/sombre.
  */
 class FloatingThemeButton : public QAbstractButton
 {

@@ -1,6 +1,7 @@
 /**
  * @file TransactionDialog.h
- * @brief Dialogue de création et de modification d'une transaction (F1, B4).
+ * @brief Dialogue modernisé de saisie de transaction : slider glissant Dépense/Revenu,
+ *        calendrier complet Année/Mois/Semaine/Jour et pastilles d'étiquettes.
  * @author Groupe 08
  */
 
@@ -10,40 +11,43 @@
 #include "models/Transaction.h"
 
 #include <QDialog>
+#include <QList>
 
 class AppContext;
+class KindSliderWidget;
 class QComboBox;
-class QDateEdit;
 class QLineEdit;
-class QListWidget;
+class QPushButton;
 class QSpinBox;
+class RichDateEdit;
 
 /**
- * @brief Saisit ou édite les champs d'une transaction (compte, catégorie, sens, montant, date, libellé, étiquettes).
+ * @brief Saisit ou édite une transaction avec switch glissant et pastilles cliquables.
  */
 class TransactionDialog : public QDialog
 {
     Q_OBJECT
 
 public:
-    TransactionDialog(AppContext &context,
-                      const Transaction &transaction = Transaction(),
-                      QWidget *parent = nullptr);
+    explicit TransactionDialog(AppContext &context,
+                               const Transaction &transaction = Transaction(),
+                               QWidget *parent = nullptr);
 
     Transaction result() const;
 
-private:
+private slots:
     void populateCategoriesForKind();
 
+private:
     AppContext &m_context;
     Transaction m_initial;
+    KindSliderWidget *m_kindSlider = nullptr;
     QComboBox *m_accountCombo = nullptr;
-    QComboBox *m_kindCombo = nullptr;
     QComboBox *m_categoryCombo = nullptr;
     QSpinBox *m_amountSpin = nullptr;
-    QDateEdit *m_dateEdit = nullptr;
+    RichDateEdit *m_dateEdit = nullptr;
     QLineEdit *m_descriptionEdit = nullptr;
-    QListWidget *m_tagsList = nullptr;
+    QList<QPushButton *> m_tagChips;
 };
 
 #endif // CASHFLOOD_VIEWS_TRANSACTIONDIALOG_H

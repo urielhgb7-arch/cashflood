@@ -1,6 +1,6 @@
 /**
  * @file FloatingThemeButton.cpp
- * @brief Implémentation du bouton circulaire flottant et animé clair/sombre (B1).
+ * @brief Implémentation du bouton Option A (38x38 px aligné) clair/sombre.
  * @author Groupe 08
  */
 
@@ -17,20 +17,20 @@ FloatingThemeButton::FloatingThemeButton(QWidget *parent)
     , m_spinAnim(new QPropertyAnimation(this, "spinAngle", this))
     , m_morphAnim(new QPropertyAnimation(this, "darkFactor", this))
 {
-    setFixedSize(52, 52);
+    setFixedSize(38, 38);
     setCursor(Qt::PointingHandCursor);
     setToolTip(QStringLiteral("Basculer thème clair / sombre (Ctrl+T)"));
 
     m_spinAnim->setDuration(360);
     m_spinAnim->setEasingCurve(QEasingCurve::OutBack);
 
-    m_morphAnim->setDuration(320);
+    m_morphAnim->setDuration(300);
     m_morphAnim->setEasingCurve(QEasingCurve::OutCubic);
 }
 
 QSize FloatingThemeButton::sizeHint() const
 {
-    return QSize(52, 52);
+    return QSize(38, 38);
 }
 
 qreal FloatingThemeButton::spinAngle() const
@@ -97,53 +97,46 @@ void FloatingThemeButton::paintEvent(QPaintEvent *event)
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing, true);
 
-    const QRectF r = rect();
-    const qreal margin = m_hovered ? 2.0 : 4.0;
-    const QRectF circle = r.adjusted(margin, margin, -margin, -margin);
+    const QRectF box = rect().adjusted(1.0, 1.0, -1.0, -1.0);
 
-    // Ombre douce portée sous le bouton flottant
-    p.setPen(Qt::NoPen);
-    p.setBrush(QColor(0, 0, 0, m_hovered ? 52 : 34));
-    p.drawEllipse(circle.translated(0, 2.5));
-
-    // Couleur interpolée entre Mode Clair (ardoise profonde) et Mode Sombre (émeraude lumineux)
-    const QColor lightBg(QStringLiteral("#0F172A"));
-    const QColor darkBg(QStringLiteral("#14B8A6"));
+    // En mode clair : bouton basalte #11130C avec croissant fin #EFEFE9
+    // En mode sombre : bouton Volt Chartreuse #E2FA3A avec soleil #0C0F02
+    const QColor lightBg(QStringLiteral("#11130C"));
+    const QColor darkBg(QStringLiteral("#E2FA3A"));
     const QColor bg(
         qRound(lightBg.red() + (darkBg.red() - lightBg.red()) * m_darkFactor),
         qRound(lightBg.green() + (darkBg.green() - lightBg.green()) * m_darkFactor),
         qRound(lightBg.blue() + (darkBg.blue() - lightBg.blue()) * m_darkFactor));
 
     p.setBrush(bg);
-    p.setPen(QPen(QColor(255, 255, 255, m_hovered ? 140 : 70), 1.6));
-    p.drawEllipse(circle);
+    p.setPen(QPen(QColor(255, 255, 255, m_hovered ? 95 : 40), 1.2));
+    p.drawRoundedRect(box, 9.0, 9.0);
 
-    // Symbole soleil / lune centré avec rotation dynamique
     p.save();
-    p.translate(circle.center());
+    p.translate(box.center());
     p.rotate(m_spinAngle);
 
     if (m_darkFactor >= 0.5) {
-        // Icône Soleil pour repasser en mode clair
-        const QColor sunCol(QStringLiteral("#042F2E"));
-        p.setPen(QPen(sunCol, 2.0, Qt::SolidLine, Qt::RoundCap));
+        const QColor sunCol(QStringLiteral("#0C0F02"));
+        p.setPen(QPen(sunCol, 1.8, Qt::SolidLine, Qt::RoundCap));
         p.setBrush(sunCol);
-        p.drawEllipse(QPointF(0, 0), 4.6, 4.6);
+        p.drawEllipse(QPointF(0, 0), 3.6, 3.6);
         for (int i = 0; i < 8; ++i) {
             const qreal a = i * M_PI / 4.0;
-            p.drawLine(QPointF(qCos(a) * 7.4, qSin(a) * 7.4),
-                       QPointF(qCos(a) * 10.2, qSin(a) * 10.2));
+            p.drawLine(QPointF(qCos(a) * 6.0, qSin(a) * 6.0),
+                       QPointF(qCos(a) * 8.4, qSin(a) * 8.4));
         }
     } else {
-        // Croissant de lune centré visuellement dans le disque
-        QPainterPath moon;
-        moon.addEllipse(QPointF(-0.5, 0.0), 8.2, 8.2);
-        QPainterPath cutout;
-        cutout.addEllipse(QPointF(4.2, -3.4), 6.6, 6.6);
-        moon = moon.subtracted(cutout);
+        // Croissant geometrique fin et equilibre
+        QPainterPath outer;
+        outer.addEllipse(QPointF(0.0, 0.0), 7.2, 7.2);
+        QPainterPath inner;
+        inner.addEllipse(QPointF(3.8, -3.2), 6.2, 6.2);
+        QPainterPath crescent = outer.subtracted(inner);
+
         p.setPen(Qt::NoPen);
-        p.setBrush(QColor(QStringLiteral("#F8FAFC")));
-        p.drawPath(moon);
+        p.setBrush(QColor(QStringLiteral("#F3F5EE")));
+        p.drawPath(crescent);
     }
 
     p.restore();

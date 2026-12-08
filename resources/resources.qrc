@@ -12,5 +12,13 @@
         <file>stocks/GOOG.csv</file>
         <file>icons/app_icon.png</file>
         <file>icons/app_icon.svg</file>
+        <file>fonts/Outfit-Regular.ttf</file>
+        <file>fonts/Outfit-SemiBold.ttf</file>
+        <file>fonts/Outfit-Bold.ttf</file>
+        <file>fonts/DMSans-Regular.ttf</file>
+        <file>fonts/DMSans-Medium.ttf</file>
+        <file>fonts/DMSans-Bold.ttf</file>
+        <file>fonts/IBMPlexMono-Medium.ttf</file>
+        <file>fonts/IBMPlexMono-Bold.ttf</file>
     </qresource>
 </RCC>

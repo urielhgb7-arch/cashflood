@@ -9,12 +9,17 @@
 #include "qtmodels/CategoryTableModel.h"
 #include "services/AppContext.h"
 #include "services/CategoryService.h"
+#include "services/SettingsService.h"
 #include "views/CategoryDialog.h"
 #include "views/UiIcons.h"
 
+#include <QComboBox>
+#include <QFrame>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QLabel>
+#include <QLineEdit>
+#include <QListWidget>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QTableView>
@@ -74,6 +79,65 @@ CategoryView::CategoryView(AppContext &context, QWidget *parent)
 
     layout->addLayout(headerRow);
     layout->addWidget(m_table, 1);
+
+    // Regles d'auto-categorisation (mot-cle dans description -> categorie cible)
+    auto *rulesCard = new QFrame(this);
+    rulesCard->setProperty("card", true);
+    auto *rulesLay = new QVBoxLayout(rulesCard);
+    rulesLay->setContentsMargins(14, 12, 14, 12);
+    rulesLay->setSpacing(8);
+    auto *rulesTitle = new QLabel(QStringLiteral("Règles d'auto-catégorisation (saisie & Ctrl+K)"), rulesCard);
+    rulesTitle->setProperty("sectionTitle", true);
+
+    auto *addRuleRow = new QHBoxLayout();
+    m_ruleKeywordEdit = new QLineEdit(rulesCard);
+    m_ruleKeywordEdit->setPlaceholderText(QStringLiteral("Si libellé contient (ex. SENELEC, ORANGE, TAXI)..."));
+    m_ruleCategoryCombo = new QComboBox(rulesCard);
+    auto *addRuleBtn = new QPushButton(QStringLiteral("+ Règle"), rulesCard);
+    addRuleBtn->setCursor(Qt::PointingHandCursor);
+    auto *delRuleBtn = new QPushButton(QStringLiteral("Suppr."), rulesCard);
+    delRuleBtn->setProperty("danger", true);
+    delRuleBtn->setCursor(Qt::PointingHandCursor);
+
+    addRuleRow->addWidget(m_ruleKeywordEdit, 1);
+    addRuleRow->addWidget(m_ruleCategoryCombo);
+    addRuleRow->addWidget(addRuleBtn);
+    addRuleRow->addWidget(delRuleBtn);
+
+    m_rulesList = new QListWidget(rulesCard);
+    m_rulesList->setMaximumHeight(96);
+
+    rulesLay->addWidget(rulesTitle);
+    rulesLay->addLayout(addRuleRow);
+    rulesLay->addWidget(m_rulesList);
+    layout->addWidget(rulesCard);
+
+    connect(addRuleBtn, &QPushButton::clicked, this, [this]() {
+        const QString kw = m_ruleKeywordEdit->text().trimmed();
+        const int catId = m_ruleCategoryCombo->currentData().toInt();
+        if (kw.isEmpty() || catId <= 0) {
+            return;
+        }
+        QList<AutoCategoryRule> rules = m_context.settings().autoCategoryRules();
+        rules.append({kw, catId});
+        m_context.settings().saveAutoCategoryRules(rules);
+        m_ruleKeywordEdit->clear();
+        reloadRules();
+    });
+    connect(delRuleBtn, &QPushButton::clicked, this, [this]() {
+        const int row = m_rulesList->currentRow();
+        if (row < 0) {
+            return;
+        }
+        QList<AutoCategoryRule> rules = m_context.settings().autoCategoryRules();
+        if (row < rules.size()) {
+            rules.removeAt(row);
+            m_context.settings().saveAutoCategoryRules(rules);
+            reloadRules();
+        }
+    });
+    connect(&m_context.categories(), &CategoryService::categoriesChanged, this, &CategoryView::reloadRules);
+    reloadRules();
 
     connect(addBtn, &QPushButton::clicked, this, &CategoryView::onAdd);
     connect(editBtn, &QPushButton::clicked, this, &CategoryView::onEdit);
@@ -139,5 +203,29 @@ void CategoryView::onDelete()
 
     if (!m_context.categories().remove(cat.id)) {
         QMessageBox::warning(this, QStringLiteral("Erreur"), m_context.categories().lastError());
+    }
+}
+
+void CategoryView::reloadRules()
+{
+    if (m_ruleCategoryCombo == nullptr || m_rulesList == nullptr) {
+        return;
+    }
+    const QList<Category> cats = m_context.categories().findAll();
+    m_ruleCategoryCombo->clear();
+    for (const Category &c : cats) {
+        m_ruleCategoryCombo->addItem(c.name, c.id);
+    }
+
+    m_rulesList->clear();
+    for (const AutoCategoryRule &r : m_context.settings().autoCategoryRules()) {
+        QString catName = QStringLiteral("#%1").arg(r.categoryId);
+        for (const Category &c : cats) {
+            if (c.id == r.categoryId) {
+                catName = c.name;
+                break;
+            }
+        }
+        m_rulesList->addItem(QStringLiteral("\"%1\"  ->  %2").arg(r.keyword, catName));
     }
 }

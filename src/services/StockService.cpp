@@ -242,12 +242,19 @@ QList<MarketAsset> StockService::marketCatalog()
         {QStringLiteral("TTE.PA"), QStringLiteral("TotalEnergies SE"), QStringLiteral("Europe"), QStringLiteral("EUR")},
         {QStringLiteral("BNP.PA"), QStringLiteral("BNP Paribas"), QStringLiteral("Europe"), QStringLiteral("EUR")},
         {QStringLiteral("OR.PA"), QStringLiteral("L'Oréal"), QStringLiteral("Europe"), QStringLiteral("EUR")},
-        // Indices, Crypto & Matières
-        {QStringLiteral("^GSPC"), QStringLiteral("Indice S&P 500"), QStringLiteral("Crypto & Indices"), QStringLiteral("USD")},
-        {QStringLiteral("^FCHI"), QStringLiteral("Indice CAC 40"), QStringLiteral("Crypto & Indices"), QStringLiteral("EUR")},
-        {QStringLiteral("BTC-USD"), QStringLiteral("Bitcoin"), QStringLiteral("Crypto & Indices"), QStringLiteral("USD")},
-        {QStringLiteral("ETH-USD"), QStringLiteral("Ethereum"), QStringLiteral("Crypto & Indices"), QStringLiteral("USD")},
-        {QStringLiteral("GC=F"), QStringLiteral("Or (Once)"), QStringLiteral("Crypto & Indices"), QStringLiteral("USD")}
+        // Indices & Matieres
+        {QStringLiteral("^GSPC"), QStringLiteral("Indice S&P 500"), QStringLiteral("Indices & Or"), QStringLiteral("USD")},
+        {QStringLiteral("^FCHI"), QStringLiteral("Indice CAC 40"), QStringLiteral("Indices & Or"), QStringLiteral("EUR")},
+        {QStringLiteral("GC=F"), QStringLiteral("Or (Once)"), QStringLiteral("Indices & Or"), QStringLiteral("USD")},
+        // Crypto - Majeurs
+        {QStringLiteral("BTC-USD"), QStringLiteral("Bitcoin (BTC)"), QStringLiteral("Crypto - Majeurs"), QStringLiteral("USD")},
+        {QStringLiteral("ETH-USD"), QStringLiteral("Ethereum (ETH)"), QStringLiteral("Crypto - Majeurs"), QStringLiteral("USD")},
+        {QStringLiteral("SOL-USD"), QStringLiteral("Solana (SOL)"), QStringLiteral("Crypto - Majeurs"), QStringLiteral("USD")},
+        {QStringLiteral("BNB-USD"), QStringLiteral("BNB Chain (BNB)"), QStringLiteral("Crypto - Majeurs"), QStringLiteral("USD")},
+        // Crypto - Stablecoins & Altcoins
+        {QStringLiteral("USDT-USD"), QStringLiteral("Tether (USDT)"), QStringLiteral("Crypto - Stablecoins"), QStringLiteral("USD")},
+        {QStringLiteral("USDC-USD"), QStringLiteral("USD Coin (USDC)"), QStringLiteral("Crypto - Stablecoins"), QStringLiteral("USD")},
+        {QStringLiteral("XRP-USD"), QStringLiteral("Ripple (XRP)"), QStringLiteral("Crypto - Stablecoins"), QStringLiteral("USD")}
     };
 }
 

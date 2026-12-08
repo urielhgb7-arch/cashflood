@@ -10,7 +10,7 @@
 #include <QDialog>
 
 class AppContext;
-class QDateEdit;
+class RichDateEdit;
 
 class ReportDialog : public QDialog
 {
@@ -24,7 +24,7 @@ private slots:
 
 private:
     AppContext &m_context;
-    QDateEdit *m_monthEdit = nullptr;
+    RichDateEdit *m_monthEdit = nullptr;
 };
 
 #endif // CASHFLOOD_VIEWS_REPORTDIALOG_H

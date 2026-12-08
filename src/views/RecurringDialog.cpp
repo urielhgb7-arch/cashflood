@@ -9,10 +9,10 @@
 #include "services/AccountService.h"
 #include "services/AppContext.h"
 #include "services/CategoryService.h"
+#include "views/RichDateEdit.h"
 
 #include <QCheckBox>
 #include <QComboBox>
-#include <QDateEdit>
 #include <QDialogButtonBox>
 #include <QFormLayout>
 #include <QLineEdit>
@@ -77,18 +77,14 @@ RecurringDialog::RecurringDialog(AppContext &context,
         m_frequencyCombo->setCurrentIndex(fIdx);
     }
 
-    m_nextDueEdit = new QDateEdit(recurring.nextDue.isValid() ? recurring.nextDue : QDate::currentDate(), this);
-    m_nextDueEdit->setCalendarPopup(true);
-    m_nextDueEdit->setDisplayFormat(QStringLiteral("dd/MM/yyyy"));
+    m_nextDueEdit = new RichDateEdit(recurring.nextDue.isValid() ? recurring.nextDue : QDate::currentDate(), this);
 
     m_hasEndDateCheck = new QCheckBox(QStringLiteral("Définir une date de fin"), this);
     m_hasEndDateCheck->setChecked(recurring.endDate.isValid());
 
-    m_endDateEdit = new QDateEdit(recurring.endDate.isValid() ? recurring.endDate : QDate::currentDate().addYears(1), this);
-    m_endDateEdit->setCalendarPopup(true);
-    m_endDateEdit->setDisplayFormat(QStringLiteral("dd/MM/yyyy"));
+    m_endDateEdit = new RichDateEdit(recurring.endDate.isValid() ? recurring.endDate : QDate::currentDate().addYears(1), this);
     m_endDateEdit->setEnabled(recurring.endDate.isValid());
-    connect(m_hasEndDateCheck, &QCheckBox::toggled, m_endDateEdit, &QDateEdit::setEnabled);
+    connect(m_hasEndDateCheck, &QCheckBox::toggled, m_endDateEdit, &QWidget::setEnabled);
 
     m_activeCheck = new QCheckBox(QStringLiteral("Active"), this);
     m_activeCheck->setChecked(recurring.active);

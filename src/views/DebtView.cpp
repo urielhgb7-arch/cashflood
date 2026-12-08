@@ -14,13 +14,13 @@
 #include "services/SettingsService.h"
 #include "utils/AppInfo.h"
 #include "views/DebtBarChart.h"
+#include "views/RichDateEdit.h"
 #include "views/UiIcons.h"
 
 #include <QAbstractItemView>
 #include <QButtonGroup>
 #include <QCheckBox>
 #include <QComboBox>
-#include <QDateEdit>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QFormLayout>
@@ -152,9 +152,7 @@ public:
         m_hasDueCheck = new QCheckBox(QStringLiteral("Définir une date d'échéance"), this);
         m_hasDueCheck->setChecked(initial.dueDate.isValid() || initial.id == 0);
 
-        m_dueEdit = new QDateEdit(initial.dueDate.isValid() ? initial.dueDate : QDate::currentDate().addDays(30), this);
-        m_dueEdit->setCalendarPopup(true);
-        m_dueEdit->setDisplayFormat(QStringLiteral("dd/MM/yyyy"));
+        m_dueEdit = new RichDateEdit(initial.dueDate.isValid() ? initial.dueDate : QDate::currentDate().addDays(30), this);
         m_dueEdit->setEnabled(m_hasDueCheck->isChecked());
         connect(m_hasDueCheck, &QCheckBox::toggled, m_dueEdit, &QWidget::setEnabled);
 
@@ -215,7 +213,7 @@ private:
     QSpinBox *m_totalSpin = nullptr;
     QSpinBox *m_paidSpin = nullptr;
     QCheckBox *m_hasDueCheck = nullptr;
-    QDateEdit *m_dueEdit = nullptr;
+    RichDateEdit *m_dueEdit = nullptr;
     QTextEdit *m_notesEdit = nullptr;
 };
 
@@ -278,9 +276,7 @@ public:
         }
         m_categoryCombo->setEnabled(m_linkAccountCheck->isChecked());
 
-        m_dateEdit = new QDateEdit(QDate::currentDate(), this);
-        m_dateEdit->setCalendarPopup(true);
-        m_dateEdit->setDisplayFormat(QStringLiteral("dd/MM/yyyy"));
+        m_dateEdit = new RichDateEdit(QDate::currentDate(), this);
         m_dateEdit->setEnabled(m_linkAccountCheck->isChecked());
 
         connect(m_linkAccountCheck, &QCheckBox::toggled, this, [this](bool on) {
@@ -313,7 +309,7 @@ private:
     QCheckBox *m_linkAccountCheck = nullptr;
     QComboBox *m_accountCombo = nullptr;
     QComboBox *m_categoryCombo = nullptr;
-    QDateEdit *m_dateEdit = nullptr;
+    RichDateEdit *m_dateEdit = nullptr;
 };
 
 } // namespace
@@ -469,7 +465,36 @@ DebtView::DebtView(AppContext &context, QWidget *parent)
     layout->addLayout(header);
     layout->addLayout(kpiRow);
     layout->addWidget(filterBar);
+
+    // Optimiseur de remboursement (Boule de neige vs Echeance urgente + Garde-fou Decouvert)
+    auto *optCard = new QFrame(this);
+    optCard->setProperty("card", true);
+    auto *optLay = new QHBoxLayout(optCard);
+    optLay->setContentsMargins(12, 8, 12, 8);
+    optLay->setSpacing(8);
+    m_optModeGroup = new QButtonGroup(this);
+    m_optModeGroup->setExclusive(true);
+    auto *snowBtn = new QPushButton(QStringLiteral("Boule de neige"), optCard);
+    snowBtn->setCheckable(true);
+    snowBtn->setChecked(true);
+    snowBtn->setProperty("segment", true);
+    snowBtn->setCursor(Qt::PointingHandCursor);
+    auto *urgBtn = new QPushButton(QStringLiteral("Échéance urgente"), optCard);
+    urgBtn->setCheckable(true);
+    urgBtn->setProperty("segment", true);
+    urgBtn->setCursor(Qt::PointingHandCursor);
+    m_optModeGroup->addButton(snowBtn, 0);
+    m_optModeGroup->addButton(urgBtn, 1);
+    m_optimizerLabel = new QLabel(optCard);
+    m_optimizerLabel->setWordWrap(true);
+    optLay->addWidget(snowBtn);
+    optLay->addWidget(urgBtn);
+    optLay->addWidget(m_optimizerLabel, 1);
+
+    layout->addWidget(optCard);
     layout->addWidget(splitter, 1);
+
+    connect(m_optModeGroup, qOverload<int>(&QButtonGroup::buttonClicked), this, &DebtView::updateOptimizer);
 
     connect(addBtn, &QPushButton::clicked, this, &DebtView::onAddDebt);
     connect(m_settleBtn, &QPushButton::clicked, this, &DebtView::onSettleDebt);
@@ -584,7 +609,52 @@ void DebtView::refresh()
 
     m_chart->setData(m_currentDebts);
     m_chart->applyTheme(m_context.settings().themeMode());
+    updateOptimizer();
     updateActionButtons();
+}
+
+void DebtView::updateOptimizer()
+{
+    if (m_optimizerLabel == nullptr) {
+        return;
+    }
+    QList<Debt> activePayables;
+    for (const Debt &d : m_context.debts().findAll()) {
+        if (d.kind == DebtKind::Payable && !d.isSettled()) {
+            activePayables.append(d);
+        }
+    }
+    if (activePayables.isEmpty()) {
+        m_optimizerLabel->setText(QStringLiteral("Aucune dette active à optimiser : trésorerie libre."));
+        return;
+    }
+    const bool byUrgency = (m_optModeGroup != nullptr && m_optModeGroup->checkedId() == 1);
+    std::sort(activePayables.begin(), activePayables.end(), [byUrgency](const Debt &a, const Debt &b) {
+        if (byUrgency) {
+            if (a.dueDate.isValid() != b.dueDate.isValid()) {
+                return a.dueDate.isValid();
+            }
+            if (a.dueDate.isValid() && a.dueDate != b.dueDate) {
+                return a.dueDate < b.dueDate;
+            }
+        }
+        return a.remainingAmount() < b.remainingAmount();
+    });
+
+    const Debt &target = activePayables.first();
+    const qint64 liquid = m_context.accounts().totalBalance();
+    const qint64 safetyBuffer = 50000;
+    const qint64 safeExtra = qMax<qint64>(0, liquid - safetyBuffer);
+    const qint64 recommendedPay = qMin(target.remainingAmount(), safeExtra);
+    const QString dueInfo = target.dueDate.isValid() ? target.dueDate.toString(QStringLiteral("dd/MM/yyyy"))
+                                                     : QStringLiteral("libre");
+
+    m_optimizerLabel->setText(
+        QStringLiteral("Priorité : <b>%1</b> (reste %2, éch. %3)  |  Paiement sûr sans découvert : <b>%4</b>")
+            .arg(target.title.toHtmlEscaped(),
+                 AppInfo::formatAmount(target.remainingAmount()),
+                 dueInfo,
+                 AppInfo::formatAmount(recommendedPay)));
 }
 
 int DebtView::selectedDebtId() const

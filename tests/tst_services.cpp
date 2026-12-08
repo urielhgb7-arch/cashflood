@@ -297,6 +297,76 @@ private slots:
         QCOMPARE(ctx.debts().summary().totalPayableRemaining, static_cast<qint64>(0));
         QCOMPARE(settledSpy.count(), 1);
     }
+
+    void testV3PinBucketsRulesAndAnalytics()
+    {
+        AppContext ctx;
+        QVERIFY(ctx.initialize(QStringLiteral(":memory:")));
+
+        // 1. Mode discret et PIN local sale
+        QVERIFY(!ctx.settings().privacyModeEnabled());
+        QVERIFY(ctx.settings().setPrivacyModeEnabled(true));
+        QVERIFY(ctx.settings().privacyModeEnabled());
+
+        QVERIFY(!ctx.settings().hasPinLock());
+        QVERIFY(!ctx.settings().setPinCode(QStringLiteral("12")));
+        QVERIFY(ctx.settings().setPinCode(QStringLiteral("4589")));
+        QVERIFY(ctx.settings().hasPinLock());
+        QVERIFY(ctx.settings().verifyPinCode(QStringLiteral("4589")));
+        QVERIFY(!ctx.settings().verifyPinCode(QStringLiteral("0000")));
+        QVERIFY(ctx.settings().clearPinCode());
+        QVERIFY(!ctx.settings().hasPinLock());
+
+        // 2. Tirelires Actives
+        QList<SavingsBucket> buckets = {
+            {QStringLiteral("Fonds d'urgence"), 500000, 125000}
+        };
+        QVERIFY(ctx.settings().saveSavingsBuckets(buckets));
+        const QList<SavingsBucket> loadedBuckets = ctx.settings().savingsBuckets();
+        QCOMPARE(loadedBuckets.size(), 1);
+        QCOMPARE(loadedBuckets.first().name, QStringLiteral("Fonds d'urgence"));
+        QCOMPARE(loadedBuckets.first().currentAmount, static_cast<qint64>(125000));
+
+        // 3. Regles auto-categorisation
+        QList<AutoCategoryRule> rules = {
+            {QStringLiteral("SENELEC"), 3}
+        };
+        QVERIFY(ctx.settings().saveAutoCategoryRules(rules));
+        QCOMPARE(ctx.settings().matchCategoryForDescription(QStringLiteral("Facture Senelec Dec")), 3);
+        QCOMPARE(ctx.settings().matchCategoryForDescription(QStringLiteral("Autre depense")), 0);
+
+        // 4. Heatmap quotidienne, Safe-to-Spend & Score sante
+        Account acc;
+        acc.name = QStringLiteral("Courant");
+        acc.type = AccountType::Bank;
+        acc.initialBalance = 300000;
+        QVERIFY(ctx.accounts().create(acc));
+
+        Transaction tx;
+        tx.accountId = acc.id;
+        tx.categoryId = ctx.categories().defaultCategoryId();
+        tx.kind = TransactionKind::Expense;
+        tx.amount = 15000;
+        tx.date = QDate(2026, 12, 8);
+        tx.description = QStringLiteral("Courses");
+        QVERIFY(ctx.transactions().add(tx));
+
+        const QMap<QDate, qint64> daily =
+            ctx.statistics().dailyExpenses(QDate(2026, 12, 1), QDate(2026, 12, 31));
+        QCOMPARE(daily.value(QDate(2026, 12, 8)), static_cast<qint64>(15000));
+        QVERIFY(ctx.statistics().safeToSpendDaily(300000, 50000, QDate(2026, 12, 8)) > 0);
+        const int score = ctx.statistics().financialHealthScore(QDate(2026, 12, 8), 300000, 0, 0);
+        QVERIFY(score >= 0 && score <= 100);
+
+        // 5. Organisation Pole Crypto dans StockService
+        bool hasCryptoMajors = false;
+        for (const MarketAsset &a : StockService::marketCatalog()) {
+            if (a.symbol == QStringLiteral("BTC-USD") && a.market == QStringLiteral("Crypto - Majeurs")) {
+                hasCryptoMajors = true;
+            }
+        }
+        QVERIFY(hasCryptoMajors);
+    }
 };
 
 QTEST_MAIN(ServicesTest)

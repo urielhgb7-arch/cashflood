@@ -311,6 +311,38 @@ QIcon UiIcons::icon(Kind kind, const QColor &color, int size)
         p.drawLine(QPointF(16, 15.5), QPointF(16, 20));
         p.drawLine(QPointF(16, 15.5), QPointF(20.5, 14.5));
         break;
+    case Kind::Eye:
+        p.drawArc(QRectF(2.5, 6.5, 19, 11), 0, 180 * 16);
+        p.drawArc(QRectF(2.5, 6.5, 19, 11), 180 * 16, 180 * 16);
+        p.drawEllipse(QPointF(12, 12), 2.8, 2.8);
+        break;
+    case Kind::EyeOff:
+        p.drawArc(QRectF(2.5, 6.5, 19, 11), 20 * 16, 140 * 16);
+        p.drawArc(QRectF(2.5, 6.5, 19, 11), 200 * 16, 140 * 16);
+        p.drawLine(QPointF(4, 4), QPointF(20, 20));
+        break;
+    case Kind::Lock:
+        p.drawRoundedRect(QRectF(5, 11, 14, 9.5), 2.2, 2.2);
+        p.drawArc(QRectF(8, 4.5, 8, 9), 0, 180 * 16);
+        p.drawLine(QPointF(8, 9), QPointF(8, 11));
+        p.drawLine(QPointF(16, 9), QPointF(16, 11));
+        break;
+    case Kind::Search:
+        p.drawEllipse(QPointF(10.5, 10.5), 6.2, 6.2);
+        p.drawLine(QPointF(15.2, 15.2), QPointF(20.5, 20.5));
+        break;
+    case Kind::Calendar:
+        p.drawRoundedRect(QRectF(3.5, 5, 17, 15.5), 2.4, 2.4);
+        p.drawLine(QPointF(3.5, 10), QPointF(20.5, 10));
+        p.drawLine(QPointF(8, 2.8), QPointF(8, 6));
+        p.drawLine(QPointF(16, 2.8), QPointF(16, 6));
+        break;
+    case Kind::Simulator:
+        p.drawRoundedRect(QRectF(3.5, 4.5, 17, 15), 2.6, 2.6);
+        p.drawLine(QPointF(7, 15.5), QPointF(10.5, 11.5));
+        p.drawLine(QPointF(10.5, 11.5), QPointF(13.5, 13.5));
+        p.drawLine(QPointF(13.5, 13.5), QPointF(17.5, 8.5));
+        break;
     }
 
     return QIcon(pix);

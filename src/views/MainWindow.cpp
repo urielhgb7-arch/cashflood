@@ -1,6 +1,6 @@
 /**
  * @file MainWindow.cpp
- * @brief Implémentation de MainWindow : barre horizontale, lecteur média et transition radiale clair/sombre.
+ * @brief Implémentation de MainWindow : Dock macOS, fond grainé, Option A Lune, Ctrl+K, Mode Discret.
  * @author Groupe 08
  */
 
@@ -19,11 +19,14 @@
 #include "views/BudgetView.h"
 #include "views/CategoryView.h"
 #include "views/ChartsView.h"
+#include "views/CommandPaletteDialog.h"
 #include "views/DashboardView.h"
 #include "views/DebtView.h"
 #include "views/FloatingThemeButton.h"
 #include "views/ImportExportDialog.h"
+#include "views/MacDockWidget.h"
 #include "views/MediaPlayerWidget.h"
+#include "views/PinLockDialog.h"
 #include "views/RecurringView.h"
 #include "views/ReportDialog.h"
 #include "views/SettingsDialog.h"
@@ -37,7 +40,6 @@
 #include "views/VideoPipOverlay.h"
 
 #include <QAction>
-#include <QButtonGroup>
 #include <QEasingCurve>
 #include <QFrame>
 #include <QHBoxLayout>
@@ -62,13 +64,11 @@
 #include <QWidget>
 
 #include <cmath>
-#include <QtMath>
 
 namespace {
 
 /**
- * @brief Overlay temporaire affichant la capture de l'ancien thème tout en révélant
- *        le nouveau thème par une onde circulaire partant du bouton flottant.
+ * @brief Overlay temporaire d'onde circulaire pour la transition clair / sombre.
  */
 class ThemeTransitionOverlay : public QWidget
 {
@@ -113,7 +113,6 @@ protected:
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing, true);
 
-        // Dessine l'ancien thème partout SAUF dans le disque croissant centré sur le bouton
         QPainterPath outer;
         outer.addRect(rect());
         QPainterPath hole;
@@ -129,6 +128,67 @@ private:
     qreal m_radius = 0.0;
 };
 
+/**
+ * @brief Overlay doux de glissement directionnel lors du changement de page depuis le Dock.
+ */
+class PageSlideOverlay : public QWidget
+{
+public:
+    PageSlideOverlay(const QPixmap &oldShot, const QRect &area, int direction, QWidget *parent)
+        : QWidget(parent)
+        , m_oldShot(oldShot)
+        , m_direction(direction)
+    {
+        setAttribute(Qt::WA_TransparentForMouseEvents, true);
+        setGeometry(area);
+        show();
+        raise();
+
+        auto *anim = new QVariantAnimation(this);
+        anim->setDuration(220);
+        anim->setStartValue(0.0);
+        anim->setEndValue(1.0);
+        anim->setEasingCurve(QEasingCurve::OutCubic);
+        connect(anim, &QVariantAnimation::valueChanged, this, [this](const QVariant &v) {
+            m_progress = v.toReal();
+            update();
+        });
+        connect(anim, &QVariantAnimation::finished, this, &QObject::deleteLater);
+        anim->start(QAbstractAnimation::DeleteWhenStopped);
+    }
+
+protected:
+    void paintEvent(QPaintEvent *event) override
+    {
+        Q_UNUSED(event)
+        QPainter p(this);
+        p.setOpacity(1.0 - m_progress);
+        const qreal dx = -m_direction * 32.0 * m_progress;
+        p.drawPixmap(QPointF(dx, 0.0), m_oldShot);
+    }
+
+private:
+    QPixmap m_oldShot;
+    int m_direction = 1;
+    qreal m_progress = 0.0;
+};
+
+const QStringList &routeTitles()
+{
+    static const QStringList titles = {
+        QStringLiteral("Tableau de bord"),
+        QStringLiteral("Opérations"),
+        QStringLiteral("Comptes"),
+        QStringLiteral("Catégories"),
+        QStringLiteral("Budgets & Tirelires"),
+        QStringLiteral("Échéances & Abonnements"),
+        QStringLiteral("Dettes & Optimiseur"),
+        QStringLiteral("Analyses, Heatmap & Flux"),
+        QStringLiteral("Bourse, BRVM & Crypto")
+    };
+    return titles;
+}
+
 } // namespace
 
 MainWindow::MainWindow(AppContext &context, QWidget *parent)
@@ -138,10 +198,9 @@ MainWindow::MainWindow(AppContext &context, QWidget *parent)
 {
     setWindowTitle(AppInfo::displayName());
     setWindowIcon(QIcon(QStringLiteral(":/icons/app_icon.png")));
-    resize(1360, 840);
-    setMinimumSize(1100, 660);
+    resize(1380, 860);
+    setMinimumSize(1100, 680);
 
-    // Application immédiate du thème persisté (clair ou sombre)
     const ThemeMode initialMode = m_context.settings().themeMode();
     m_themeManager->apply(initialMode);
 
@@ -152,24 +211,39 @@ MainWindow::MainWindow(AppContext &context, QWidget *parent)
     menuBar()->hide();
     statusBar()->hide();
 
-    // Raccourci clavier Ctrl+T relié à la transition animée
     auto *themeShortcut = new QShortcut(QKeySequence(QStringLiteral("Ctrl+T")), this);
     connect(themeShortcut, &QShortcut::activated, this, &MainWindow::onToggleThemeAnimated);
 
+    auto *cmdShortcut = new QShortcut(QKeySequence(QStringLiteral("Ctrl+K")), this);
+    connect(cmdShortcut, &QShortcut::activated, this, &MainWindow::openCommandPalette);
+
+    auto *privShortcut = new QShortcut(QKeySequence(QStringLiteral("Ctrl+H")), this);
+    connect(privShortcut, &QShortcut::activated, this, &MainWindow::togglePrivacyMode);
+
     connect(&m_context.settings(), &SettingsService::themeModeChanged,
             this, &MainWindow::updateThemeChrome);
+    connect(&m_context.settings(), &SettingsService::privacyModeChanged,
+            this, [this]() { updateTopBalance(); });
     connect(&m_context.budgets(), &BudgetService::budgetExceeded,
             this, &MainWindow::showBudgetAlert);
+    connect(&m_context.budgets(), &BudgetService::budgetsChanged,
+            this, &MainWindow::updateDockBadges);
+    connect(&m_context.debts(), &DebtService::debtsChanged,
+            this, &MainWindow::updateDockBadges);
     connect(&m_context.accounts(), &AccountService::accountsChanged,
             this, &MainWindow::updateTopBalance);
     connect(&m_context, &AppContext::dataReset,
-            this, &MainWindow::updateTopBalance);
+            this, [this]() {
+                updateTopBalance();
+                updateDockBadges();
+            });
     connect(&m_context, &AppContext::notificationRequested,
             this, &MainWindow::notifyDesktop);
 
     updateTopBalance();
-    positionFloatingButton();
-    QTimer::singleShot(0, this, &MainWindow::positionFloatingButton);
+    updateDockBadges();
+    positionOverlays();
+    QTimer::singleShot(0, this, &MainWindow::positionOverlays);
     QTimer::singleShot(1800, this, &MainWindow::checkStartupInsights);
 }
 
@@ -181,12 +255,34 @@ MainWindow::~MainWindow()
     }
 }
 
+void MainWindow::paintEvent(QPaintEvent *event)
+{
+    Q_UNUSED(event)
+    QPainter p(this);
+    const bool dark = (m_themeManager != nullptr && m_themeManager->currentMode() == ThemeMode::Dark);
+    p.drawTiledPixmap(rect(), ThemeManager::grainTile(dark));
+}
+
 void MainWindow::navigateToPage(int index)
 {
-    if (QAbstractButton *btn = m_navGroup->button(index)) {
-        btn->setChecked(true);
-        m_stack->setCurrentIndex(index);
+    if (m_stack == nullptr || index < 0 || index >= m_stack->count()) {
+        return;
     }
+    const int prevIndex = m_stack->currentIndex();
+    if (prevIndex != index) {
+        const QPixmap oldShot = m_stack->grab();
+        const int dir = (index >= prevIndex) ? 1 : -1;
+        m_stack->setCurrentIndex(index);
+        new PageSlideOverlay(oldShot, m_stack->geometry(), dir, centralWidget());
+    }
+    if (m_dock != nullptr) {
+        m_dock->setActivePage(index);
+        m_dock->raise();
+    }
+    if (m_routeTitle != nullptr && index < routeTitles().size()) {
+        m_routeTitle->setText(routeTitles().at(index));
+    }
+    positionOverlays();
 }
 
 void MainWindow::openSimulator()
@@ -199,26 +295,59 @@ void MainWindow::openSimulator()
     m_simulatorWindow->activateWindow();
 }
 
+void MainWindow::openCommandPalette()
+{
+    CommandPaletteDialog dlg(m_context, this);
+    connect(&dlg, &CommandPaletteDialog::navigateRequested, this, &MainWindow::navigateToPage);
+    connect(&dlg, &CommandPaletteDialog::openSimulatorRequested, this, &MainWindow::openSimulator);
+    connect(&dlg, &CommandPaletteDialog::togglePrivacyRequested, this, &MainWindow::togglePrivacyMode);
+    connect(&dlg, &CommandPaletteDialog::toggleThemeRequested, this, &MainWindow::onToggleThemeAnimated);
+    connect(&dlg, &CommandPaletteDialog::focusSymbolRequested, this, [this](const QString &sym) {
+        if (m_stockView != nullptr) {
+            m_stockView->focusSymbol(sym);
+        }
+        navigateToPage(8);
+    });
+    dlg.exec();
+}
+
+void MainWindow::togglePrivacyMode()
+{
+    const bool next = !m_context.settings().privacyModeEnabled();
+    m_context.settings().setPrivacyModeEnabled(next);
+    updateThemeChrome(m_themeManager->currentMode());
+}
+
+void MainWindow::toggleMediaDock()
+{
+    if (m_mediaPlayer == nullptr) {
+        return;
+    }
+    m_mediaPlayer->setVisible(!m_mediaPlayer->isVisible());
+    positionOverlays();
+}
+
 void MainWindow::resizeEvent(QResizeEvent *event)
 {
     QMainWindow::resizeEvent(event);
-    positionFloatingButton();
+    positionOverlays();
 }
 
 void MainWindow::setupLayout()
 {
     auto *central = new QWidget(this);
+    central->setObjectName(QStringLiteral("centralCanvas"));
     auto *rootLayout = new QVBoxLayout(central);
     rootLayout->setContentsMargins(0, 0, 0, 0);
     rootLayout->setSpacing(0);
 
-    // Barre superieure agrandie et aeree
+    // Barre superieure epuree (58 px) : sans onglets entasses
     auto *topBar = new QFrame(central);
     topBar->setObjectName(QStringLiteral("topBar"));
-    topBar->setFixedHeight(70);
+    topBar->setFixedHeight(58);
 
     auto *barLayout = new QHBoxLayout(topBar);
-    barLayout->setContentsMargins(16, 10, 16, 10);
+    barLayout->setContentsMargins(18, 9, 18, 9);
     barLayout->setSpacing(10);
 
     auto *logoLabel = new QLabel(topBar);
@@ -229,94 +358,75 @@ void MainWindow::setupLayout()
 
     auto *brandTitle = new QLabel(AppInfo::displayName(), topBar);
     brandTitle->setObjectName(QStringLiteral("brandTitle"));
-    brandTitle->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Fixed);
+
+    auto *sepLabel = new QLabel(QStringLiteral("/"), topBar);
+    sepLabel->setProperty("muted", true);
+
+    m_routeTitle = new QLabel(routeTitles().first(), topBar);
+    m_routeTitle->setObjectName(QStringLiteral("routeTitle"));
+
+    auto *cmdTriggerBtn = new QPushButton(QStringLiteral("Recherche rapide ou commande...   Ctrl+K"), topBar);
+    cmdTriggerBtn->setObjectName(QStringLiteral("cmdTriggerBtn"));
+    cmdTriggerBtn->setMinimumWidth(250);
+    cmdTriggerBtn->setFixedHeight(38);
+    cmdTriggerBtn->setCursor(Qt::PointingHandCursor);
+    cmdTriggerBtn->setToolTip(QStringLiteral("Ouvrir la palette de commandes (Ctrl+K)"));
+    connect(cmdTriggerBtn, &QPushButton::clicked, this, &MainWindow::openCommandPalette);
 
     barLayout->addWidget(logoLabel);
     barLayout->addWidget(brandTitle);
-    barLayout->addStretch(1);
-
-    auto *navCapsule = new QFrame(topBar);
-    navCapsule->setObjectName(QStringLiteral("navCapsule"));
-    auto *navLayout = new QHBoxLayout(navCapsule);
-    navLayout->setContentsMargins(6, 5, 6, 5);
-    navLayout->setSpacing(4);
-
-    m_navGroup = new QButtonGroup(this);
-    m_navGroup->setExclusive(true);
-
-    const QStringList labels = {
-        QStringLiteral("Accueil"),
-        QStringLiteral("Opérations"),
-        QStringLiteral("Comptes"),
-        QStringLiteral("Catégories"),
-        QStringLiteral("Budgets"),
-        QStringLiteral("Échéances"),
-        QStringLiteral("Dettes"),
-        QStringLiteral("Analyses"),
-        QStringLiteral("Bourse")
-    };
-    const QStringList tooltips = {
-        QStringLiteral("Tableau de bord"),
-        QStringLiteral("Transactions"),
-        QStringLiteral("Comptes"),
-        QStringLiteral("Catégories"),
-        QStringLiteral("Budgets"),
-        QStringLiteral("Transactions récurrentes"),
-        QStringLiteral("Dettes et Créances"),
-        QStringLiteral("Graphiques et Statistiques"),
-        QStringLiteral("Marchés boursiers et BRVM")
-    };
-
-    for (int i = 0; i < labels.size(); ++i) {
-        auto *tab = new QPushButton(labels.at(i), navCapsule);
-        tab->setCheckable(true);
-        tab->setProperty("navTab", true);
-        tab->setIconSize(QSize(15, 15));
-        tab->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Fixed);
-        tab->setCursor(Qt::PointingHandCursor);
-        tab->setToolTip(tooltips.at(i));
-        if (i == 0) {
-            tab->setChecked(true);
-        }
-        m_navGroup->addButton(tab, i);
-        navLayout->addWidget(tab);
-    }
-
-    barLayout->addWidget(navCapsule);
+    barLayout->addWidget(sepLabel);
+    barLayout->addWidget(m_routeTitle);
+    barLayout->addSpacing(8);
+    barLayout->addWidget(cmdTriggerBtn);
     barLayout->addStretch(1);
 
     m_balancePill = new QLabel(QStringLiteral("0 XOF"), topBar);
     m_balancePill->setObjectName(QStringLiteral("balancePill"));
-    m_balancePill->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Fixed);
+    m_balancePill->setFixedHeight(38);
+    m_balancePill->setAlignment(Qt::AlignCenter);
     m_balancePill->setToolTip(QStringLiteral("Solde total consolidé"));
+
+    m_privacyBtn = new QPushButton(topBar);
+    m_privacyBtn->setFixedSize(38, 38);
+    m_privacyBtn->setCursor(Qt::PointingHandCursor);
+    m_privacyBtn->setToolTip(QStringLiteral("Mode discret : masquer / afficher les montants (Ctrl+H)"));
+    connect(m_privacyBtn, &QPushButton::clicked, this, &MainWindow::togglePrivacyMode);
 
     auto *quickAddBtn = new QPushButton(QStringLiteral("+ Ajouter"), topBar);
     quickAddBtn->setProperty("primary", true);
-    quickAddBtn->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Fixed);
+    quickAddBtn->setFixedHeight(38);
     quickAddBtn->setCursor(Qt::PointingHandCursor);
     quickAddBtn->setToolTip(QStringLiteral("Ajouter une transaction"));
 
-    auto *toolsBtn = new QPushButton(QStringLiteral("Outils ▾"), topBar);
+    auto *toolsBtn = new QPushButton(QStringLiteral("Outils"), topBar);
     toolsBtn->setObjectName(QStringLiteral("toolsBtn"));
-    toolsBtn->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Fixed);
+    toolsBtn->setFixedHeight(38);
     toolsBtn->setCursor(Qt::PointingHandCursor);
-    toolsBtn->setToolTip(QStringLiteral("Simulateur, PDF, import/export et paramètres"));
+    toolsBtn->setToolTip(QStringLiteral("Simulateur, PDF, import/export, PIN et paramètres"));
     setupToolsMenu(toolsBtn);
 
+    // Option A : bouton lune/soleil 38x38 aligne dans la rangee d'actions
+    m_floatingThemeBtn = new FloatingThemeButton(topBar);
+    connect(m_floatingThemeBtn, &QAbstractButton::clicked,
+            this, &MainWindow::onToggleThemeAnimated);
+
     barLayout->addWidget(m_balancePill);
+    barLayout->addWidget(m_privacyBtn);
     barLayout->addWidget(quickAddBtn);
     barLayout->addWidget(toolsBtn);
-    // Espace reserve en haut a droite pour le bouton flottant lune/soleil
-    barLayout->addSpacing(58);
+    barLayout->addWidget(m_floatingThemeBtn);
 
     m_stack = new QStackedWidget(central);
+    m_stack->setObjectName(QStringLiteral("pageStack"));
+
     auto *dashboard = new DashboardView(m_context, m_stack);
     connect(dashboard, &DashboardView::requestAddTransaction, this, &MainWindow::onQuickAddTransaction);
     connect(dashboard, &DashboardView::requestOpenAccounts, this, [this]() { navigateToPage(2); });
     connect(dashboard, &DashboardView::requestLoadDemo, this, &MainWindow::onLoadDemoRequested);
 
-    auto *stockView = new StockView(m_context, m_stack);
-    connect(stockView, &StockView::openSimulatorRequested, this, &MainWindow::openSimulator);
+    m_stockView = new StockView(m_context, m_stack);
+    connect(m_stockView, &StockView::openSimulatorRequested, this, &MainWindow::openSimulator);
 
     m_stack->addWidget(dashboard);
     m_stack->addWidget(new TransactionView(m_context, m_stack));
@@ -326,26 +436,54 @@ void MainWindow::setupLayout()
     m_stack->addWidget(new RecurringView(m_context, m_stack));
     m_stack->addWidget(new DebtView(m_context, m_stack));
     m_stack->addWidget(new ChartsView(m_context, m_stack));
-    m_stack->addWidget(stockView);
+    m_stack->addWidget(m_stockView);
 
-    // --- Barre lecteur audio/vidéo Windows Media en bas + Vidéo PiP en coin ---
+    // Lecteur media en bas (pliable depuis le Dock) + Espace bas reserve au Dock macOS
     m_videoPip = new VideoPipOverlay(this);
     m_mediaPlayer = new MediaPlayerWidget(central);
     m_mediaPlayer->setSettingsService(&m_context.settings());
     m_mediaPlayer->setVideoPipOverlay(m_videoPip);
+    m_mediaPlayer->setVisible(false);
 
-    connect(m_navGroup, qOverload<int>(&QButtonGroup::buttonClicked), m_stack, &QStackedWidget::setCurrentIndex);
-    connect(quickAddBtn, &QPushButton::clicked, this, &MainWindow::onQuickAddTransaction);
+    auto *dockSpacer = new QWidget(central);
+    dockSpacer->setFixedHeight(82);
+    dockSpacer->setStyleSheet(QStringLiteral("background: transparent;"));
 
     rootLayout->addWidget(topBar);
     rootLayout->addWidget(m_stack, 1);
+    rootLayout->addWidget(dockSpacer);
     rootLayout->addWidget(m_mediaPlayer);
     setCentralWidget(central);
 
-    // --- Bouton rond flottant clair/sombre + lecteur vidéo PiP par-dessus l'interface ---
-    m_floatingThemeBtn = new FloatingThemeButton(this);
-    connect(m_floatingThemeBtn, &QAbstractButton::clicked,
-            this, &MainWindow::onToggleThemeAnimated);
+    // Dock macOS flottant
+    m_dock = new MacDockWidget(this);
+    m_dock->addPageItem(QStringLiteral("Accueil"), QStringLiteral("Tableau de bord"), UiIcons::Kind::Dashboard, 0);
+    m_dock->addPageItem(QStringLiteral("Opérations"), QStringLiteral("Transactions"), UiIcons::Kind::Transactions, 1);
+    m_dock->addPageItem(QStringLiteral("Comptes"), QStringLiteral("Comptes bancaires"), UiIcons::Kind::Accounts, 2);
+    m_dock->addPageItem(QStringLiteral("Catégories"), QStringLiteral("Catégories"), UiIcons::Kind::Categories, 3);
+    m_dock->addPageItem(QStringLiteral("Budgets"), QStringLiteral("Budgets & Tirelires"), UiIcons::Kind::Budgets, 4);
+    m_dock->addPageItem(QStringLiteral("Échéances"), QStringLiteral("Récurrences & Abonnements"), UiIcons::Kind::Recurring, 5);
+    m_dock->addPageItem(QStringLiteral("Dettes"), QStringLiteral("Dettes & Optimiseur"), UiIcons::Kind::Debts, 6);
+    m_dock->addPageItem(QStringLiteral("Analyses"), QStringLiteral("Graphiques, Heatmap & Flux"), UiIcons::Kind::Charts, 7);
+    m_dock->addPageItem(QStringLiteral("Bourse / Crypto"), QStringLiteral("BRVM, Actions & Pôle Crypto"), UiIcons::Kind::Stocks, 8);
+    m_dock->addDivider();
+    m_dock->addUtilityItem(QStringLiteral("Simulateur"), QStringLiteral("Simulateur Trading & Paiement"), UiIcons::Kind::Simulator, QStringLiteral("sim"));
+    m_dock->addUtilityItem(QStringLiteral("Lecteur Média"), QStringLiteral("Afficher / Masquer Audio & Vidéo"), UiIcons::Kind::Video, QStringLiteral("media"));
+    m_dock->addUtilityItem(QStringLiteral("Palette Ctrl+K"), QStringLiteral("Commandes rapides"), UiIcons::Kind::Search, QStringLiteral("cmd"));
+
+    connect(m_dock, &MacDockWidget::pageSelected, this, &MainWindow::navigateToPage);
+    connect(m_dock, &MacDockWidget::utilityTriggered, this, [this](const QString &key) {
+        if (key == QStringLiteral("sim")) {
+            openSimulator();
+        } else if (key == QStringLiteral("media")) {
+            toggleMediaDock();
+        } else if (key == QStringLiteral("cmd")) {
+            openCommandPalette();
+        }
+    });
+    connect(quickAddBtn, &QPushButton::clicked, this, &MainWindow::onQuickAddTransaction);
+
+    m_dock->raise();
     m_videoPip->raise();
 }
 
@@ -355,6 +493,13 @@ void MainWindow::setupToolsMenu(QPushButton *toolsBtn)
 
     QAction *simAct = menu->addAction(QStringLiteral("Simulateur Trading et Paiement..."));
     connect(simAct, &QAction::triggered, this, &MainWindow::openSimulator);
+
+    QAction *cmdAct = menu->addAction(QStringLiteral("Palette de commandes (Ctrl+K)"));
+    connect(cmdAct, &QAction::triggered, this, &MainWindow::openCommandPalette);
+
+    QAction *mediaAct = menu->addAction(QStringLiteral("Afficher / Masquer le lecteur Média"));
+    connect(mediaAct, &QAction::triggered, this, &MainWindow::toggleMediaDock);
+
     menu->addSeparator();
 
     QAction *importExportAct = menu->addAction(QStringLiteral("Importer / Exporter (CSV, JSON)..."));
@@ -385,6 +530,12 @@ void MainWindow::setupToolsMenu(QPushButton *toolsBtn)
         QMessageBox::information(this,
                                  QStringLiteral("Échéances"),
                                  QStringLiteral("%1 échéance(s) générée(s).").arg(n));
+    });
+
+    QAction *pinAct = menu->addAction(QStringLiteral("Verrouillage PIN local..."));
+    connect(pinAct, &QAction::triggered, this, [this]() {
+        PinLockDialog dlg(m_context.settings(), PinLockDialog::Mode::Configure, this);
+        dlg.exec();
     });
 
     menu->addSeparator();
@@ -475,8 +626,8 @@ void MainWindow::checkStartupInsights()
     const QList<Debt> dueDebts = m_context.debts().dueSoonOrOverdue(QDate::currentDate(), 3);
     if (!dueDebts.isEmpty()) {
         notifyDesktop(
-            QStringLiteral("Échéance dette proche ou dépassée"),
-            QStringLiteral("%1 dette(s)/créance(s) nécessitent votre attention (%2).")
+            QStringLiteral("Échéance de dette proche"),
+            QStringLiteral("%1 dette(s) arrivent à échéance (%2).")
                 .arg(dueDebts.size())
                 .arg(dueDebts.first().title),
             true);
@@ -493,19 +644,21 @@ void MainWindow::checkStartupInsights()
     }
 }
 
-void MainWindow::positionFloatingButton()
+void MainWindow::positionOverlays()
 {
-    if (m_floatingThemeBtn != nullptr) {
-        // Place le bouton lune/soleil dans son emplacement en haut a droite (sans masquer le contenu)
-        m_floatingThemeBtn->move(width() - m_floatingThemeBtn->width() - 12,
-                                 (70 - m_floatingThemeBtn->height()) / 2);
-        m_floatingThemeBtn->raise();
+    const int mediaOffset = (m_mediaPlayer != nullptr && m_mediaPlayer->isVisible())
+                                ? m_mediaPlayer->height()
+                                : 0;
+
+    if (m_dock != nullptr) {
+        const QSize dockSz = m_dock->sizeHint();
+        m_dock->resize(dockSz);
+        m_dock->move((width() - dockSz.width()) / 2,
+                     height() - dockSz.height() - mediaOffset - 6);
+        m_dock->raise();
     }
     if (m_videoPip != nullptr) {
-        const int mediaOffset = (m_mediaPlayer != nullptr && m_mediaPlayer->isVisible())
-                                    ? m_mediaPlayer->height()
-                                    : 0;
-        m_videoPip->setBottomReservedHeight(mediaOffset + 14);
+        m_videoPip->setBottomReservedHeight(mediaOffset + 96);
         if (m_videoPip->isVisible()) {
             m_videoPip->raise();
         }
@@ -519,16 +672,15 @@ void MainWindow::onToggleThemeAnimated()
         return;
     }
 
-    // 1. Capture l'état actuel avant bascule pour créer l'onde de transition radiale
-    const QPoint origin = m_floatingThemeBtn->geometry().center();
+    const QPoint origin = m_floatingThemeBtn->mapTo(this, m_floatingThemeBtn->rect().center());
     const QPixmap oldSnapshot = this->grab();
 
-    // 2. Bascule immédiatement vers le nouveau thème sous l'overlay
     m_themeManager->toggle();
 
-    // 3. Onde circulaire qui dévoile progressivement le nouveau thème depuis le bouton rond
     new ThemeTransitionOverlay(oldSnapshot, origin, this);
-    m_floatingThemeBtn->raise();
+    if (m_dock != nullptr) {
+        m_dock->raise();
+    }
 }
 
 void MainWindow::onQuickAddTransaction()
@@ -605,39 +757,51 @@ void MainWindow::onLoadDemoRequested()
 
 void MainWindow::updateTopBalance()
 {
-    if (m_balancePill != nullptr) {
-        m_balancePill->setText(AppInfo::formatAmount(m_context.accounts().totalBalance()));
+    if (m_balancePill == nullptr) {
+        return;
     }
+    if (m_context.settings().privacyModeEnabled()) {
+        m_balancePill->setText(QStringLiteral("•••••• XOF"));
+        return;
+    }
+    m_balancePill->setText(AppInfo::formatAmount(m_context.accounts().totalBalance()));
+}
+
+void MainWindow::updateDockBadges()
+{
+    if (m_dock == nullptr) {
+        return;
+    }
+    int exceededCount = 0;
+    const QList<BudgetStatus> statuses = m_context.budgets().allStatuses(QDate::currentDate());
+    for (const BudgetStatus &st : statuses) {
+        if (st.budget.active && (st.overLimit || st.percentUsed >= 0.85)) {
+            ++exceededCount;
+        }
+    }
+    m_dock->setBadgeCount(4, exceededCount);
+
+    const int dueDebts = m_context.debts().dueSoonOrOverdue(QDate::currentDate(), 3).size();
+    m_dock->setBadgeCount(6, dueDebts);
 }
 
 void MainWindow::updateThemeChrome(ThemeMode mode)
 {
     const bool isDark = (mode == ThemeMode::Dark);
-    const QColor iconColor = isDark ? QColor(QStringLiteral("#94A3B8")) : QColor(QStringLiteral("#52525B"));
-
-    const UiIcons::Kind navKinds[] = {
-        UiIcons::Kind::Dashboard,
-        UiIcons::Kind::Transactions,
-        UiIcons::Kind::Accounts,
-        UiIcons::Kind::Categories,
-        UiIcons::Kind::Budgets,
-        UiIcons::Kind::Recurring,
-        UiIcons::Kind::Debts,
-        UiIcons::Kind::Charts,
-        UiIcons::Kind::Stocks
-    };
-
-    for (int i = 0; i < 9; ++i) {
-        if (QAbstractButton *btn = m_navGroup->button(i)) {
-            btn->setIcon(UiIcons::icon(navKinds[i], iconColor, 15));
-        }
-    }
+    const QColor iconColor = isDark ? QColor(QStringLiteral("#F3F5EE")) : QColor(QStringLiteral("#11130C"));
 
     if (m_floatingThemeBtn != nullptr) {
         m_floatingThemeBtn->setDarkState(isDark, true);
-        m_floatingThemeBtn->raise();
+    }
+    if (m_dock != nullptr) {
+        m_dock->setThemeMode(mode);
+    }
+    if (m_privacyBtn != nullptr) {
+        const bool priv = m_context.settings().privacyModeEnabled();
+        m_privacyBtn->setIcon(UiIcons::icon(priv ? UiIcons::Kind::EyeOff : UiIcons::Kind::Eye, iconColor, 17));
     }
     if (m_mediaPlayer != nullptr) {
         m_mediaPlayer->setDarkTheme(isDark);
     }
+    update();
 }

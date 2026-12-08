@@ -9,11 +9,14 @@
 
 #include "models/StockQuote.h"
 
+#include <QMap>
 #include <QWidget>
 
 class AppContext;
 class QButtonGroup;
 class QComboBox;
+class QDoubleSpinBox;
+class QFrame;
 class QLabel;
 class QLineEdit;
 class QListWidget;
@@ -39,6 +42,9 @@ class StockView : public QWidget
 public:
     explicit StockView(AppContext &context, QWidget *parent = nullptr);
 
+public slots:
+    void focusSymbol(const QString &symbol);
+
 signals:
     void openSimulatorRequested();
 
@@ -60,6 +66,8 @@ private:
     void populateMarketCatalog();
     void displaySymbolQuotes(const QString &symbol);
     void updateQuoteHeader(const QString &symbol, const QList<StockQuote> &list);
+    void updateCryptoConverter(double currentUnitPrice);
+    void checkPriceAlert(const QString &symbol, double currentPrice);
     void renderLineChart(const QList<StockQuote> &list, bool dark);
     void renderCandlestickChart(const QList<StockQuote> &list, bool dark);
     QString formatAxisLabel(const StockQuote &q) const;
@@ -77,8 +85,16 @@ private:
 
     QLabel *m_symbolHeaderLabel = nullptr;
     QLabel *m_priceLabel = nullptr;
+    QLabel *m_pairEquivLabel = nullptr;
     QLabel *m_changePill = nullptr;
     QLabel *m_statusLabel = nullptr;
+    QFrame *m_cryptoConvCard = nullptr;
+    QDoubleSpinBox *m_convXofSpin = nullptr;
+    QLabel *m_convResultLabel = nullptr;
+    QDoubleSpinBox *m_alertThresholdSpin = nullptr;
+    QMap<QString, double> m_priceAlerts;
+    double m_lastDisplayedPrice = 0.0;
+    QButtonGroup *m_marketModeGroup = nullptr;
     QComboBox *m_currencyCombo = nullptr;
     QButtonGroup *m_styleGroup = nullptr;
     QButtonGroup *m_timeframeGroup = nullptr;

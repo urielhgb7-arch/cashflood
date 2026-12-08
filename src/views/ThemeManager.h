@@ -1,6 +1,6 @@
 /**
  * @file ThemeManager.h
- * @brief Gestionnaire d'application des feuilles de style QSS clair et sombre (B1).
+ * @brief Gestionnaire de thème QSS 60/30/10 Volt Chartreuse, polices embarquées et texture grain.
  * @author Groupe 08
  */
 
@@ -10,11 +10,13 @@
 #include "models/Enums.h"
 
 #include <QObject>
+#include <QPixmap>
 
 class SettingsService;
 
 /**
- * @brief Charge :/themes/light.qss ou :/themes/dark.qss sur qApp et synchronise avec SettingsService.
+ * @brief Charge les polices Outfit / DM Sans / IBM Plex Mono, applique light.qss ou dark.qss
+ *        et fournit la tuile de grain mat pour le fond 60%.
  */
 class ThemeManager : public QObject
 {
@@ -26,6 +28,9 @@ public:
     void apply(ThemeMode mode);
     void toggle();
     ThemeMode currentMode() const;
+
+    static void ensureFontsLoaded();
+    static QPixmap grainTile(bool dark);
 
 private:
     SettingsService &m_settings;
