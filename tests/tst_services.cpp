@@ -77,6 +77,13 @@ private slots:
 
         QCOMPARE(ctx.accounts().balanceOf(acc.id), qint64(125000));
         QCOMPARE(ctx.accounts().totalBalance(), qint64(125000));
+        qint64 avail = 0;
+        QVERIFY(ctx.accounts().canAfford(acc.id, 125000, 0, &avail));
+        QCOMPARE(avail, qint64(125000));
+        QVERIFY(!ctx.accounts().canAfford(acc.id, 130000, 0, &avail));
+        // En modification de exp (25000), le disponible réel redevient 150000
+        QVERIFY(ctx.accounts().canAfford(acc.id, 145000, exp.id, &avail));
+        QCOMPARE(avail, qint64(150000));
 
         // Suppression refusée tant que deleteTransactions == false
         QVERIFY(!ctx.accounts().remove(acc.id, false));
@@ -213,6 +220,15 @@ private slots:
                                                                          QDate(2026, 11, 30),
                                                                          targetAccountId);
         QVERIFY(accSummary.expenses >= 4500);
+
+        // Vérifie qu'aucun compte démo n'est négatif et que dailyCashFlow sépare gains/dépenses
+        for (const Account &demoAcc : ctx.accounts().findAll()) {
+            QVERIFY(ctx.accounts().rawBalanceOf(demoAcc.id) >= 0);
+            QVERIFY(ctx.accounts().balanceOf(demoAcc.id) >= 0);
+        }
+        const QMap<QDate, DailyCashFlow> flow = ctx.statistics().dailyCashFlow(QDate(2026, 11, 1), QDate(2026, 11, 30));
+        QCOMPARE(flow.value(QDate(2026, 11, 1)).income, qint64(350000));
+        QCOMPARE(flow.value(QDate(2026, 11, 3)).expenses, qint64(95000));
     }
 
     void testSettingsAndOfflineStockQuotes()

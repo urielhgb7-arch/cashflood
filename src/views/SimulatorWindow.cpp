@@ -30,6 +30,7 @@
 #include <QPushButton>
 #include <QSpinBox>
 #include <QSplitter>
+#include <QTabBar>
 #include <QTabWidget>
 #include <QTableWidget>
 #include <QTableWidgetItem>
@@ -45,8 +46,8 @@ SimulatorWindow::SimulatorWindow(AppContext &context, QWidget *parent)
 {
     setWindowTitle(QStringLiteral("Simulateur Trading, Investissement & Paiement"));
     setWindowFlags((windowFlags() | Qt::WindowMinMaxButtonsHint) & ~Qt::WindowContextHelpButtonHint);
-    resize(1020, 680);
-    setMinimumSize(840, 560);
+    resize(1080, 700);
+    setMinimumSize(900, 580);
 
     auto *root = new QVBoxLayout(this);
     root->setContentsMargins(18, 16, 18, 16);
@@ -75,6 +76,10 @@ SimulatorWindow::SimulatorWindow(AppContext &context, QWidget *parent)
     root->addLayout(winHeader);
 
     auto *tabs = new QTabWidget(this);
+    tabs->tabBar()->setFont(QFont(QStringLiteral("Outfit"), 10, QFont::Bold));
+    tabs->tabBar()->setElideMode(Qt::ElideNone);
+    tabs->tabBar()->setExpanding(false);
+    tabs->tabBar()->setUsesScrollButtons(false);
 
     // =========================================================================
     // Onglet 1 : Simulateur Trading & Investissement boursier
@@ -119,15 +124,20 @@ SimulatorWindow::SimulatorWindow(AppContext &context, QWidget *parent)
     kpiRow->addWidget(makeKpi(QStringLiteral("GAIN / PERTE NET"), "income", m_pnlLabel), 1);
     tradeLay->addLayout(kpiRow);
 
-    // Carte Passage d'ordre
+    // Carte Passage d'ordre (2 rangees aerees sans aucun chevauchement)
     auto *orderCard = new QFrame(tradeTab);
     orderCard->setProperty("card", true);
-    auto *orderLay = new QHBoxLayout(orderCard);
-    orderLay->setContentsMargins(14, 12, 14, 12);
-    orderLay->setSpacing(10);
+    auto *orderCol = new QVBoxLayout(orderCard);
+    orderCol->setContentsMargins(14, 12, 14, 12);
+    orderCol->setSpacing(10);
+
+    auto *orderTopRow = new QHBoxLayout();
+    orderTopRow->setSpacing(12);
 
     m_assetCombo = new QComboBox(orderCard);
-    m_assetCombo->setMinimumWidth(230);
+    m_assetCombo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    m_assetCombo->setMinimumContentsLength(24);
+    m_assetCombo->setMinimumWidth(260);
     for (const MarketAsset &a : StockService::marketCatalog()) {
         m_assetCombo->addItem(QStringLiteral("%1 - %2 (%3)").arg(a.symbol, a.name, a.market), a.symbol);
     }
@@ -135,23 +145,33 @@ SimulatorWindow::SimulatorWindow(AppContext &context, QWidget *parent)
     m_unitPriceLabel = new QLabel(QStringLiteral("Cours : -"), orderCard);
     m_unitPriceLabel->setProperty("mono", true);
     m_unitPriceLabel->setStyleSheet(QStringLiteral("font-weight: 700;"));
-    m_unitPriceLabel->setMinimumWidth(145);
+    m_unitPriceLabel->setMinimumWidth(190);
+
+    m_orderPreviewLabel = new QLabel(QStringLiteral("Total : -"), orderCard);
+    m_orderPreviewLabel->setProperty("mono", true);
+    m_orderPreviewLabel->setMinimumWidth(210);
+
+    orderTopRow->addWidget(m_assetCombo, 2);
+    orderTopRow->addWidget(m_unitPriceLabel, 1);
+    orderTopRow->addWidget(m_orderPreviewLabel, 2);
+
+    auto *orderBotRow = new QHBoxLayout();
+    orderBotRow->setSpacing(10);
 
     m_qtySpin = new QDoubleSpinBox(orderCard);
     m_qtySpin->setRange(0.01, 100000.0);
     m_qtySpin->setDecimals(2);
     m_qtySpin->setValue(1.0);
-    m_qtySpin->setPrefix(QStringLiteral("Qte : "));
+    m_qtySpin->setMinimumWidth(140);
+    m_qtySpin->setPrefix(QStringLiteral("Qté : "));
 
     m_feePctSpin = new QDoubleSpinBox(orderCard);
     m_feePctSpin->setRange(0.0, 10.0);
     m_feePctSpin->setDecimals(2);
     m_feePctSpin->setSingleStep(0.1);
     m_feePctSpin->setValue(0.50);
+    m_feePctSpin->setMinimumWidth(140);
     m_feePctSpin->setSuffix(QStringLiteral(" % frais"));
-
-    m_orderPreviewLabel = new QLabel(QStringLiteral("Total : -"), orderCard);
-    m_orderPreviewLabel->setMinimumWidth(160);
 
     auto *buyBtn = new QPushButton(QStringLiteral("Acheter (Payer)"), orderCard);
     buyBtn->setProperty("primary", true);
@@ -161,15 +181,16 @@ SimulatorWindow::SimulatorWindow(AppContext &context, QWidget *parent)
     auto *sellBtn = new QPushButton(QStringLiteral("Vendre"), orderCard);
     sellBtn->setProperty("danger", true);
     sellBtn->setCursor(Qt::PointingHandCursor);
-    sellBtn->setToolTip(QStringLiteral("Vendre la quantite choisie au cours actuel et encaisser le gain"));
+    sellBtn->setToolTip(QStringLiteral("Vendre la quantité choisie au cours actuel et encaisser le gain"));
 
-    orderLay->addWidget(m_assetCombo);
-    orderLay->addWidget(m_unitPriceLabel);
-    orderLay->addWidget(m_qtySpin);
-    orderLay->addWidget(m_feePctSpin);
-    orderLay->addWidget(m_orderPreviewLabel, 1);
-    orderLay->addWidget(buyBtn);
-    orderLay->addWidget(sellBtn);
+    orderBotRow->addWidget(m_qtySpin);
+    orderBotRow->addWidget(m_feePctSpin);
+    orderBotRow->addStretch(1);
+    orderBotRow->addWidget(buyBtn);
+    orderBotRow->addWidget(sellBtn);
+
+    orderCol->addLayout(orderTopRow);
+    orderCol->addLayout(orderBotRow);
     tradeLay->addWidget(orderCard);
 
     // Tableaux Positions & Historique

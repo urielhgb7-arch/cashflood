@@ -234,6 +234,8 @@ void DashboardView::refresh()
     const bool privacy = m_context.settings().privacyModeEnabled();
     const MonthlySummary summary = m_context.statistics().monthlySummary(today);
     const qint64 totalBal = m_context.accounts().totalBalance();
+    const qint64 rawBal = m_context.accounts().rawTotalBalance();
+    const qint64 totalDeficit = m_context.accounts().totalDeficit();
 
     qint64 totalDebt = 0;
     qint64 upcomingPayables = 0;
@@ -246,14 +248,33 @@ void DashboardView::refresh()
         }
     }
 
+    const qint64 netWorth = rawBal - totalDebt;
     const qint64 dailySafe = m_context.statistics().safeToSpendDaily(totalBal, upcomingPayables, today);
 
     QStringList alerts;
+    bool hasCriticalAlert = false;
+    if (summary.expenses > summary.income) {
+        hasCriticalAlert = true;
+        const qint64 monthDeficit = summary.expenses - summary.income;
+        alerts.append(QStringLiteral("Dépenses supérieures aux gains ce mois (-%1 sur la valeur nette)")
+                          .arg(privacy ? QStringLiteral("•••• XOF") : AppInfo::formatAmount(monthDeficit)));
+    }
+    if (netWorth < 0) {
+        hasCriticalAlert = true;
+        alerts.append(QStringLiteral("Valeur nette négative (%1)")
+                          .arg(privacy ? QStringLiteral("•••• XOF") : AppInfo::formatAmount(netWorth)));
+    }
+    if (totalDeficit > 0) {
+        hasCriticalAlert = true;
+        alerts.append(QStringLiteral("Dépassements comptes anciens (%1 déduits de la valeur nette)")
+                          .arg(privacy ? QStringLiteral("•••• XOF") : AppInfo::formatAmount(totalDeficit)));
+    }
     for (const BudgetStatus &st : m_context.budgets().allStatuses(today)) {
         if (!st.budget.active) {
             continue;
         }
         if (st.overLimit) {
+            hasCriticalAlert = true;
             alerts.append(QStringLiteral("Dépassé : %1 (%2 %)")
                               .arg(st.budget.name, QString::number(st.percentUsed * 100.0, 'f', 0)));
         } else if (st.percentUsed >= 0.8) {
@@ -262,14 +283,20 @@ void DashboardView::refresh()
         }
     }
 
-    const int score = m_context.statistics().financialHealthScore(today, totalBal, totalDebt, alerts.size());
+    const int score = m_context.statistics().financialHealthScore(today, qMax<qint64>(0, rawBal), totalDebt, alerts.size());
 
     auto maskIfNeeded = [privacy](qint64 amt) {
         return privacy ? QStringLiteral("•••••• XOF") : AppInfo::formatAmount(amt);
     };
 
     m_totalBalanceLabel->setText(maskIfNeeded(totalBal));
-    m_accountsCountLabel->setText(QStringLiteral("%1 compte(s) actif(s)").arg(accounts.size()));
+    m_accountsCountLabel->setText(
+        QStringLiteral("%1 compte(s) | Valeur nette : %2")
+            .arg(accounts.size())
+            .arg(maskIfNeeded(netWorth)));
+    m_accountsCountLabel->setStyleSheet(
+        (netWorth < 0) ? QStringLiteral("color: #F87171; font-weight: 700; background: transparent;")
+                       : QString());
     m_safeToSpendLabel->setText(maskIfNeeded(dailySafe) + QStringLiteral("/j"));
     m_healthScoreLabel->setText(QStringLiteral("%1 / 100").arg(score));
     m_monthIncomeLabel->setText(maskIfNeeded(summary.income));
@@ -281,8 +308,8 @@ void DashboardView::refresh()
         m_alertsLabel->setVisible(false);
     } else {
         m_alertsLabel->setVisible(true);
-        m_alertsLabel->setText(QStringLiteral("Alertes budgets : ") + alerts.join(QStringLiteral("  |  ")));
-        m_alertsLabel->setProperty("alertState", QStringLiteral("warn"));
+        m_alertsLabel->setText(QStringLiteral("Alertes : ") + alerts.join(QStringLiteral("  |  ")));
+        m_alertsLabel->setProperty("alertState", hasCriticalAlert ? QStringLiteral("danger") : QStringLiteral("warn"));
         m_alertsLabel->style()->unpolish(m_alertsLabel);
         m_alertsLabel->style()->polish(m_alertsLabel);
     }
@@ -300,7 +327,7 @@ void DashboardView::refreshHeatmap(int year)
 {
     const QDate jan1(year, 1, 1);
     const QDate dec31(year, 12, 31);
-    m_heatmap->setYearData(year, m_context.statistics().dailyExpenses(jan1, dec31));
+    m_heatmap->setYearCashFlow(year, m_context.statistics().dailyCashFlow(jan1, dec31));
 }
 
 void DashboardView::rebuildAccountStrip()

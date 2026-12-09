@@ -10,7 +10,9 @@
 #include "services/AppContext.h"
 #include "services/CategoryService.h"
 #include "services/SettingsService.h"
+#include "services/StatisticsService.h"
 #include "services/TagService.h"
+#include "utils/AppInfo.h"
 #include "views/RichDateEdit.h"
 
 #include <QAbstractSpinBox>
@@ -22,6 +24,7 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMessageBox>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPropertyAnimation>
@@ -243,14 +246,26 @@ TransactionDialog::TransactionDialog(AppContext &context,
     QPushButton *saveBtn = buttons->addButton(QStringLiteral("Enregistrer"), QDialogButtonBox::AcceptRole);
     saveBtn->setProperty("primary", true);
     buttons->addButton(QStringLiteral("Annuler"), QDialogButtonBox::RejectRole);
-    connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::accepted, this, &TransactionDialog::onSaveClicked);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
 
+    m_balanceHintLabel = new QLabel(this);
+    m_balanceHintLabel->setWordWrap(true);
+
     mainLayout->addLayout(form);
+    mainLayout->addWidget(m_balanceHintLabel);
     mainLayout->addWidget(buttons);
 
     connect(m_kindSlider, &KindSliderWidget::kindChanged,
             this, &TransactionDialog::populateCategoriesForKind);
+    connect(m_kindSlider, &KindSliderWidget::kindChanged,
+            this, &TransactionDialog::updateBalanceHint);
+    connect(m_accountCombo, qOverload<int>(&QComboBox::currentIndexChanged),
+            this, &TransactionDialog::updateBalanceHint);
+    connect(m_amountSpin, qOverload<int>(&QSpinBox::valueChanged),
+            this, &TransactionDialog::updateBalanceHint);
+    connect(m_dateEdit, &RichDateEdit::dateChanged,
+            this, &TransactionDialog::updateBalanceHint);
 
     // Auto-categorisation a la volee depuis les regles configurees
     if (m_initial.id == 0) {
@@ -272,6 +287,7 @@ TransactionDialog::TransactionDialog(AppContext &context,
             m_categoryCombo->setCurrentIndex(idx);
         }
     }
+    updateBalanceHint();
 }
 
 Transaction TransactionDialog::result() const
@@ -313,6 +329,58 @@ void TransactionDialog::populateCategoriesForKind()
     if (idx >= 0) {
         m_categoryCombo->setCurrentIndex(idx);
     }
+}
+
+void TransactionDialog::updateBalanceHint()
+{
+    if (m_balanceHintLabel == nullptr) {
+        return;
+    }
+    const int accId = m_accountCombo->currentData().toInt();
+    const qint64 amount = m_amountSpin->value();
+    const bool isExpense = (m_kindSlider->kind() == TransactionKind::Expense);
+    qint64 available = 0;
+    const bool canDebit = m_context.accounts().canAfford(accId, amount, m_initial.id, &available);
+    const bool ok = !isExpense || canDebit;
+
+    if (!ok) {
+        m_balanceHintLabel->setText(
+            QStringLiteral("Attention : solde insuffisant (%1 disponible sur ce compte). Un compte ne peut pas descendre sous 0 XOF.")
+                .arg(AppInfo::formatAmount(available)));
+        m_balanceHintLabel->setStyleSheet(QStringLiteral("color: #DC2626; font-weight: 700;"));
+        return;
+    }
+
+    const MonthlySummary ms = m_context.statistics().monthlySummary(m_dateEdit->date());
+    const qint64 deltaExp = isExpense ? (amount - (m_initial.id > 0 && m_initial.kind == TransactionKind::Expense ? m_initial.amount : 0)) : 0;
+    const qint64 deltaInc = !isExpense ? (amount - (m_initial.id > 0 && m_initial.kind == TransactionKind::Income ? m_initial.amount : 0)) : 0;
+    if ((ms.expenses + deltaExp) > (ms.income + deltaInc) && isExpense && amount > 0) {
+        m_balanceHintLabel->setText(
+            QStringLiteral("Disponible : %1 | Avertissement : vos dépenses du mois dépasseront vos gains (baisse de la valeur nette).")
+                .arg(AppInfo::formatAmount(available)));
+        m_balanceHintLabel->setStyleSheet(QStringLiteral("color: #D97706; font-weight: 600;"));
+    } else {
+        m_balanceHintLabel->setText(QStringLiteral("Disponible sur ce compte : %1").arg(AppInfo::formatAmount(available)));
+        m_balanceHintLabel->setStyleSheet(QStringLiteral("color: #6F7563; font-weight: 500;"));
+    }
+}
+
+void TransactionDialog::onSaveClicked()
+{
+    const Transaction tx = result();
+    if (tx.kind == TransactionKind::Expense) {
+        qint64 available = 0;
+        if (!m_context.accounts().canAfford(tx.accountId, tx.amount, m_initial.id, &available)) {
+            QMessageBox::warning(
+                this,
+                QStringLiteral("Solde insuffisant"),
+                QStringLiteral("Impossible d'enregistrer une dépense de %1 sur ce compte (disponible : %2).\n"
+                               "Le solde d'un compte ne peut pas être négatif.")
+                    .arg(AppInfo::formatAmount(tx.amount), AppInfo::formatAmount(available)));
+            return;
+        }
+    }
+    accept();
 }
 
 #include "TransactionDialog.moc"

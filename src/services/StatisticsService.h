@@ -45,6 +45,11 @@ public:
     QMap<QDate, qint64> dailyExpenses(const QDate &from, const QDate &to) const;
 
     /**
+     * @brief Agrège les gains et dépenses jour par jour sur [from, to] inclus.
+     */
+    QMap<QDate, DailyCashFlow> dailyCashFlow(const QDate &from, const QDate &to) const;
+
+    /**
      * @brief Calcule le reste à vivre quotidien sécurisé jusqu'à la fin du mois.
      */
     qint64 safeToSpendDaily(qint64 totalLiquidBalance,

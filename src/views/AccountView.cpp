@@ -76,25 +76,25 @@ public:
         painter->setRenderHint(QPainter::Antialiasing, true);
 
         const Account acc = m_model.accountAt(index.row());
-        const qint64 balance = m_model.balanceAt(index.row());
+        const qint64 balance = qMax<qint64>(0, m_model.balanceAt(index.row()));
         const bool dark = (m_settings.themeMode() == ThemeMode::Dark);
         const bool selected = (option.state & QStyle::State_Selected);
         const bool hovered = (option.state & QStyle::State_MouseOver);
 
         const QRectF cardRect = QRectF(option.rect).adjusted(2, 5, -2, -5);
-        const QColor accent(acc.color.isEmpty() ? QStringLiteral("#0D9488") : acc.color);
+        const QColor accent(acc.color.isEmpty() ? QStringLiteral("#11130C") : acc.color);
         const QColor cardBg = dark
-                                  ? (selected ? QColor(QStringLiteral("#162A36"))
-                                              : (hovered ? QColor(QStringLiteral("#182234"))
-                                                         : QColor(QStringLiteral("#111827"))))
-                                  : (selected ? QColor(QStringLiteral("#F0FDFA"))
-                                              : (hovered ? QColor(QStringLiteral("#FAFAFA"))
+                                  ? (selected ? QColor(QStringLiteral("#222813"))
+                                              : (hovered ? QColor(QStringLiteral("#1C2016"))
+                                                         : QColor(QStringLiteral("#141611"))))
+                                  : (selected ? QColor(QStringLiteral("#F7FCE0"))
+                                              : (hovered ? QColor(QStringLiteral("#F5F6F0"))
                                                          : QColor(QStringLiteral("#FFFFFF"))));
         const QColor borderCol = selected
-                                     ? QColor(dark ? QStringLiteral("#2DD4BF") : QStringLiteral("#0D9488"))
-                                     : QColor(dark ? QStringLiteral("#1F2937") : QColor(QStringLiteral("#E4E4E7")));
-        const QColor titleCol = dark ? QColor(QStringLiteral("#F8FAFC")) : QColor(QStringLiteral("#09090B"));
-        const QColor mutedCol = dark ? QColor(QStringLiteral("#94A3B8")) : QColor(QStringLiteral("#71717A"));
+                                     ? QColor(dark ? QStringLiteral("#E2FA3A") : QStringLiteral("#11130C"))
+                                     : QColor(dark ? QStringLiteral("#262B20") : QColor(QStringLiteral("#DCDED3")));
+        const QColor titleCol = dark ? QColor(QStringLiteral("#F3F5EE")) : QColor(QStringLiteral("#11130C"));
+        const QColor mutedCol = dark ? QColor(QStringLiteral("#8E9481")) : QColor(QStringLiteral("#6F7563"));
 
         // Fond et bordure arrondie de la carte
         painter->setPen(QPen(borderCol, selected ? 1.8 : 1.0));

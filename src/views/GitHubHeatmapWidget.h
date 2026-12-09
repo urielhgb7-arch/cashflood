@@ -8,6 +8,7 @@
 #define CASHFLOOD_VIEWS_GITHUBHEATMAPWIDGET_H
 
 #include "models/Enums.h"
+#include "models/MonthlySummary.h"
 
 #include <QDate>
 #include <QMap>
@@ -19,7 +20,7 @@ class QPushButton;
 class QLabel;
 
 /**
- * @brief Graphe matriciel 53x7 exact style GitHub (Lun/Mer/Ven, mois en haut, 5 niveaux verts, légende Moins..Plus).
+ * @brief Graphe matriciel 53x7 style GitHub : rouge proportionnel aux dépenses nettes, vert aux gains nets.
  */
 class GitHubHeatmapWidget : public QWidget
 {
@@ -29,6 +30,7 @@ public:
     explicit GitHubHeatmapWidget(QWidget *parent = nullptr);
 
     void setYearData(int year, const QMap<QDate, qint64> &dailyAmounts);
+    void setYearCashFlow(int year, const QMap<QDate, DailyCashFlow> &dailyFlows);
     void setThemeMode(ThemeMode mode);
     void setPrivacyMode(bool enabled);
 
@@ -49,7 +51,8 @@ private:
     struct CellInfo
     {
         QDate date;
-        qint64 amount = 0;
+        qint64 income = 0;
+        qint64 expenses = 0;
         int level = 0;
         QRectF rect;
     };
@@ -58,9 +61,11 @@ private:
     int hitCell(const QPoint &pos) const;
 
     int m_year = 2026;
-    QMap<QDate, qint64> m_amounts;
-    qint64 m_maxDaily = 0;
-    qint64 m_yearTotal = 0;
+    QMap<QDate, DailyCashFlow> m_flows;
+    qint64 m_maxGain = 0;
+    qint64 m_maxExpense = 0;
+    qint64 m_yearIncome = 0;
+    qint64 m_yearExpenses = 0;
     int m_activeDays = 0;
     ThemeMode m_theme = ThemeMode::Light;
     bool m_privacy = false;

@@ -41,7 +41,24 @@ public:
     QList<Account> findAll() const;
     bool findById(int id, Account &out) const;
     qint64 balanceOf(int accountId) const;
+    qint64 rawBalanceOf(int accountId) const;
+    qint64 deficitOf(int accountId) const;
     qint64 totalBalance() const;
+    qint64 rawTotalBalance() const;
+    qint64 totalDeficit() const;
+
+    /**
+     * @brief Vérifie qu'un compte possède assez de disponible pour une dépense sans passer sous 0.
+     * @param accountId Identifiant du compte débité.
+     * @param expenseAmount Montant de la dépense envisagée.
+     * @param ignoreTransactionId Identifiant d'une opération existante en cours de modification.
+     * @param availableOut Si non nul, reçoit le disponible réel avant la dépense.
+     * @return true si le compte reste supérieur ou égal à zéro après la dépense.
+     */
+    bool canAfford(int accountId,
+                   qint64 expenseAmount,
+                   int ignoreTransactionId = 0,
+                   qint64 *availableOut = nullptr) const;
     QString lastError() const;
 
 signals:

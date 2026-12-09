@@ -14,6 +14,17 @@
 #include <QtGlobal>
 
 /**
+ * @brief Bilan journalier entrées vs sorties utilisé par la heatmap d'activité.
+ */
+struct DailyCashFlow
+{
+    qint64 income = 0;   ///< Gains cumulés sur la journée
+    qint64 expenses = 0; ///< Dépenses cumulées sur la journée
+
+    qint64 net() const { return income - expenses; }
+};
+
+/**
  * @brief Agrège les revenus, dépenses, solde net et principales catégories de dépenses d'un mois.
  */
 struct MonthlySummary

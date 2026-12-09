@@ -134,17 +134,27 @@ bool AccountService::findById(int id, Account &out) const
     return true;
 }
 
-qint64 AccountService::balanceOf(int accountId) const
+qint64 AccountService::rawBalanceOf(int accountId) const
 {
     Account account;
     if (!m_accountRepo.findById(accountId, account)) {
         return 0;
     }
 
-    // Solde courant = solde initial + revenus - dépenses (tout en entiers qint64)
+    // Solde brut = solde initial + revenus - dépenses (tout en entiers qint64)
     const qint64 incomes = m_transactionRepo.total(accountId, TransactionKind::Income);
     const qint64 expenses = m_transactionRepo.total(accountId, TransactionKind::Expense);
     return account.initialBalance + incomes - expenses;
+}
+
+qint64 AccountService::balanceOf(int accountId) const
+{
+    return qMax<qint64>(0, rawBalanceOf(accountId));
+}
+
+qint64 AccountService::deficitOf(int accountId) const
+{
+    return qMax<qint64>(0, -rawBalanceOf(accountId));
 }
 
 qint64 AccountService::totalBalance() const
@@ -155,6 +165,44 @@ qint64 AccountService::totalBalance() const
         sum += balanceOf(acc.id);
     }
     return sum;
+}
+
+qint64 AccountService::rawTotalBalance() const
+{
+    qint64 sum = 0;
+    const QList<Account> accounts = m_accountRepo.findAll();
+    for (const Account &acc : accounts) {
+        sum += rawBalanceOf(acc.id);
+    }
+    return sum;
+}
+
+qint64 AccountService::totalDeficit() const
+{
+    qint64 sum = 0;
+    const QList<Account> accounts = m_accountRepo.findAll();
+    for (const Account &acc : accounts) {
+        sum += deficitOf(acc.id);
+    }
+    return sum;
+}
+
+bool AccountService::canAfford(int accountId,
+                               qint64 expenseAmount,
+                               int ignoreTransactionId,
+                               qint64 *availableOut) const
+{
+    qint64 available = rawBalanceOf(accountId);
+    if (ignoreTransactionId > 0) {
+        Transaction existing;
+        if (m_transactionRepo.findById(ignoreTransactionId, existing) && existing.accountId == accountId) {
+            available += (existing.kind == TransactionKind::Expense) ? existing.amount : -existing.amount;
+        }
+    }
+    if (availableOut != nullptr) {
+        *availableOut = qMax<qint64>(0, available);
+    }
+    return (available >= expenseAmount);
 }
 
 QString AccountService::lastError() const

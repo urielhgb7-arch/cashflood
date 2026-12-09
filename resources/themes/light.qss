@@ -635,7 +635,8 @@ QTabBar::tab {
     border-bottom: none;
     border-top-left-radius: 9px;
     border-top-right-radius: 9px;
-    padding: 8px 18px;
+    padding: 9px 24px;
+    min-width: 220px;
     margin-right: 4px;
     font-family: "Outfit", "DM Sans", sans-serif;
     font-weight: 700;

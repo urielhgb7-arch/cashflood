@@ -82,6 +82,31 @@ QMap<QDate, qint64> StatisticsService::dailyExpenses(const QDate &from, const QD
     return map;
 }
 
+QMap<QDate, DailyCashFlow> StatisticsService::dailyCashFlow(const QDate &from, const QDate &to) const
+{
+    QMap<QDate, DailyCashFlow> map;
+    if (!from.isValid() || !to.isValid() || from > to) {
+        return map;
+    }
+
+    TransactionFilter filter;
+    filter.from = from;
+    filter.to = to;
+
+    const QList<Transaction> list = m_transactionRepo.find(filter);
+    for (const Transaction &tx : list) {
+        if (!tx.date.isValid() || tx.amount <= 0) {
+            continue;
+        }
+        if (tx.kind == TransactionKind::Income) {
+            map[tx.date].income += tx.amount;
+        } else {
+            map[tx.date].expenses += tx.amount;
+        }
+    }
+    return map;
+}
+
 qint64 StatisticsService::safeToSpendDaily(qint64 totalLiquidBalance,
                                            qint64 upcomingFixedCosts,
                                            const QDate &refDate) const

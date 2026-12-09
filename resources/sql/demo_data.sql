@@ -8,9 +8,9 @@
 INSERT INTO accounts (name, type, initial_balance, currency, color, position)
 VALUES
     ('Compte Courant', 'bank', 250000, 'XOF', '#2563EB', 0),
-    ('Mobile Money', 'mobile_money', 45000, 'XOF', '#F59E0B', 1),
+    ('Mobile Money', 'mobile_money', 150000, 'XOF', '#F59E0B', 1),
     ('Epargne Projet', 'savings', 180000, 'XOF', '#10B981', 2),
-    ('Portefeuille', 'wallet', 15000, 'XOF', '#8B5CF6', 3);
+    ('Portefeuille', 'wallet', 40000, 'XOF', '#8B5CF6', 3);
 
 INSERT OR IGNORE INTO categories (name, kind, color, icon)
 VALUES

@@ -19,25 +19,51 @@
 
 namespace {
 
-// Palette GitHub authentique (Mode Clair & Mode Sombre)
-QColor githubLevelColor(int level, bool dark)
+// Palette bicolore : Rouge (-4..-1) pour depenses nettes, Neutre (0), Vert (+1..+4) pour gains nets
+QColor cashflowLevelColor(int level, bool dark)
 {
     if (!dark) {
         switch (level) {
-        case 0: return QColor(QStringLiteral("#EBEDF0"));
-        case 1: return QColor(QStringLiteral("#9BE9A8"));
-        case 2: return QColor(QStringLiteral("#40C463"));
-        case 3: return QColor(QStringLiteral("#30A14E"));
+        case -4: return QColor(QStringLiteral("#991B1B"));
+        case -3: return QColor(QStringLiteral("#DC2626"));
+        case -2: return QColor(QStringLiteral("#F87171"));
+        case -1: return QColor(QStringLiteral("#FECACA"));
+        case 0:  return QColor(QStringLiteral("#EBEDF0"));
+        case 1:  return QColor(QStringLiteral("#9BE9A8"));
+        case 2:  return QColor(QStringLiteral("#40C463"));
+        case 3:  return QColor(QStringLiteral("#30A14E"));
         default: return QColor(QStringLiteral("#216E39"));
         }
     }
     switch (level) {
-    case 0: return QColor(QStringLiteral("#161B22"));
-    case 1: return QColor(QStringLiteral("#0E4429"));
-    case 2: return QColor(QStringLiteral("#006D32"));
-    case 3: return QColor(QStringLiteral("#26A641"));
+    case -4: return QColor(QStringLiteral("#F87171"));
+    case -3: return QColor(QStringLiteral("#DC2626"));
+    case -2: return QColor(QStringLiteral("#991B1B"));
+    case -1: return QColor(QStringLiteral("#5C1C1C"));
+    case 0:  return QColor(QStringLiteral("#161B22"));
+    case 1:  return QColor(QStringLiteral("#0E4429"));
+    case 2:  return QColor(QStringLiteral("#006D32"));
+    case 3:  return QColor(QStringLiteral("#26A641"));
     default: return QColor(QStringLiteral("#39D353"));
     }
+}
+
+int scaleBucket(qint64 val, qint64 maxVal)
+{
+    if (val <= 0 || maxVal <= 0) {
+        return 1;
+    }
+    const double ratio = static_cast<double>(val) / static_cast<double>(maxVal);
+    if (ratio <= 0.25) {
+        return 1;
+    }
+    if (ratio <= 0.50) {
+        return 2;
+    }
+    if (ratio <= 0.75) {
+        return 3;
+    }
+    return 4;
 }
 
 } // namespace
@@ -93,29 +119,52 @@ GitHubHeatmapWidget::GitHubHeatmapWidget(QWidget *parent)
 
 void GitHubHeatmapWidget::setYearData(int year, const QMap<QDate, qint64> &dailyAmounts)
 {
+    QMap<QDate, DailyCashFlow> converted;
+    for (auto it = dailyAmounts.constBegin(); it != dailyAmounts.constEnd(); ++it) {
+        if (it.value() > 0) {
+            converted[it.key()].expenses = it.value();
+        }
+    }
+    setYearCashFlow(year, converted);
+}
+
+void GitHubHeatmapWidget::setYearCashFlow(int year, const QMap<QDate, DailyCashFlow> &dailyFlows)
+{
     m_year = year;
     m_yearLabel->setText(QString::number(m_year));
-    m_amounts = dailyAmounts;
-    m_maxDaily = 0;
-    m_yearTotal = 0;
+    m_flows = dailyFlows;
+    m_maxGain = 0;
+    m_maxExpense = 0;
+    m_yearIncome = 0;
+    m_yearExpenses = 0;
     m_activeDays = 0;
 
-    for (auto it = m_amounts.constBegin(); it != m_amounts.constEnd(); ++it) {
-        if (it.key().year() == m_year && it.value() > 0) {
-            m_yearTotal += it.value();
+    for (auto it = m_flows.constBegin(); it != m_flows.constEnd(); ++it) {
+        if (it.key().year() != m_year) {
+            continue;
+        }
+        const qint64 inc = qMax<qint64>(0, it.value().income);
+        const qint64 exp = qMax<qint64>(0, it.value().expenses);
+        if (inc > 0 || exp > 0) {
             ++m_activeDays;
-            if (it.value() > m_maxDaily) {
-                m_maxDaily = it.value();
+            m_yearIncome += inc;
+            m_yearExpenses += exp;
+            if (inc >= exp && (inc - exp) > m_maxGain) {
+                m_maxGain = inc - exp;
+            }
+            if (exp > inc && (exp - inc) > m_maxExpense) {
+                m_maxExpense = exp - inc;
             }
         }
     }
 
-    const QString totalTxt = m_privacy ? QStringLiteral("•••••• XOF") : AppInfo::formatAmount(m_yearTotal);
+    const QString incTxt = m_privacy ? QStringLiteral("•••• XOF") : AppInfo::formatAmount(m_yearIncome);
+    const QString expTxt = m_privacy ? QStringLiteral("•••• XOF") : AppInfo::formatAmount(m_yearExpenses);
     m_summaryLabel->setText(
-        QStringLiteral("%1 de dépenses sur %2 jours actifs en %3")
-            .arg(totalTxt)
+        QStringLiteral("Activité %1 (%2 j.) : +%3 gagnés  |  -%4 dépensés")
+            .arg(m_year)
             .arg(m_activeDays)
-            .arg(m_year));
+            .arg(incTxt, expTxt));
 
     rebuildGridCells();
     update();
@@ -130,7 +179,7 @@ void GitHubHeatmapWidget::setThemeMode(ThemeMode mode)
 void GitHubHeatmapWidget::setPrivacyMode(bool enabled)
 {
     m_privacy = enabled;
-    setYearData(m_year, m_amounts);
+    setYearCashFlow(m_year, m_flows);
 }
 
 int GitHubHeatmapWidget::selectedYear() const
@@ -160,18 +209,13 @@ void GitHubHeatmapWidget::rebuildGridCells()
         CellInfo ci;
         ci.date = d;
         if (d.year() == m_year) {
-            ci.amount = m_amounts.value(d, 0);
-            if (ci.amount > 0 && m_maxDaily > 0) {
-                const double ratio = static_cast<double>(ci.amount) / static_cast<double>(m_maxDaily);
-                if (ratio <= 0.25) {
-                    ci.level = 1;
-                } else if (ratio <= 0.50) {
-                    ci.level = 2;
-                } else if (ratio <= 0.75) {
-                    ci.level = 3;
-                } else {
-                    ci.level = 4;
-                }
+            const DailyCashFlow flow = m_flows.value(d);
+            ci.income = qMax<qint64>(0, flow.income);
+            ci.expenses = qMax<qint64>(0, flow.expenses);
+            if (ci.expenses > ci.income) {
+                ci.level = -scaleBucket(ci.expenses - ci.income, m_maxExpense);
+            } else if (ci.income > 0) {
+                ci.level = scaleBucket(ci.income - ci.expenses, m_maxGain);
             }
         }
         m_cells.append(ci);
@@ -199,10 +243,18 @@ void GitHubHeatmapWidget::mouseMoveEvent(QMouseEvent *event)
         const CellInfo &c = m_cells.at(idx);
         const QLocale fr(QLocale::French);
         const QString dateTxt = fr.toString(c.date, QStringLiteral("dddd d MMMM yyyy"));
-        const QString msg = (c.amount > 0)
-                                ? QStringLiteral("%1 dépensés le %2")
-                                      .arg(m_privacy ? QStringLiteral("•••• XOF") : AppInfo::formatAmount(c.amount), dateTxt)
-                                : QStringLiteral("Aucune dépense le %1").arg(dateTxt);
+        QString msg;
+        if (c.income > 0 || c.expenses > 0) {
+            const qint64 netDay = c.income - c.expenses;
+            const QString incStr = m_privacy ? QStringLiteral("••••") : AppInfo::formatAmount(c.income);
+            const QString expStr = m_privacy ? QStringLiteral("••••") : AppInfo::formatAmount(c.expenses);
+            const QString netStr = m_privacy ? QStringLiteral("••••")
+                                             : QStringLiteral("%1%2").arg(netDay >= 0 ? QStringLiteral("+") : QString(), AppInfo::formatAmount(netDay));
+            msg = QStringLiteral("%1\nGains : +%2 | Dépenses : -%3\nBilan du jour : %4")
+                      .arg(dateTxt, incStr, expStr, netStr);
+        } else {
+            msg = QStringLiteral("Aucune opération le %1").arg(dateTxt);
+        }
         QToolTip::showText(event->globalPos(), msg, this);
     } else {
         QToolTip::hideText();
@@ -306,7 +358,7 @@ void GitHubHeatmapWidget::paintEvent(QPaintEvent *event)
             continue;
         }
 
-        const QColor fill = githubLevelColor(ci.level, dark);
+        const QColor fill = cashflowLevelColor(ci.level, dark);
         p.setBrush(fill);
         if (i == m_hoveredIdx) {
             p.setPen(QPen(dark ? QColor(QStringLiteral("#E2FA3A")) : QColor(QStringLiteral("#11130C")), 1.4));
@@ -316,18 +368,20 @@ void GitHubHeatmapWidget::paintEvent(QPaintEvent *event)
         p.drawRoundedRect(ci.rect, 2.2, 2.2);
     }
 
-    // Legende GitHub "Moins [][][][][] Plus" en bas a droite
+    // Legende bicolore : Dépenses [-4..-1] Neutre [0] [+1..+4] Gains
     const qreal legY = originY + 7 * pitch + 7.0;
-    qreal legX = originX + cols * pitch - (5 * (cellSz + 3.0) + 74.0);
+    const int levels[] = {-4, -3, -2, -1, 0, 1, 2, 3, 4};
+    const qreal blocksW = 9 * (cellSz + 3.0);
+    qreal legX = originX + cols * pitch - (blocksW + 106.0);
     p.setPen(labelCol);
-    p.drawText(QRectF(legX, legY, 34.0, cellSz), Qt::AlignRight | Qt::AlignVCenter, QStringLiteral("Moins"));
-    legX += 38.0;
-    for (int lvl = 0; lvl <= 4; ++lvl) {
-        p.setBrush(githubLevelColor(lvl, dark));
+    p.drawText(QRectF(legX, legY, 56.0, cellSz), Qt::AlignRight | Qt::AlignVCenter, QStringLiteral("Dépenses"));
+    legX += 60.0;
+    for (int lvl : levels) {
+        p.setBrush(cashflowLevelColor(lvl, dark));
         p.setPen(QPen(cellStroke, 1.0));
         p.drawRoundedRect(QRectF(legX, legY, cellSz, cellSz), 2.2, 2.2);
         legX += cellSz + 3.0;
     }
     p.setPen(labelCol);
-    p.drawText(QRectF(legX + 2.0, legY, 32.0, cellSz), Qt::AlignLeft | Qt::AlignVCenter, QStringLiteral("Plus"));
+    p.drawText(QRectF(legX + 2.0, legY, 44.0, cellSz), Qt::AlignLeft | Qt::AlignVCenter, QStringLiteral("Gains"));
 }

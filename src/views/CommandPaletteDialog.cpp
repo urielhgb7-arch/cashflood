@@ -412,6 +412,16 @@ void CommandPaletteDialog::executeItem(QListWidgetItem *item)
         tx.date = QDate::currentDate();
         tx.description = m.captured(3).trimmed();
 
+        qint64 available = 0;
+        if (tx.kind == TransactionKind::Expense && !m_context.accounts().canAfford(tx.accountId, tx.amount, 0, &available)) {
+            QMessageBox::warning(
+                this,
+                QStringLiteral("Solde insuffisant"),
+                QStringLiteral("Solde disponible insuffisant sur %1 (%2). Un compte ne peut pas être négatif.")
+                    .arg(accounts.first().name, AppInfo::formatAmount(available)));
+            return;
+        }
+
         tx.categoryId = m_context.settings().matchCategoryForDescription(tx.description);
         const QList<Category> cats = m_context.categories().findAll();
         if (tx.categoryId == 0) {

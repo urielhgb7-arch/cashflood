@@ -11,6 +11,7 @@
 #include "models/Transaction.h"
 
 #include <QDialog>
+#include <QLabel>
 #include <QList>
 
 class AppContext;
@@ -37,6 +38,8 @@ public:
 
 private slots:
     void populateCategoriesForKind();
+    void updateBalanceHint();
+    void onSaveClicked();
 
 private:
     AppContext &m_context;
@@ -47,6 +50,7 @@ private:
     QSpinBox *m_amountSpin = nullptr;
     RichDateEdit *m_dateEdit = nullptr;
     QLineEdit *m_descriptionEdit = nullptr;
+    QLabel *m_balanceHintLabel = nullptr;
     QList<QPushButton *> m_tagChips;
 };
 

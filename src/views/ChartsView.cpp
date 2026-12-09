@@ -247,19 +247,20 @@ void ChartsView::refresh()
 
 void ChartsView::refreshHeatmap(int year)
 {
-    m_heatmap->setYearData(year, m_context.statistics().dailyExpenses(QDate(year, 1, 1), QDate(year, 12, 31)));
+    m_heatmap->setYearCashFlow(year, m_context.statistics().dailyCashFlow(QDate(year, 1, 1), QDate(year, 12, 31)));
 }
 
 void ChartsView::updateFireProjection()
 {
-    const qint64 assets = m_context.accounts().totalBalance();
+    const qint64 assets = m_context.accounts().rawTotalBalance();
     qint64 debt = 0;
     for (const Debt &d : m_context.debts().findAll()) {
         if (d.kind == DebtKind::Payable && !d.isSettled()) {
             debt += d.remainingAmount();
         }
     }
-    const double netWorthStart = qMax(0.0, static_cast<double>(assets - debt));
+    const qint64 netWorthVal = assets - debt;
+    const double netWorthStart = static_cast<double>(netWorthVal);
     const double monthlyAdd = static_cast<double>(m_fireMonthlySpin->value());
     const double rMonth = (m_fireRateSpin->value() / 100.0) / 12.0;
     const int months = m_fireYearsSpin->value() * 12;
@@ -269,16 +270,23 @@ void ChartsView::updateFireProjection()
         capital = capital * (1.0 + rMonth) + monthlyAdd;
     }
     const qint64 projected = static_cast<qint64>(qRound64(capital));
-    const qint64 safeMonthly4Pct = static_cast<qint64>(qRound64((capital * 0.04) / 12.0));
+    const qint64 safeMonthly4Pct = static_cast<qint64>(qRound64(qMax(0.0, capital * 0.04) / 12.0));
 
     if (m_context.settings().privacyModeEnabled()) {
         m_fireResultLabel->setText(QStringLiteral("Mode Discret actif : désactivez-le (Ctrl+H) pour afficher la projection FIRE."));
         return;
     }
 
+    const MonthlySummary ms = m_context.statistics().monthlySummary(QDate::currentDate());
+    const QString warnSuffix = (ms.expenses > ms.income)
+                                   ? QStringLiteral("<br/><b>Avertissement :</b> dépenses supérieures aux gains ce mois (-%1).")
+                                         .arg(AppInfo::formatAmount(ms.expenses - ms.income))
+                                   : QString();
+
+    m_fireResultLabel->setProperty("alertState", (netWorthVal < 0 || ms.expenses > ms.income) ? QStringLiteral("danger") : QStringLiteral("ok"));
     m_fireResultLabel->setText(
-        QStringLiteral("Patrimoine net actuel : <b>%1</b>  |  Capital projeté dans %2 ans : <b>%3</b>  |  Rente mensuelle sûre (règle des 4 %) : <b>%4 / mois</b>")
-            .arg(AppInfo::formatAmount(static_cast<qint64>(netWorthStart)))
+        QStringLiteral("Valeur nette actuelle : <b>%1</b>  |  Capital projeté dans %2 ans : <b>%3</b>  |  Rente mensuelle sûre (règle des 4 %) : <b>%4 / mois</b>%5")
+            .arg(AppInfo::formatAmount(netWorthVal))
             .arg(m_fireYearsSpin->value())
-            .arg(AppInfo::formatAmount(projected), AppInfo::formatAmount(safeMonthly4Pct)));
+            .arg(AppInfo::formatAmount(projected), AppInfo::formatAmount(safeMonthly4Pct), warnSuffix));
 }

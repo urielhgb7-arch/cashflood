@@ -739,6 +739,17 @@ void DebtView::onSettleDebt()
         return;
     }
 
+    qint64 available = 0;
+    if (existing.kind == DebtKind::Payable && dlg.accountId() > 0
+        && !m_context.accounts().canAfford(dlg.accountId(), dlg.amount(), 0, &available)) {
+        QMessageBox::warning(
+            this,
+            QStringLiteral("Solde insuffisant"),
+            QStringLiteral("Ce compte dispose de %1 : impossible de régler %2 sans rendre le solde négatif.")
+                .arg(AppInfo::formatAmount(available), AppInfo::formatAmount(dlg.amount())));
+        return;
+    }
+
     if (!m_context.debts().recordPayment(existing.id,
                                          dlg.amount(),
                                          dlg.accountId(),

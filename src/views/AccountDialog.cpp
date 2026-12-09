@@ -41,9 +41,9 @@ AccountDialog::AccountDialog(const Account &account, QWidget *parent)
     }
 
     m_initialBalanceSpin = new QSpinBox(this);
-    m_initialBalanceSpin->setRange(-1000000000, 1000000000);
+    m_initialBalanceSpin->setRange(0, 1000000000);
     m_initialBalanceSpin->setSingleStep(1000);
-    m_initialBalanceSpin->setValue(static_cast<int>(account.initialBalance));
+    m_initialBalanceSpin->setValue(static_cast<int>(qMax<qint64>(0, account.initialBalance)));
 
     m_currencyEdit = new QLineEdit(account.currency.isEmpty() ? QStringLiteral("XOF") : account.currency, this);
 
