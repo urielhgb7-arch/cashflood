@@ -18,6 +18,16 @@ class DebtRepository;
 class TransactionService;
 
 /**
+ * @brief Impact financier initial lors de la création d'un prêt ou d'une dette.
+ */
+enum class DebtInitialImpact
+{
+    None = 0,          ///< Suivi seul sans mouvement de compte initial
+    CreditAccount = 1, ///< L'argent reçu tombe dans le compte choisi (Revenu)
+    ExpenseAccount = 2 ///< L'argent prêté/sorti devient une dépense sur le compte choisi
+};
+
+/**
  * @brief Valide les dettes/créances, enregistre les règlements partiels ou totaux
  *        (avec création optionnelle d'une transaction sur un compte) et calcule la synthèse.
  */
@@ -31,6 +41,19 @@ public:
                 QObject *parent = nullptr);
 
     bool add(Debt &debt);
+
+    /**
+     * @brief Crée un prêt/dette en imputant éventuellement son montant sur un compte (crédit ou dépense).
+     * @param debt Définition du prêt ou de la dette à enregistrer.
+     * @param impact Nature du mouvement initial (aucun, crédit compte ou dépense compte).
+     * @param accountId Identifiant du compte concerné si impact != None.
+     * @param categoryId Catégorie associée au mouvement (1 "Non catégorisé" par défaut).
+     * @return true si le mouvement éventuel et l'insertion ont réussi.
+     */
+    bool addWithInitialMovement(Debt &debt,
+                                DebtInitialImpact impact,
+                                int accountId = 0,
+                                int categoryId = 1);
     bool update(const Debt &debt);
     bool remove(int id);
     bool findById(int id, Debt &out) const;

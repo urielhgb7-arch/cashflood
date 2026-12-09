@@ -115,26 +115,28 @@ private:
 class DebtEditDialog : public QDialog
 {
 public:
-    explicit DebtEditDialog(const Debt &initial, QWidget *parent = nullptr)
+    DebtEditDialog(const Debt &initial, AppContext &context, QWidget *parent = nullptr)
         : QDialog(parent)
         , m_debt(initial)
+        , m_context(context)
+        , m_isCreate(initial.id == 0)
     {
         setWindowTitle(initial.id > 0 ? QStringLiteral("Modifier la dette / créance")
-                                      : QStringLiteral("Nouvelle dette / créance"));
-        setMinimumWidth(420);
+                                      : QStringLiteral("Nouveau prêt / dette / créance"));
+        setMinimumWidth(470);
 
         auto *layout = new QVBoxLayout(this);
         auto *form = new QFormLayout();
 
         m_titleEdit = new QLineEdit(initial.title, this);
-        m_titleEdit->setPlaceholderText(QStringLiteral("Ex. Prêt matériel, Avance client..."));
+        m_titleEdit->setPlaceholderText(QStringLiteral("Ex. Prêt matériel, Emprunt bancaire..."));
 
         m_counterpartyEdit = new QLineEdit(initial.counterparty, this);
         m_counterpartyEdit->setPlaceholderText(QStringLiteral("Banque, fournisseur, proche..."));
 
         m_kindCombo = new QComboBox(this);
-        m_kindCombo->addItem(QStringLiteral("Je dois (Dette à payer)"), static_cast<int>(DebtKind::Payable));
-        m_kindCombo->addItem(QStringLiteral("On me doit (Créance à recevoir)"), static_cast<int>(DebtKind::Receivable));
+        m_kindCombo->addItem(QStringLiteral("Je dois (Emprunt / Dette à payer)"), static_cast<int>(DebtKind::Payable));
+        m_kindCombo->addItem(QStringLiteral("On me doit (Prêt accordé / Créance)"), static_cast<int>(DebtKind::Receivable));
         m_kindCombo->setCurrentIndex(initial.kind == DebtKind::Receivable ? 1 : 0);
 
         m_totalSpin = new QSpinBox(this);
@@ -157,7 +159,7 @@ public:
         connect(m_hasDueCheck, &QCheckBox::toggled, m_dueEdit, &QWidget::setEnabled);
 
         m_notesEdit = new QTextEdit(initial.notes, this);
-        m_notesEdit->setMaximumHeight(75);
+        m_notesEdit->setMaximumHeight(68);
         m_notesEdit->setPlaceholderText(QStringLiteral("Modalités, mensualités, notes..."));
 
         form->addRow(QStringLiteral("Libellé :"), m_titleEdit);
@@ -167,6 +169,58 @@ public:
         form->addRow(QStringLiteral("Déjà réglé :"), m_paidSpin);
         form->addRow(QString(), m_hasDueCheck);
         form->addRow(QStringLiteral("Échéance :"), m_dueEdit);
+
+        if (m_isCreate) {
+            const QList<Account> accounts = m_context.accounts().findAll();
+            m_impactCombo = new QComboBox(this);
+            m_impactCombo->addItem(QStringLiteral("Créditer un compte (l'argent tombe dans le compte)"),
+                                   static_cast<int>(DebtInitialImpact::CreditAccount));
+            m_impactCombo->addItem(QStringLiteral("Débiter un compte comme dépense (l'argent sort)"),
+                                   static_cast<int>(DebtInitialImpact::ExpenseAccount));
+            m_impactCombo->addItem(QStringLiteral("Suivi seul (aucun mouvement de compte)"),
+                                   static_cast<int>(DebtInitialImpact::None));
+
+            const DebtInitialImpact defaultImp = accounts.isEmpty()
+                                                     ? DebtInitialImpact::None
+                                                     : (initial.kind == DebtKind::Receivable
+                                                            ? DebtInitialImpact::ExpenseAccount
+                                                            : DebtInitialImpact::CreditAccount);
+            m_impactCombo->setCurrentIndex(m_impactCombo->findData(static_cast<int>(defaultImp)));
+
+            m_accountCombo = new QComboBox(this);
+            for (const Account &acc : accounts) {
+                const qint64 bal = m_context.accounts().balanceOf(acc.id);
+                m_accountCombo->addItem(
+                    QStringLiteral("%1 (%2)").arg(acc.name, AppInfo::formatAmount(bal, acc.currency)),
+                    acc.id);
+            }
+
+            m_categoryCombo = new QComboBox(this);
+            refreshCategoryCombo();
+            syncImpactControls();
+
+            connect(m_kindCombo, qOverload<int>(&QComboBox::currentIndexChanged), this, [this]() {
+                if (!m_impactTouched && !m_context.accounts().findAll().isEmpty()) {
+                    const auto k = static_cast<DebtKind>(m_kindCombo->currentData().toInt());
+                    const DebtInitialImpact def = (k == DebtKind::Receivable)
+                                                      ? DebtInitialImpact::ExpenseAccount
+                                                      : DebtInitialImpact::CreditAccount;
+                    m_impactCombo->setCurrentIndex(m_impactCombo->findData(static_cast<int>(def)));
+                }
+            });
+            connect(m_impactCombo, qOverload<int>(&QComboBox::activated), this, [this]() {
+                m_impactTouched = true;
+            });
+            connect(m_impactCombo, qOverload<int>(&QComboBox::currentIndexChanged), this, [this]() {
+                refreshCategoryCombo();
+                syncImpactControls();
+            });
+
+            form->addRow(QStringLiteral("Flux sur compte :"), m_impactCombo);
+            form->addRow(QStringLiteral("Compte concerné :"), m_accountCombo);
+            form->addRow(QStringLiteral("Catégorie :"), m_categoryCombo);
+        }
+
         form->addRow(QStringLiteral("Notes :"), m_notesEdit);
 
         auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
@@ -180,6 +234,28 @@ public:
                 QMessageBox::warning(this, QStringLiteral("Montant invalide"),
                                      QStringLiteral("Le montant déjà réglé ne peut dépasser le total."));
                 return;
+            }
+            if (m_isCreate) {
+                const DebtInitialImpact imp = initialImpact();
+                if (imp != DebtInitialImpact::None && m_accountCombo->count() == 0) {
+                    QMessageBox::warning(
+                        this,
+                        QStringLiteral("Aucun compte disponible"),
+                        QStringLiteral("Créez d'abord un compte ou sélectionnez 'Suivi seul'."));
+                    return;
+                }
+                if (imp == DebtInitialImpact::ExpenseAccount) {
+                    qint64 available = 0;
+                    const qint64 amt = m_totalSpin->value();
+                    if (!m_context.accounts().canAfford(accountId(), amt, 0, &available)) {
+                        QMessageBox::warning(
+                            this,
+                            QStringLiteral("Solde insuffisant"),
+                            QStringLiteral("Ce compte dispose de %1 : impossible de débiter %2 en dépense sans rendre le solde négatif.")
+                                .arg(AppInfo::formatAmount(available), AppInfo::formatAmount(amt)));
+                        return;
+                    }
+                }
             }
             accept();
         });
@@ -205,8 +281,65 @@ public:
         return d;
     }
 
+    DebtInitialImpact initialImpact() const
+    {
+        if (!m_isCreate || m_impactCombo == nullptr) {
+            return DebtInitialImpact::None;
+        }
+        return static_cast<DebtInitialImpact>(m_impactCombo->currentData().toInt());
+    }
+
+    int accountId() const
+    {
+        if (!m_isCreate || m_accountCombo == nullptr || initialImpact() == DebtInitialImpact::None) {
+            return 0;
+        }
+        return m_accountCombo->currentData().toInt();
+    }
+
+    int categoryId() const
+    {
+        if (!m_isCreate || m_categoryCombo == nullptr) {
+            return 1;
+        }
+        return qMax(1, m_categoryCombo->currentData().toInt());
+    }
+
 private:
+    void syncImpactControls()
+    {
+        const bool active = (initialImpact() != DebtInitialImpact::None) && (m_accountCombo->count() > 0);
+        m_accountCombo->setEnabled(active);
+        m_categoryCombo->setEnabled(active);
+    }
+
+    void refreshCategoryCombo()
+    {
+        if (m_categoryCombo == nullptr) {
+            return;
+        }
+        const int prev = m_categoryCombo->currentData().toInt();
+        const DebtInitialImpact imp = initialImpact();
+        m_categoryCombo->clear();
+        for (const Category &cat : m_context.categories().findAll()) {
+            const bool compatible =
+                (cat.kind == CategoryKind::Both)
+                || (imp == DebtInitialImpact::CreditAccount && cat.kind == CategoryKind::Income)
+                || (imp == DebtInitialImpact::ExpenseAccount && cat.kind == CategoryKind::Expense);
+            if (compatible) {
+                m_categoryCombo->addItem(cat.name, cat.id);
+            }
+        }
+        const int idx = m_categoryCombo->findData(prev);
+        if (idx >= 0) {
+            m_categoryCombo->setCurrentIndex(idx);
+        }
+    }
+
     Debt m_debt;
+    AppContext &m_context;
+    bool m_isCreate = true;
+    bool m_impactTouched = false;
     QLineEdit *m_titleEdit = nullptr;
     QLineEdit *m_counterpartyEdit = nullptr;
     QComboBox *m_kindCombo = nullptr;
@@ -214,6 +347,9 @@ private:
     QSpinBox *m_paidSpin = nullptr;
     QCheckBox *m_hasDueCheck = nullptr;
     RichDateEdit *m_dueEdit = nullptr;
+    QComboBox *m_impactCombo = nullptr;
+    QComboBox *m_accountCombo = nullptr;
+    QComboBox *m_categoryCombo = nullptr;
     QTextEdit *m_notesEdit = nullptr;
 };
 
@@ -690,12 +826,12 @@ void DebtView::updateActionButtons()
 
 void DebtView::onAddDebt()
 {
-    DebtEditDialog dlg(Debt(), this);
+    DebtEditDialog dlg(Debt(), m_context, this);
     if (dlg.exec() != QDialog::Accepted) {
         return;
     }
     Debt d = dlg.result();
-    if (!m_context.debts().add(d)) {
+    if (!m_context.debts().addWithInitialMovement(d, dlg.initialImpact(), dlg.accountId(), dlg.categoryId())) {
         QMessageBox::warning(this, QStringLiteral("Erreur"), m_context.debts().lastError());
     }
 }
@@ -710,7 +846,7 @@ void DebtView::onEditDebt()
     if (!m_context.debts().findById(id, existing)) {
         return;
     }
-    DebtEditDialog dlg(existing, this);
+    DebtEditDialog dlg(existing, m_context, this);
     if (dlg.exec() != QDialog::Accepted) {
         return;
     }

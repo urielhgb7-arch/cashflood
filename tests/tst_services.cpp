@@ -326,6 +326,24 @@ private slots:
         QCOMPARE(ctx.accounts().balanceOf(acc.id), static_cast<qint64>(200000));
         QCOMPARE(ctx.debts().summary().totalPayableRemaining, static_cast<qint64>(0));
         QCOMPARE(settledSpy.count(), 1);
+
+        // Prêt reçu créditant directement un compte (l'argent tombe dans le compte)
+        Debt incomingLoan;
+        incomingLoan.title = QStringLiteral("Prêt familial");
+        incomingLoan.counterparty = QStringLiteral("Famille");
+        incomingLoan.kind = DebtKind::Payable;
+        incomingLoan.totalAmount = 50000;
+        QVERIFY(ctx.debts().addWithInitialMovement(incomingLoan, DebtInitialImpact::CreditAccount, acc.id));
+        QCOMPARE(ctx.accounts().balanceOf(acc.id), static_cast<qint64>(250000));
+
+        // Prêt accordé imputé en dépense sur un compte
+        Debt outgoingLoan;
+        outgoingLoan.title = QStringLiteral("Prêt ami");
+        outgoingLoan.counterparty = QStringLiteral("Ali");
+        outgoingLoan.kind = DebtKind::Receivable;
+        outgoingLoan.totalAmount = 30000;
+        QVERIFY(ctx.debts().addWithInitialMovement(outgoingLoan, DebtInitialImpact::ExpenseAccount, acc.id));
+        QCOMPARE(ctx.accounts().balanceOf(acc.id), static_cast<qint64>(220000));
     }
 
     void testV3PinBucketsRulesAndAnalytics()

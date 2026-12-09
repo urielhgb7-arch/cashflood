@@ -21,6 +21,14 @@ DebtService::DebtService(DebtRepository &debtRepo,
 
 bool DebtService::add(Debt &debt)
 {
+    return addWithInitialMovement(debt, DebtInitialImpact::None, 0, 1);
+}
+
+bool DebtService::addWithInitialMovement(Debt &debt,
+                                         DebtInitialImpact impact,
+                                         int accountId,
+                                         int categoryId)
+{
     m_lastError.clear();
     if (!debt.createdDate.isValid()) {
         debt.createdDate = QDate::currentDate();
@@ -28,6 +36,29 @@ bool DebtService::add(Debt &debt)
     if (!validate(debt)) {
         return false;
     }
+
+    if (impact != DebtInitialImpact::None) {
+        if (accountId <= 0 || m_transactionService == nullptr) {
+            m_lastError = QStringLiteral("Veuillez sélectionner un compte valide pour imputer ce prêt.");
+            return false;
+        }
+        Transaction tx;
+        tx.accountId = accountId;
+        tx.categoryId = (categoryId > 0) ? categoryId : 1;
+        tx.kind = (impact == DebtInitialImpact::CreditAccount)
+                      ? TransactionKind::Income
+                      : TransactionKind::Expense;
+        tx.amount = debt.totalAmount;
+        tx.date = debt.createdDate;
+        tx.description = (impact == DebtInitialImpact::CreditAccount)
+                             ? QStringLiteral("Prêt reçu : %1").arg(debt.title)
+                             : QStringLiteral("Prêt accordé / Dépense : %1").arg(debt.title);
+        if (!m_transactionService->add(tx)) {
+            m_lastError = m_transactionService->lastError();
+            return false;
+        }
+    }
+
     if (!m_debtRepo.insert(debt)) {
         m_lastError = m_debtRepo.lastError();
         return false;
