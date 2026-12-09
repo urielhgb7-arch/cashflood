@@ -1,9 +1,9 @@
 # Architecture & Diagrammes UML détaillés : Ca$hfl00d
 
-Ce document présente l'architecture logicielle et comportementale complète de **Ca$hfl00d** (C++14 / Qt 5.12.12 / SQLite) à travers trois vues complémentaires :
+Ce document présente l'architecture logicielle et comportementale complète de **Ca$hfl00d** (C++14 / Qt 5.12.12 / SQLite) à travers trois vues complémentaires (également disponibles en fichiers séparés : [`DIAGRAMME_CAS_UTILISATION.md`](DIAGRAMME_CAS_UTILISATION.md), [`DIAGRAMME_CLASSES.md`](DIAGRAMME_CLASSES.md) et [`DIAGRAMMES_SEQUENCES.md`](DIAGRAMMES_SEQUENCES.md)) :
 1. **Diagramme de Cas d'Utilisation** (socle F1 à F6 et modules bonus).
 2. **Diagramme de Classes** (couches Modèles, Dépôts SQLite, Services, Modèles Qt et Vues).
-3. **Diagrammes de Séquences** (saisie contrôlée de transaction, export PDF vectoriel par plage/compte, cotations live Bourse/Crypto & simulateur, lecteur multimédia WMF/PiP).
+3. **Diagrammes de Séquences** (transaction contrôlée, export PDF vectoriel par plage/compte, bourse & simulateur, lecteur multimédia WMF/PiP, imputation de prêt sur compte ou en dépense).
 
 ---
 
@@ -85,6 +85,7 @@ flowchart LR
 | **CU-03 (B6)** | Exporter un rapport PDF sur plage/compte | Données présentes dans SQLite | L'utilisateur ouvre `DocumentExportDialog` (Dock) ou `ReportDialog`, choisit `Début`, `Fin` (ou semaine ISO) et un `Compte` (ou tous). | `ReportService::exportPeriodPdf` interroge `StatisticsService::periodSummary` et dessine un A4 vectoriel complet via `QPainter`. |
 | **CU-04 (B7)** | Simuler un ordre Trading | Cours chargé dans `StockService` | L'utilisateur ouvre `SimulatorWindow`, choisit actif, quantité, frais et clique `Acheter` ou `Vendre`. | Le portefeuille virtuel (`1 000 000 XOF`) évolue sans jamais impacter la base SQLite réelle. |
 | **CU-05 (B8)** | Lire une vidéo locale ou radio | Fichiers locaux ou flux web | L'utilisateur glisse des fichiers MP4/MKV/MP3 dans `MediaPlayerWidget` ou choisit une station. | `WmfMediaBackend` décode la vidéo/audio nativement sous Windows et permet le mode PiP détachable + contrôles `±10 s` / vitesse. |
+| **CU-06 (B2)** | Créer un prêt / dette imputé | Au moins 1 compte créé | L'utilisateur ouvre `DebtEditDialog`, choisit le type (dette/créance), l'impact (`Créditer un compte`, `Débiter comme dépense` ou `Suivi seul`), le compte et la catégorie. | `DebtService::addWithInitialMovement` crée la transaction initiale correspondante (`Income` ou `Expense` avec contrôle `canAfford`) puis enregistre le prêt dans `debts`. |
 
 ---
 
@@ -149,6 +150,13 @@ classDiagram
         +QList~int~ categoryIds
     }
 
+    class DebtInitialImpact {
+        <<enumeration>>
+        None
+        CreditAccount
+        ExpenseAccount
+    }
+
     class Debt {
         +int id
         +QString title
@@ -159,6 +167,24 @@ classDiagram
         +QDate dueDate
         +remainingAmount() qint64
         +isSettled() bool
+    }
+
+    class DebtService {
+        +add(debt) bool
+        +addWithInitialMovement(debt, impact, accountId, categoryId) bool
+        +recordPayment(debtId, paymentAmount, accountId, categoryId, date) bool
+        +summary(today) DebtSummary
+        +dueSoonOrOverdue(today, withinDays) QList~Debt~
+    }
+
+    class DebtEditDialog {
+        -QComboBox m_kindCombo
+        -QComboBox m_impactCombo
+        -QComboBox m_accountCombo
+        -QComboBox m_categoryCombo
+        +initialImpact() DebtInitialImpact
+        +selectedAccountId() int
+        +selectedCategoryId() int
     }
 
     class AccountService {
@@ -227,6 +253,7 @@ classDiagram
     AppContext *-- DatabaseManager
     AppContext *-- AccountService
     AppContext *-- TransactionService
+    AppContext *-- DebtService
     AppContext *-- StatisticsService
     AppContext *-- ReportService
     AppContext *-- StockService
@@ -234,6 +261,9 @@ classDiagram
     AccountService ..> Account : gere
     TransactionService ..> Transaction : valide
     TransactionService ..> BudgetService : notifie
+    DebtService ..> Debt : gere
+    DebtService ..> DebtInitialImpact : utilise
+    DebtService ..> TransactionService : cree mouvement
     StatisticsService ..> TransactionRepository : agrege
     ReportService ..> StatisticsService : lit
     ReportService ..> BudgetService : lit
@@ -242,6 +272,7 @@ classDiagram
     MainWindow *-- MacDockWidget
     MainWindow ..> DocumentExportDialog : ouvre
     DocumentExportDialog --> ReportService : exporte PDF
+    DebtEditDialog --> DebtService : cree avec imputation
     Account "1" -- "0..*" Transaction : porte
     Budget "0..*" -- "1..*" Transaction : surveille par categorie
 ```
@@ -353,4 +384,34 @@ sequenceDiagram
     end
     U->>MP: Clique -10s / +10s ou Vitesse (0.5x..2x)
     MP->>WMF: seek(pos +- 10000) / setPlaybackRate(rate)
+```
+
+### Séquence 5 : Création d'un prêt avec imputation sur un compte ou en dépense
+```mermaid
+sequenceDiagram
+    actor U as Utilisateur
+    participant Dlg as DebtEditDialog
+    participant AccS as AccountService
+    participant DebtS as DebtService
+    participant TxS as TransactionService
+    participant DB as SQLite
+
+    U->>Dlg: Choisit type (Dette / Creance) et montant
+    Dlg->>Dlg: Synchronise impact par defaut (CreditAccount / ExpenseAccount)
+    U->>Dlg: Choisit impact, compte cible et categorie compatible
+    alt Impact = ExpenseAccount et solde compte insuffisant
+        Dlg->>AccS: canAfford(accountId, totalAmount)
+        AccS-->>Dlg: false
+        Dlg-->>U: QMessageBox blocage (solde compte insuffisant)
+    else Validation OK
+        U->>Dlg: Clique Enregistrer
+        Dlg->>DebtS: addWithInitialMovement(debt, impact, accountId, categoryId)
+        opt impact != None
+            DebtS->>TxS: add(tx initiale Income ou Expense)
+            TxS->>DB: INSERT INTO transactions
+        end
+        DebtS->>DB: INSERT INTO debts
+        DebtS-->>Dlg: true
+        Dlg-->>U: Rafraichit tableau Dettes, KPI et soldes comptes
+    end
 ```
