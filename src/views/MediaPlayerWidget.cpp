@@ -440,22 +440,37 @@ MediaPlayerWidget::MediaPlayerWidget(QWidget *parent)
     outer->setContentsMargins(0, 0, 0, 0);
     outer->setSpacing(0);
 
-    // Dock inférieur style Windows 11 Media Player
+    // Option B : Barre "Edge Timeline" pleine largeur + Pilule Transport centree
     auto *dock = new QFrame(this);
     dock->setObjectName(QStringLiteral("mediaDock"));
-    dock->setFixedHeight(74);
+    dock->setFixedHeight(70);
 
-    auto *dockLayout = new QHBoxLayout(dock);
-    dockLayout->setContentsMargins(16, 8, 16, 8);
-    dockLayout->setSpacing(12);
+    auto *dockCol = new QVBoxLayout(dock);
+    dockCol->setContentsMargins(0, 0, 0, 0);
+    dockCol->setSpacing(0);
 
-    // === 1. Zone gauche : Pochette + Titre/Sous-titre + Relais & Réglages ===
+    // Piste de lecture tactile pleine largeur tout en haut
+    m_seekSlider = new QSlider(Qt::Horizontal, dock);
+    m_seekSlider->setObjectName(QStringLiteral("mediaSeekSlider"));
+    m_seekSlider->setFixedHeight(8);
+    m_seekSlider->setRange(0, 0);
+    m_seekSlider->setEnabled(false);
+    m_seekSlider->setCursor(Qt::PointingHandCursor);
+    m_seekSlider->setToolTip(QStringLiteral("Cliquer ou glisser pour naviguer dans le média"));
+    dockCol->addWidget(m_seekSlider);
+
+    auto *dockLayout = new QHBoxLayout();
+    dockLayout->setContentsMargins(16, 6, 16, 6);
+    dockLayout->setSpacing(14);
+    dockCol->addLayout(dockLayout, 1);
+
+    // === 1. Zone gauche : Pochette + Titre / Temps + Sources ===
     auto *leftBox = new QHBoxLayout();
-    leftBox->setSpacing(8);
+    leftBox->setSpacing(10);
 
     m_artBox = new QFrame(dock);
     m_artBox->setObjectName(QStringLiteral("mediaArt"));
-    m_artBox->setFixedSize(42, 42);
+    m_artBox->setFixedSize(40, 40);
     auto *artLay = new QHBoxLayout(m_artBox);
     artLay->setContentsMargins(0, 0, 0, 0);
     m_artIcon = new QLabel(m_artBox);
@@ -465,64 +480,82 @@ MediaPlayerWidget::MediaPlayerWidget(QWidget *parent)
 
     auto *metaCol = new QVBoxLayout();
     metaCol->setSpacing(2);
-    metaCol->setContentsMargins(0, 2, 0, 2);
+    metaCol->setContentsMargins(0, 1, 0, 1);
 
     m_titleLabel = new QLabel(m_stations.first().title, dock);
     m_titleLabel->setObjectName(QStringLiteral("mediaTitle"));
     m_titleLabel->setMinimumWidth(115);
-    m_titleLabel->setMaximumWidth(185);
+    m_titleLabel->setMaximumWidth(210);
+
+    auto *subRow = new QHBoxLayout();
+    subRow->setContentsMargins(0, 0, 0, 0);
+    subRow->setSpacing(6);
+
+    m_elapsedLabel = new QLabel(QStringLiteral("00:00"), dock);
+    m_elapsedLabel->setProperty("mediaTime", true);
+
+    auto *slashLbl = new QLabel(QStringLiteral("/"), dock);
+    slashLbl->setProperty("mediaTime", true);
+
+    m_durationLabel = new QLabel(QStringLiteral("LIVE"), dock);
+    m_durationLabel->setObjectName(QStringLiteral("mediaLiveBadge"));
+    m_durationLabel->setAlignment(Qt::AlignCenter);
 
     m_subtitleLabel = new QLabel(
-        QStringLiteral("%1 - Pret").arg(m_stations.first().relay), dock);
+        QStringLiteral("%1 - Prêt").arg(m_stations.first().relay), dock);
     m_subtitleLabel->setObjectName(QStringLiteral("mediaSubtitle"));
-    m_subtitleLabel->setMinimumWidth(115);
-    m_subtitleLabel->setMaximumWidth(185);
+    m_subtitleLabel->setMinimumWidth(75);
+    m_subtitleLabel->setMaximumWidth(145);
+
+    subRow->addWidget(m_elapsedLabel);
+    subRow->addWidget(slashLbl);
+    subRow->addWidget(m_durationLabel);
+    subRow->addWidget(m_subtitleLabel, 1);
 
     metaCol->addWidget(m_titleLabel);
-    metaCol->addWidget(m_subtitleLabel);
+    metaCol->addLayout(subRow);
 
-    m_sourceBtn = new QPushButton(QStringLiteral("Stations ▾"), dock);
+    m_sourceBtn = new QPushButton(QStringLiteral("Sources ▾"), dock);
     m_sourceBtn->setObjectName(QStringLiteral("mediaSourceBtn"));
     m_sourceBtn->setCursor(Qt::PointingHandCursor);
     m_sourceBtn->setToolTip(QStringLiteral("Choisir un relais, une station radio ou des fichiers"));
     m_sourceMenu = new QMenu(m_sourceBtn);
     m_sourceBtn->setMenu(m_sourceMenu);
 
-    m_stationSettingsBtn = makeTransportBtn(QStringLiteral("Réglage des stations & relais radio"), dock, 30);
+    m_stationSettingsBtn = makeTransportBtn(QStringLiteral("Réglage des stations & relais radio"), dock, 28);
 
     leftBox->addWidget(m_artBox);
     leftBox->addLayout(metaCol);
     leftBox->addWidget(m_sourceBtn);
     leftBox->addWidget(m_stationSettingsBtn);
 
-    // === 2. Zone centrale : Transport (-10s, Play, +10s, Vitesse) + Progression ===
-    auto *centerCol = new QVBoxLayout();
-    centerCol->setSpacing(4);
-    centerCol->setContentsMargins(0, 0, 0, 0);
+    // === 2. Zone centrale : Pilule Transport symétrique ===
+    auto *transportPill = new QFrame(dock);
+    transportPill->setObjectName(QStringLiteral("mediaTransportPill"));
+    transportPill->setFixedHeight(44);
+    auto *transportRow = new QHBoxLayout(transportPill);
+    transportRow->setContentsMargins(8, 4, 8, 4);
+    transportRow->setSpacing(4);
 
-    auto *transportRow = new QHBoxLayout();
-    transportRow->setSpacing(6);
-    transportRow->addStretch();
+    m_prevBtn = makeTransportBtn(QStringLiteral("Piste ou station précédente"), transportPill, 28);
+    m_rewindBtn = makeTransportBtn(QStringLiteral("Reculer de 10 secondes"), transportPill, 28);
 
-    m_prevBtn = makeTransportBtn(QStringLiteral("Piste ou station précédente"), dock, 28);
-    m_rewindBtn = makeTransportBtn(QStringLiteral("Reculer de 10 secondes"), dock, 28);
-
-    m_playBtn = new QPushButton(dock);
+    m_playBtn = new QPushButton(transportPill);
     m_playBtn->setObjectName(QStringLiteral("mediaPlayBtn"));
-    m_playBtn->setFixedSize(34, 34);
+    m_playBtn->setFixedSize(36, 36);
     m_playBtn->setIconSize(QSize(15, 15));
     m_playBtn->setCursor(Qt::PointingHandCursor);
     m_playBtn->setToolTip(QStringLiteral("Lecture / Pause"));
 
-    m_forwardBtn = makeTransportBtn(QStringLiteral("Avancer de 10 secondes"), dock, 28);
-    m_nextBtn = makeTransportBtn(QStringLiteral("Piste ou station suivante"), dock, 28);
-    m_stopBtn = makeTransportBtn(QStringLiteral("Arrêter"), dock, 28);
+    m_forwardBtn = makeTransportBtn(QStringLiteral("Avancer de 10 secondes"), transportPill, 28);
+    m_nextBtn = makeTransportBtn(QStringLiteral("Piste ou station suivante"), transportPill, 28);
+    m_stopBtn = makeTransportBtn(QStringLiteral("Arrêter"), transportPill, 28);
 
-    m_speedBtn = new QPushButton(QStringLiteral("1x"), dock);
+    m_speedBtn = new QPushButton(QStringLiteral("1x"), transportPill);
     m_speedBtn->setProperty("mediaIcon", true);
     m_speedBtn->setFixedSize(38, 26);
     m_speedBtn->setCursor(Qt::PointingHandCursor);
-    m_speedBtn->setToolTip(QStringLiteral("Vitesse de lecture (0.5x → 2x)"));
+    m_speedBtn->setToolTip(QStringLiteral("Vitesse de lecture (0.5x -> 2x)"));
 
     transportRow->addWidget(m_prevBtn);
     transportRow->addWidget(m_rewindBtn);
@@ -531,61 +564,48 @@ MediaPlayerWidget::MediaPlayerWidget(QWidget *parent)
     transportRow->addWidget(m_nextBtn);
     transportRow->addWidget(m_stopBtn);
     transportRow->addWidget(m_speedBtn);
-    transportRow->addStretch();
 
-    auto *timelineRow = new QHBoxLayout();
-    timelineRow->setSpacing(8);
-
-    m_elapsedLabel = new QLabel(QStringLiteral("00:00"), dock);
-    m_elapsedLabel->setProperty("mediaTime", true);
-    m_elapsedLabel->setMinimumWidth(36);
-    m_elapsedLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-
-    m_seekSlider = new QSlider(Qt::Horizontal, dock);
-    m_seekSlider->setObjectName(QStringLiteral("mediaSeekSlider"));
-    m_seekSlider->setRange(0, 0);
-    m_seekSlider->setEnabled(false);
-
-    m_durationLabel = new QLabel(QStringLiteral("LIVE"), dock);
-    m_durationLabel->setObjectName(QStringLiteral("mediaLiveBadge"));
-    m_durationLabel->setMinimumWidth(42);
-    m_durationLabel->setAlignment(Qt::AlignCenter);
-
-    timelineRow->addWidget(m_elapsedLabel);
-    timelineRow->addWidget(m_seekSlider, 1);
-    timelineRow->addWidget(m_durationLabel);
-
-    centerCol->addLayout(transportRow);
-    centerCol->addLayout(timelineRow);
-
-    // === 3. Zone droite : Multi-fichiers / URL / Playlist / Vidéo PiP / Volume ===
+    // === 3. Zone droite : Multi-fichiers / URL / File / PiP / Volume ===
     auto *rightBox = new QHBoxLayout();
-    rightBox->setSpacing(5);
+    rightBox->setSpacing(6);
 
-    m_fileBtn = makeTransportBtn(
-        QStringLiteral("Ouvrir un ou plusieurs fichiers audio/vidéo (MP4, MKV, WEBM, MP3...)"), dock, 30);
-    m_urlBtn = makeTransportBtn(QStringLiteral("Ouvrir un flux audio ou vidéo par URL"), dock, 30);
+    m_fileBtn = new QPushButton(QStringLiteral("+ Fichiers"), dock);
+    m_fileBtn->setProperty("mediaPill", true);
+    m_fileBtn->setFixedHeight(28);
+    m_fileBtn->setIconSize(QSize(14, 14));
+    m_fileBtn->setCursor(Qt::PointingHandCursor);
+    m_fileBtn->setToolTip(QStringLiteral("Ouvrir un ou plusieurs fichiers audio/vidéo (MP4, MKV, WEBM, MP3...)"));
 
-    m_playlistBtn = new QPushButton(QStringLiteral("0"), dock);
-    m_playlistBtn->setProperty("mediaIcon", true);
+    m_urlBtn = makeTransportBtn(QStringLiteral("Ouvrir un flux audio ou vidéo par URL"), dock, 28);
+
+    m_playlistBtn = new QPushButton(QStringLiteral("File (0)"), dock);
+    m_playlistBtn->setProperty("mediaPill", true);
     m_playlistBtn->setFixedHeight(28);
-    m_playlistBtn->setMinimumWidth(42);
-    m_playlistBtn->setIconSize(QSize(15, 15));
+    m_playlistBtn->setIconSize(QSize(14, 14));
     m_playlistBtn->setCursor(Qt::PointingHandCursor);
     m_playlistBtn->setToolTip(QStringLiteral("Ouvrir la file de lecture multi-fichiers"));
 
-    m_videoBtn = makeTransportBtn(QStringLiteral("Afficher / masquer la vidéo en coin (PiP)"), dock, 30);
+    m_videoBtn = new QPushButton(QStringLiteral("PiP"), dock);
+    m_videoBtn->setProperty("mediaPill", true);
+    m_videoBtn->setFixedHeight(28);
+    m_videoBtn->setIconSize(QSize(14, 14));
+    m_videoBtn->setCursor(Qt::PointingHandCursor);
+    m_videoBtn->setToolTip(QStringLiteral("Afficher / masquer la vidéo en fenêtre détachable (PiP)"));
     m_videoBtn->setCheckable(true);
     m_videoBtn->setEnabled(false);
 
-    m_muteBtn = makeTransportBtn(QStringLiteral("Couper / rétablir le son"), dock, 30);
+    auto *rightSep = new QFrame(dock);
+    rightSep->setFixedSize(1, 22);
+    rightSep->setObjectName(QStringLiteral("mediaRightSep"));
+
+    m_muteBtn = makeTransportBtn(QStringLiteral("Couper / rétablir le son"), dock, 28);
     m_muteBtn->setCheckable(true);
 
     m_volumeSlider = new QSlider(Qt::Horizontal, dock);
     m_volumeSlider->setObjectName(QStringLiteral("mediaVolumeSlider"));
     m_volumeSlider->setRange(0, 100);
     m_volumeSlider->setValue(70);
-    m_volumeSlider->setFixedWidth(74);
+    m_volumeSlider->setFixedWidth(70);
     m_player->setVolume(70);
     m_wmf->setVolume(70);
 
@@ -594,13 +614,13 @@ MediaPlayerWidget::MediaPlayerWidget(QWidget *parent)
     rightBox->addWidget(m_urlBtn);
     rightBox->addWidget(m_playlistBtn);
     rightBox->addWidget(m_videoBtn);
-    rightBox->addSpacing(2);
+    rightBox->addWidget(rightSep);
     rightBox->addWidget(m_muteBtn);
     rightBox->addWidget(m_volumeSlider);
 
-    dockLayout->addLayout(leftBox, 4);
-    dockLayout->addLayout(centerCol, 5);
-    dockLayout->addLayout(rightBox, 3);
+    dockLayout->addLayout(leftBox, 1);
+    dockLayout->addWidget(transportPill, 0, Qt::AlignCenter);
+    dockLayout->addLayout(rightBox, 1);
     outer->addWidget(dock);
 
     rebuildSourceMenu();
@@ -840,7 +860,7 @@ void MediaPlayerWidget::rebuildSourceMenu()
 
 void MediaPlayerWidget::updatePlaylistBadge()
 {
-    m_playlistBtn->setText(QString::number(m_playlist.size()));
+    m_playlistBtn->setText(QStringLiteral("File (%1)").arg(m_playlist.size()));
 }
 
 const QList<RadioStation> &MediaPlayerWidget::stations() const
@@ -924,23 +944,32 @@ bool MediaPlayerWidget::isCurrentlyPlaying() const
 
 void MediaPlayerWidget::refreshIcons()
 {
-    const QColor fg = m_dark ? QColor(QStringLiteral("#E2E8F0")) : QColor(QStringLiteral("#18181B"));
-    const QColor muted = m_dark ? QColor(QStringLiteral("#94A3B8")) : QColor(QStringLiteral("#52525B"));
-    const QColor playFg = m_dark ? QColor(QStringLiteral("#042F2E")) : QColor(QStringLiteral("#FFFFFF"));
-    const QColor artFg = m_dark ? QColor(QStringLiteral("#2DD4BF")) : QColor(QStringLiteral("#0F766E"));
+    const QColor fg = m_dark ? QColor(QStringLiteral("#F3F5EE")) : QColor(QStringLiteral("#11130C"));
+    const QColor muted = m_dark ? QColor(QStringLiteral("#8E9582")) : QColor(QStringLiteral("#666C5B"));
+    const QColor playFg = m_dark ? QColor(QStringLiteral("#0C0F02")) : QColor(QStringLiteral("#FFFFFF"));
+    const QColor artFg = m_hasVideo
+                             ? QColor(QStringLiteral("#0E1102"))
+                             : (m_dark ? QColor(QStringLiteral("#E2FA3A")) : QColor(QStringLiteral("#11130C")));
+
+    if (m_artBox != nullptr) {
+        m_artBox->setStyleSheet(
+            m_hasVideo ? QStringLiteral("background-color: %1; border-color: %1;")
+                             .arg(m_dark ? QStringLiteral("#E2FA3A") : QStringLiteral("#D4F026"))
+                       : QString());
+    }
 
     m_artIcon->setPixmap(UiIcons::icon(m_hasVideo ? UiIcons::Kind::Video : UiIcons::Kind::MusicNote,
-                                       artFg, 22).pixmap(22, 22));
-    m_stationSettingsBtn->setIcon(UiIcons::icon(UiIcons::Kind::Settings, muted, 15));
-    m_prevBtn->setIcon(UiIcons::icon(UiIcons::Kind::Prev, muted, 14));
-    m_rewindBtn->setIcon(UiIcons::icon(UiIcons::Kind::Rewind10, fg, 15));
-    m_forwardBtn->setIcon(UiIcons::icon(UiIcons::Kind::Forward10, fg, 15));
-    m_nextBtn->setIcon(UiIcons::icon(UiIcons::Kind::Next, muted, 14));
-    m_stopBtn->setIcon(UiIcons::icon(UiIcons::Kind::Stop, muted, 13));
-    m_fileBtn->setIcon(UiIcons::icon(UiIcons::Kind::Folder, fg, 15));
-    m_urlBtn->setIcon(UiIcons::icon(UiIcons::Kind::Globe, fg, 15));
-    m_playlistBtn->setIcon(UiIcons::icon(UiIcons::Kind::Playlist, fg, 14));
-    m_videoBtn->setIcon(UiIcons::icon(UiIcons::Kind::Video, fg, 15));
+                                       artFg, 20).pixmap(20, 20));
+    m_stationSettingsBtn->setIcon(UiIcons::icon(UiIcons::Kind::Settings, muted, 14));
+    m_prevBtn->setIcon(UiIcons::icon(UiIcons::Kind::Prev, muted, 13));
+    m_rewindBtn->setIcon(UiIcons::icon(UiIcons::Kind::Rewind10, fg, 14));
+    m_forwardBtn->setIcon(UiIcons::icon(UiIcons::Kind::Forward10, fg, 14));
+    m_nextBtn->setIcon(UiIcons::icon(UiIcons::Kind::Next, muted, 13));
+    m_stopBtn->setIcon(UiIcons::icon(UiIcons::Kind::Stop, muted, 12));
+    m_fileBtn->setIcon(UiIcons::icon(UiIcons::Kind::Folder, fg, 14));
+    m_urlBtn->setIcon(UiIcons::icon(UiIcons::Kind::Globe, fg, 14));
+    m_playlistBtn->setIcon(UiIcons::icon(UiIcons::Kind::Playlist, fg, 13));
+    m_videoBtn->setIcon(UiIcons::icon(UiIcons::Kind::Video, fg, 14));
 
     const bool mutedState = m_muteBtn->isChecked() || m_volumeSlider->value() == 0;
     m_muteBtn->setIcon(UiIcons::icon(mutedState ? UiIcons::Kind::VolumeMuted : UiIcons::Kind::Volume, fg, 15));

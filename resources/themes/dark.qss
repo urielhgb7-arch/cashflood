@@ -175,18 +175,69 @@ QPushButton[mediaIcon="true"]:checked {
     border-color: #E2FA3A;
 }
 
-QSlider#mediaSeekSlider::groove:horizontal, QSlider#mediaVolumeSlider::groove:horizontal {
+QFrame#mediaTransportPill {
+    background-color: #1C2017;
+    border: 1px solid #2B3023;
+    border-radius: 22px;
+}
+
+QFrame#mediaRightSep {
+    background-color: #2B3023;
+    border: none;
+}
+
+QPushButton[mediaPill="true"] {
+    background-color: #1C2017;
+    color: #F3F5EE;
+    border: 1px solid #2F3427;
+    border-radius: 8px;
+    padding: 4px 10px;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+QPushButton[mediaPill="true"]:hover {
+    background-color: #272B20;
+}
+
+QPushButton[mediaPill="true"]:checked {
+    background-color: #262C19;
+    border-color: #E2FA3A;
+    color: #E2FA3A;
+}
+
+QSlider#mediaSeekSlider::groove:horizontal {
+    height: 5px;
+    background: #24281E;
+    border-radius: 0px;
+}
+
+QSlider#mediaSeekSlider::sub-page:horizontal {
+    background: #E2FA3A;
+    border-radius: 0px;
+}
+
+QSlider#mediaSeekSlider::handle:horizontal {
+    background: #F3F5EE;
+    border: 2px solid #E2FA3A;
+    width: 10px;
+    height: 10px;
+    margin: -3px 0;
+    border-radius: 5px;
+}
+
+QSlider#mediaVolumeSlider::groove:horizontal {
     height: 4px;
     background: #24281E;
     border-radius: 2px;
 }
 
-QSlider#mediaSeekSlider::sub-page:horizontal, QSlider#mediaVolumeSlider::sub-page:horizontal {
+QSlider#mediaVolumeSlider::sub-page:horizontal {
     background: #E2FA3A;
     border-radius: 2px;
 }
 
-QSlider#mediaSeekSlider::handle:horizontal, QSlider#mediaVolumeSlider::handle:horizontal {
+QSlider#mediaVolumeSlider::handle:horizontal {
     background: #F3F5EE;
     border: 2px solid #E2FA3A;
     width: 10px;

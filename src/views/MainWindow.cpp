@@ -671,13 +671,14 @@ void MainWindow::setupSystemTray()
 
 void MainWindow::notifyDesktop(const QString &title, const QString &message, bool isWarning)
 {
+    Q_UNUSED(isWarning)
     if (!m_context.settings().desktopNotificationsEnabled()) {
         return;
     }
     if (m_trayIcon != nullptr && QSystemTrayIcon::supportsMessages()) {
         m_trayIcon->showMessage(title,
                                 message,
-                                isWarning ? QSystemTrayIcon::Warning : QSystemTrayIcon::Information,
+                                QIcon(QStringLiteral(":/icons/app_icon.png")),
                                 5500);
     }
 }
