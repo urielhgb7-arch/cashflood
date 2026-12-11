@@ -32,6 +32,8 @@ signals:
     void togglePrivacyRequested();
     void toggleThemeRequested();
     void focusSymbolRequested(const QString &symbol);
+    void resetDataRequested();
+    void openDangerZoneRequested();
 
 private slots:
     void rebuildResults();

@@ -144,7 +144,7 @@ Cliquez sur l'icône **Exports PDF / CSV** dans le Dock inférieur (ou `Outils -
 | **F3** | **Catégories** | Gérer les catégories colorées et configurer des règles automatiques par glisser-déposer. |
 | **F4** | **Budgets** | Fixer des plafonds mensuels par catégorie, suivre la consommation en direct et recevoir des alertes visuelles/PC (`>= 85 %` ou dépassé). |
 | **F5** | **Recherche & Filtres** | Filtrer par texte, plage de dates, semaine, compte, catégorie, type, montant min/max et étiquette. |
-| **F6** | **Réinitialisation** | Remettre à zéro toutes les données (ou recharger les données de démonstration) avec confirmation explicite. |
+| **F6** | **Réinitialisation** | Remettre à zéro toutes les données via l'entrée rouge dans `Outils ▼`, la section **Zone de danger** (`Paramètres...` regroupant toutes les actions destructrices) ou `Ctrl+K`, avec confirmation explicite. |
 
 ### Fonctionnalités avancées & Bonus
 - **Tableau de bord analytique** : Solde net, **Reste à vivre quotidien** (Safe-to-Spend), **Score de santé financière (/100)** et **Heatmap d'activité type GitHub (53x7)**.

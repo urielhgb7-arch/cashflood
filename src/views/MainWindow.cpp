@@ -63,6 +63,7 @@
 #include <QVariant>
 #include <QVariantAnimation>
 #include <QWidget>
+#include <QWidgetAction>
 
 #include <cmath>
 
@@ -318,6 +319,8 @@ void MainWindow::openCommandPalette()
     connect(&dlg, &CommandPaletteDialog::openSimulatorRequested, this, &MainWindow::openSimulator);
     connect(&dlg, &CommandPaletteDialog::togglePrivacyRequested, this, &MainWindow::togglePrivacyMode);
     connect(&dlg, &CommandPaletteDialog::toggleThemeRequested, this, &MainWindow::onToggleThemeAnimated);
+    connect(&dlg, &CommandPaletteDialog::resetDataRequested, this, &MainWindow::onResetRequested);
+    connect(&dlg, &CommandPaletteDialog::openDangerZoneRequested, this, &MainWindow::openDangerZone);
     connect(&dlg, &CommandPaletteDialog::focusSymbolRequested, this, [this](const QString &sym) {
         if (m_stockView != nullptr) {
             m_stockView->focusSymbol(sym);
@@ -330,6 +333,15 @@ void MainWindow::openCommandPalette()
 void MainWindow::openExportCenter()
 {
     DocumentExportDialog dlg(m_context, this);
+    dlg.exec();
+}
+
+/**
+ * @brief Ouvre la fenêtre des paramètres focalisée sur la Zone de danger.
+ */
+void MainWindow::openDangerZone()
+{
+    SettingsDialog dlg(m_context, *m_themeManager, this, true);
     dlg.exec();
 }
 
@@ -518,11 +530,28 @@ void MainWindow::setupToolsMenu(QPushButton *toolsBtn)
     auto *menu = new QMenu(toolsBtn);
     menu->setToolTipsVisible(true);
     m_toolsActions.clear();
+    m_dangerMenuButtons.clear();
 
     auto makeAction = [this, menu](const QString &text, UiIcons::Kind kind) {
         QAction *act = menu->addAction(text);
         m_toolsActions.append(qMakePair(act, kind));
         return act;
+    };
+
+    auto makeDangerAction = [this, menu](const QString &text, UiIcons::Kind kind, auto slotFn) {
+        auto *btn = new QPushButton(text, menu);
+        btn->setObjectName(QStringLiteral("dangerMenuItem"));
+        btn->setFlat(true);
+        btn->setCursor(Qt::PointingHandCursor);
+        btn->setIconSize(QSize(15, 15));
+        auto *wa = new QWidgetAction(menu);
+        wa->setDefaultWidget(btn);
+        menu->addAction(wa);
+        m_dangerMenuButtons.append(qMakePair(btn, kind));
+        connect(btn, &QPushButton::clicked, this, [this, menu, slotFn]() {
+            menu->close();
+            (this->*slotFn)();
+        });
     };
 
     QAction *simAct = makeAction(QStringLiteral("Simulateur Trading et Paiement..."), UiIcons::Kind::Simulator);
@@ -580,8 +609,12 @@ void MainWindow::setupToolsMenu(QPushButton *toolsBtn)
     QAction *demoAct = makeAction(QStringLiteral("Charger les données de démonstration"), UiIcons::Kind::Stocks);
     connect(demoAct, &QAction::triggered, this, &MainWindow::onLoadDemoRequested);
 
-    QAction *resetAct = makeAction(QStringLiteral("Réinitialiser toutes les données..."), UiIcons::Kind::Trash);
-    connect(resetAct, &QAction::triggered, this, &MainWindow::onResetRequested);
+    makeDangerAction(QStringLiteral("Réinitialiser toutes les données..."),
+                     UiIcons::Kind::Trash,
+                     &MainWindow::onResetRequested);
+    makeDangerAction(QStringLiteral("Zone de danger..."),
+                     UiIcons::Kind::Lock,
+                     &MainWindow::openDangerZone);
 
     menu->addSeparator();
 
@@ -630,6 +663,12 @@ void MainWindow::refreshToolsMenuIcons(bool isDark)
     for (const auto &entry : m_toolsActions) {
         if (entry.first != nullptr) {
             entry.first->setIcon(UiIcons::icon(entry.second, iconColor, 15));
+        }
+    }
+    const QColor dangerColor = isDark ? QColor(QStringLiteral("#FCA5A5")) : QColor(QStringLiteral("#DC2626"));
+    for (const auto &entry : m_dangerMenuButtons) {
+        if (entry.first != nullptr) {
+            entry.first->setIcon(UiIcons::icon(entry.second, dangerColor, 15));
         }
     }
 }

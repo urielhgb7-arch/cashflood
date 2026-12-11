@@ -45,6 +45,7 @@ public slots:
     void openSimulator();
     void openCommandPalette();
     void openExportCenter();
+    void openDangerZone();
     void togglePrivacyMode();
     void toggleMediaDock();
 
@@ -79,6 +80,7 @@ private:
     QPushButton *m_privacyBtn = nullptr;
     QPushButton *m_toolsBtn = nullptr;
     QList<QPair<QAction *, UiIcons::Kind>> m_toolsActions;
+    QList<QPair<QPushButton *, UiIcons::Kind>> m_dangerMenuButtons;
     MediaPlayerWidget *m_mediaPlayer = nullptr;
     VideoPipOverlay *m_videoPip = nullptr;
     FloatingThemeButton *m_floatingThemeBtn = nullptr;

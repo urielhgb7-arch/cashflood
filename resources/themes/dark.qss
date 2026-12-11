@@ -713,3 +713,32 @@ QGroupBox::title {
     left: 14px;
     padding: 0 6px;
 }
+
+QGroupBox#dangerZoneGroup {
+    background-color: #1F1112;
+    border: 1px solid #6E2023;
+    color: #FCA5A5;
+}
+
+QGroupBox#dangerZoneGroup::title {
+    color: #F87171;
+    font-weight: 700;
+}
+
+QPushButton#dangerMenuItem {
+    background-color: transparent;
+    color: #FCA5A5;
+    border: none;
+    border-left: 3px solid transparent;
+    border-radius: 8px;
+    padding: 8px 26px 8px 12px;
+    text-align: left;
+    font-weight: 700;
+    font-size: 13px;
+}
+
+QPushButton#dangerMenuItem:hover {
+    background-color: #4C1619;
+    color: #FFFFFF;
+    border-left: 3px solid #F87171;
+}

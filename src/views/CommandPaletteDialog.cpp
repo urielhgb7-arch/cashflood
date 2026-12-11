@@ -42,7 +42,9 @@ enum ActionType
     ActPrivacy,
     ActTheme,
     ActSymbol,
-    ActQuickTx
+    ActQuickTx,
+    ActResetData,
+    ActDangerZone
 };
 
 /**
@@ -313,22 +315,32 @@ void CommandPaletteDialog::rebuildResults()
     }
 
     if (scope == 0 || scope == 3) {
-        /** @brief Action rapide exécutable directement depuis la palette. */
-        struct ActEntry { QString title; QString sub; QString badge; UiIcons::Kind ico; int act; };
+        /**
+         * @brief Entrée d'action rapide exécutable depuis la palette (outil, thème ou danger).
+         */
+        struct ActEntry { QString title; QString sub; QString badge; UiIcons::Kind ico; int act; QString accent; };
         const QList<ActEntry> acts = {
             {QStringLiteral("Simulateur Trading, Paiement & Investissement"),
              QStringLiteral("Portefeuille virtuel 1 000 000 XOF aux cours du marché"),
-             QStringLiteral("OUTIL"), UiIcons::Kind::Simulator, ActSimulator},
+             QStringLiteral("OUTIL"), UiIcons::Kind::Simulator, ActSimulator, QStringLiteral("#D4F026")},
             {QStringLiteral("Mode Discret (Ctrl+H)"),
              QStringLiteral("Flouter ou afficher les montants sensibles"),
-             QStringLiteral("PRIVÉ"), UiIcons::Kind::Eye, ActPrivacy},
+             QStringLiteral("PRIVÉ"), UiIcons::Kind::Eye, ActPrivacy, QStringLiteral("#D4F026")},
             {QStringLiteral("Basculer Thème Clair / Sombre (Ctrl+T)"),
              QStringLiteral("Passage Volt Chartreuse avec transition radiale"),
-             QStringLiteral("THÈME"), UiIcons::Kind::Moon, ActTheme}
+             QStringLiteral("THÈME"), UiIcons::Kind::Moon, ActTheme, QStringLiteral("#D4F026")},
+            {QStringLiteral("Zone de danger (Actions destructrices)"),
+             QStringLiteral("Ouvrir les paramètres critiques : réinitialisation, démo, PIN et règles"),
+             QStringLiteral("DANGER"), UiIcons::Kind::Settings, ActDangerZone, QStringLiteral("#DC2626")},
+            {QStringLiteral("Réinitialiser toutes les données"),
+             QStringLiteral("Effacer définitivement comptes, opérations, budgets et dettes"),
+             QStringLiteral("DANGER"), UiIcons::Kind::Trash, ActResetData, QStringLiteral("#DC2626")}
         };
         for (const ActEntry &a : acts) {
-            if (clean.isEmpty() || a.title.contains(clean, Qt::CaseInsensitive)) {
-                appendCard(a.title, a.sub, a.badge, a.ico, QStringLiteral("#D4F026"), a.act, QVariant());
+            if (clean.isEmpty()
+                || a.title.contains(clean, Qt::CaseInsensitive)
+                || a.sub.contains(clean, Qt::CaseInsensitive)) {
+                appendCard(a.title, a.sub, a.badge, a.ico, a.accent, a.act, QVariant());
             }
         }
     }
@@ -383,6 +395,16 @@ void CommandPaletteDialog::executeItem(QListWidgetItem *item)
     }
     if (act == ActTheme) {
         emit toggleThemeRequested();
+        accept();
+        return;
+    }
+    if (act == ActResetData) {
+        emit resetDataRequested();
+        accept();
+        return;
+    }
+    if (act == ActDangerZone) {
+        emit openDangerZoneRequested();
         accept();
         return;
     }
