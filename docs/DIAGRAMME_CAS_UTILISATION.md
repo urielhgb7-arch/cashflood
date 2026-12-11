@@ -5,31 +5,7 @@ Voir également la vue consolidée [`DIAGRAMMES_UML.md`](DIAGRAMMES_UML.md) et l
 
 ## 1. Version simplifiée (Vue macro)
 
-```mermaid
-flowchart LR
-    U(["Utilisateur"])
-    SYS(["Base SQLite & OS"])
-
-    UC1("Gerer Comptes & Soldes")
-    UC2("Saisir & Filtrer Transactions")
-    UC3("Gerer Categories & Budgets")
-    UC4("Suivre Dettes, Prets & Echeances")
-    UC5("Consulter Analyses, Bourse & Simulateur")
-    UC6("Exporter PDF/CSV/JSON & Reinitialiser")
-
-    U --> UC1
-    U --> UC2
-    U --> UC3
-    U --> UC4
-    U --> UC5
-    U --> UC6
-
-    UC1 --- SYS
-    UC2 --- SYS
-    UC3 --- SYS
-    UC4 --- SYS
-    UC6 --- SYS
-```
+![Diagramme de Cas d'Utilisation simplifié Ca$hfl00d (UML)](images/uc_simplifie.svg)
 
 ## 2. Version détaillée
 
@@ -42,66 +18,9 @@ flowchart LR
 | **APIs externes (Yahoo / RichBourse / Radio)** | Fournissent en option les cours boursiers/BRVM/crypto et flux radio web (avec repli hors ligne `FileQuoteProvider`). |
 | **Moteur OS (PDF / WMF)** | Assure le rendu PDF vectoriel (`QPdfWriter`) et le décodage audio/vidéo natif Windows Media Foundation (`WmfMediaBackend`). |
 
-## Diagramme UML (Mermaid)
+## Diagramme UML (Cas d'Utilisation complet avec acteurs UML)
 
-```mermaid
-flowchart LR
-    U(["Utilisateur"])
-    DB(["Base SQLite"])
-    API(["APIs Bourse / Crypto / Radio"])
-    OS(["Moteur PDF & Media OS"])
-
-    subgraph Core["Socle Obligatoire (F1 a F6)"]
-        UC_TX("F1 : Gerer les Transactions\n(Creer, modifier, supprimer, etiquettes)")
-        UC_ACC("F2 : Gerer les Comptes\n(Soldes >= 0, reordonner)")
-        UC_CAT("F3 : Gerer Categories & Regles\n(Glisser-Deposer Si -> Alors)")
-        UC_BDG("F4 : Suivre Budgets & Tirelires\n(Plafonds et alertes)")
-        UC_FLT("F5 : Rechercher & Filtrer\n(Palette Ctrl+K, RichDateEdit)")
-        UC_RST("F6 : Reinitialiser / Charger Demo")
-    end
-
-    subgraph Bonus["Modules Avances & Bonus"]
-        UC_DASH("Consulter Dashboard, Valeur Nette\n& Heatmap Bicolore")
-        UC_DEBT("Gerer Dettes, Prets (Compte/Depense)\n& Optimiseur")
-        UC_REC("Planifier Echeances & Radar")
-        UC_ANA("Analyser Sankey & Projection FIRE")
-        UC_STK("Suivre Bourse BRVM, Crypto\n& Alertes de seuils")
-        UC_SIM("Utiliser Simulateur Trading\n& Credit/Placement")
-        UC_EXP("Exporter PDF Vectoriel / CSV / JSON\n(Plage Debut/Fin + Compte)")
-        UC_MED("Lire Audio/Video WMF, Radio\n& Mode PiP Detachable")
-        UC_SEC("Activer Code PIN & Mode Discret")
-    end
-
-    U --> UC_TX
-    U --> UC_ACC
-    U --> UC_CAT
-    U --> UC_BDG
-    U --> UC_FLT
-    U --> UC_RST
-    U --> UC_DASH
-    U --> UC_DEBT
-    U --> UC_REC
-    U --> UC_ANA
-    U --> UC_STK
-    U --> UC_SIM
-    U --> UC_EXP
-    U --> UC_MED
-    U --> UC_SEC
-
-    UC_TX -. "<<include>>\nverifier solde >= 0" .-> UC_ACC
-    UC_TX -. "<<extend>>\ncategorisation auto" .-> UC_CAT
-    UC_TX -. "<<extend>>\nalerte plafond" .-> UC_BDG
-    UC_DEBT -. "<<include>>\ncrediter ou debiter compte" .-> UC_TX
-    UC_REC -. "<<include>>\ngenerer echeance" .-> UC_TX
-
-    UC_TX --- DB
-    UC_ACC --- DB
-    UC_BDG --- DB
-    UC_DEBT --- DB
-    UC_STK --- API
-    UC_EXP --- OS
-    UC_MED --- OS
-```
+![Diagramme de Cas d'Utilisation détaillé Ca$hfl00d (UML)](images/uc_detaille.svg)
 
 ## Fiches détaillées des principaux cas d'utilisation
 

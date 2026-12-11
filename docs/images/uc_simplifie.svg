@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 560" width="980" height="560">
+  <rect width="980" height="560" fill="#F6F7F2" rx="14"/>
+  <text x="490.0" y="32" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="700" fill="#11130C">Diagramme de Cas d'Utilisation Simplifie - Ca$hfl00d</text>
+  <rect x="220" y="54" width="490" height="476" rx="14" fill="#FFFFFF" stroke="#11130C" stroke-width="2"/>
+  <rect x="220" y="54" width="490" height="30" rx="14" fill="#11130C"/>
+  <rect x="220" y="70" width="490" height="14" fill="#11130C"/>
+  <text x="465" y="74" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#D4F026">Systeme Ca$hfl00d (Desktop Qt / C++)</text>
+  <line x1="119" y1="285" x2="290" y2="115" stroke="#334155" stroke-width="1.6"/>
+  <line x1="119" y1="285" x2="290" y2="185" stroke="#334155" stroke-width="1.6"/>
+  <line x1="119" y1="285" x2="290" y2="255" stroke="#334155" stroke-width="1.6"/>
+  <line x1="119" y1="285" x2="290" y2="325" stroke="#334155" stroke-width="1.6"/>
+  <line x1="119" y1="285" x2="290" y2="395" stroke="#334155" stroke-width="1.6"/>
+  <line x1="119" y1="285" x2="290" y2="465" stroke="#334155" stroke-width="1.6"/>
+  <line x1="640" y1="115" x2="831" y2="225" stroke="#64748B" stroke-width="1.5"/>
+  <line x1="640" y1="185" x2="831" y2="225" stroke="#64748B" stroke-width="1.5"/>
+  <line x1="640" y1="255" x2="831" y2="225" stroke="#64748B" stroke-width="1.5"/>
+  <line x1="640" y1="325" x2="831" y2="225" stroke="#64748B" stroke-width="1.5"/>
+  <line x1="640" y1="465" x2="831" y2="225" stroke="#64748B" stroke-width="1.5"/>
+  <line x1="640" y1="395" x2="831" y2="415" stroke="#64748B" stroke-width="1.5"/>
+  <line x1="640" y1="465" x2="831" y2="415" stroke="#64748B" stroke-width="1.5"/>
+  <g class="usecase">
+  <ellipse cx="465" cy="115" rx="175" ry="29" fill="#F7FBE2" stroke="#3A4414" stroke-width="1.8"/>
+  <text x="465" y="111" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#11130C">Gerer Comptes &amp; Soldes &gt;= 0</text>
+  <text x="465" y="128" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#4C5142">Mobile Money, Epargne, Cash</text>
+  <rect x="300" y="77" width="34" height="17" rx="8" fill="#11130C"/>
+  <text x="317.0" y="89" text-anchor="middle" font-family="Consolas, monospace" font-size="10" font-weight="700" fill="#D4F026">F2</text>
+</g>
+  <g class="usecase">
+  <ellipse cx="465" cy="185" rx="175" ry="29" fill="#F7FBE2" stroke="#3A4414" stroke-width="1.8"/>
+  <text x="465" y="181" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#11130C">Saisir, Modifier &amp; Filtrer Operations</text>
+  <text x="465" y="198" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#4C5142">Revenus, depenses, tags, Ctrl+K</text>
+  <rect x="300" y="147" width="49" height="17" rx="8" fill="#11130C"/>
+  <text x="324.5" y="159" text-anchor="middle" font-family="Consolas, monospace" font-size="10" font-weight="700" fill="#D4F026">F1/F5</text>
+</g>
+  <g class="usecase">
+  <ellipse cx="465" cy="255" rx="175" ry="29" fill="#F7FBE2" stroke="#3A4414" stroke-width="1.8"/>
+  <text x="465" y="251" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#11130C">Gerer Categories, Regles &amp; Budgets</text>
+  <text x="465" y="268" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#4C5142">Glisser-deposer Si-&gt;Alors, alertes</text>
+  <rect x="300" y="217" width="49" height="17" rx="8" fill="#11130C"/>
+  <text x="324.5" y="229" text-anchor="middle" font-family="Consolas, monospace" font-size="10" font-weight="700" fill="#D4F026">F3/F4</text>
+</g>
+  <g class="usecase">
+  <ellipse cx="465" cy="325" rx="175" ry="29" fill="#FFFFFF" stroke="#334155" stroke-width="1.8"/>
+  <text x="465" y="321" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#11130C">Suivre Dettes, Prets &amp; Echeances</text>
+  <text x="465" y="338" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#4C5142">Imputation compte ou depense</text>
+  <rect x="300" y="287" width="49" height="17" rx="8" fill="#11130C"/>
+  <text x="324.5" y="299" text-anchor="middle" font-family="Consolas, monospace" font-size="10" font-weight="700" fill="#D4F026">BONUS</text>
+</g>
+  <g class="usecase">
+  <ellipse cx="465" cy="395" rx="175" ry="29" fill="#FFFFFF" stroke="#334155" stroke-width="1.8"/>
+  <text x="465" y="391" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#11130C">Consulter Analyses, Bourse &amp; Simulateur</text>
+  <text x="465" y="408" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#4C5142">Heatmap, Sankey, BRVM/Crypto, WMF</text>
+  <rect x="300" y="357" width="49" height="17" rx="8" fill="#11130C"/>
+  <text x="324.5" y="369" text-anchor="middle" font-family="Consolas, monospace" font-size="10" font-weight="700" fill="#D4F026">BONUS</text>
+</g>
+  <g class="usecase">
+  <ellipse cx="465" cy="465" rx="175" ry="29" fill="#FFFFFF" stroke="#334155" stroke-width="1.8"/>
+  <text x="465" y="461" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#11130C">Exporter PDF/CSV/JSON &amp; Reinitialiser</text>
+  <text x="465" y="478" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#4C5142">Zone de danger, PIN, demo</text>
+  <rect x="300" y="427" width="49" height="17" rx="8" fill="#11130C"/>
+  <text x="324.5" y="439" text-anchor="middle" font-family="Consolas, monospace" font-size="10" font-weight="700" fill="#D4F026">F6/B6</text>
+</g>
+  <g class="actor">
+  <circle cx="95" cy="261" r="11" fill="#FFFFFF" stroke="#11130C" stroke-width="2.2"/>
+  <line x1="95" y1="272" x2="95" y2="299" stroke="#11130C" stroke-width="2.2" stroke-linecap="round"/>
+  <line x1="79" y1="281" x2="111" y2="281" stroke="#11130C" stroke-width="2.2" stroke-linecap="round"/>
+  <line x1="95" y1="299" x2="82" y2="321" stroke="#11130C" stroke-width="2.2" stroke-linecap="round"/>
+  <line x1="95" y1="299" x2="108" y2="321" stroke="#11130C" stroke-width="2.2" stroke-linecap="round"/>
+  <text x="95" y="341" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#11130C">Utilisateur</text>
+  <text x="95" y="357" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#4C5142">(Acteur principal)</text>
+</g>
+  <g class="actor">
+  <circle cx="855" cy="201" r="11" fill="#FFFFFF" stroke="#11130C" stroke-width="2.2"/>
+  <line x1="855" y1="212" x2="855" y2="239" stroke="#11130C" stroke-width="2.2" stroke-linecap="round"/>
+  <line x1="839" y1="221" x2="871" y2="221" stroke="#11130C" stroke-width="2.2" stroke-linecap="round"/>
+  <line x1="855" y1="239" x2="842" y2="261" stroke="#11130C" stroke-width="2.2" stroke-linecap="round"/>
+  <line x1="855" y1="239" x2="868" y2="261" stroke="#11130C" stroke-width="2.2" stroke-linecap="round"/>
+  <text x="855" y="281" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#11130C">Base SQLite</text>
+  <text x="855" y="297" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#4C5142">(Stockage local)</text>
+</g>
+  <g class="actor">
+  <circle cx="855" cy="391" r="11" fill="#FFFFFF" stroke="#11130C" stroke-width="2.2"/>
+  <line x1="855" y1="402" x2="855" y2="429" stroke="#11130C" stroke-width="2.2" stroke-linecap="round"/>
+  <line x1="839" y1="411" x2="871" y2="411" stroke="#11130C" stroke-width="2.2" stroke-linecap="round"/>
+  <line x1="855" y1="429" x2="842" y2="451" stroke="#11130C" stroke-width="2.2" stroke-linecap="round"/>
+  <line x1="855" y1="429" x2="868" y2="451" stroke="#11130C" stroke-width="2.2" stroke-linecap="round"/>
+  <text x="855" y="471" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#11130C">APIs &amp; Moteur OS</text>
+  <text x="855" y="487" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#4C5142">(Bourse, PDF, WMF)</text>
+</g>
+</svg>

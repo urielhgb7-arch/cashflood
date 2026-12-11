@@ -1,0 +1,200 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 920" width="1280" height="920">
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#334155"/>
+    </marker>
+  </defs>
+  <rect width="1280" height="920" fill="#F6F7F2" rx="14"/>
+  <text x="640.0" y="30" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="700" fill="#11130C">Diagramme de Cas d'Utilisation Detaille - Ca$hfl00d (Socle F1-F6 &amp; Bonus)</text>
+  <rect x="205" y="48" width="845" height="842" rx="14" fill="#FFFFFF" stroke="#11130C" stroke-width="2"/>
+  <rect x="205" y="48" width="845" height="32" rx="14" fill="#11130C"/>
+  <rect x="205" y="64" width="845" height="16" fill="#11130C"/>
+  <text x="627" y="70" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#D4F026">Systeme Ca$hfl00d (Application C++14 / Qt 5.12 / SQLite)</text>
+  <rect x="225" y="92" width="805" height="324" rx="10" fill="#FAFBF5" stroke="#CBD5C0" stroke-dasharray="6,4"/>
+  <text x="240" y="110" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#3A4414">SOCLE OBLIGATOIRE (F1 a F6)</text>
+  <rect x="225" y="428" width="805" height="444" rx="10" fill="#F8FAFC" stroke="#CBD5E1" stroke-dasharray="6,4"/>
+  <text x="240" y="446" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#334155">MODULES AVANCES &amp; BONUS (B1 a B8)</text>
+  <line x1="117" y1="465" x2="165" y2="465" stroke="#334155" stroke-width="1.6"/>
+  <line x1="165" y1="123" x2="165" y2="835" stroke="#334155" stroke-width="1.6"/>
+  <line x1="165" y1="165" x2="253" y2="165" stroke="#334155" stroke-width="1.4"/>
+  <polyline points="165,123 655,123 673,165" fill="none" stroke="#94A3B8" stroke-width="1.15"/>
+  <line x1="165" y1="255" x2="253" y2="255" stroke="#334155" stroke-width="1.4"/>
+  <polyline points="165,213 655,213 673,255" fill="none" stroke="#94A3B8" stroke-width="1.15"/>
+  <line x1="165" y1="345" x2="253" y2="345" stroke="#334155" stroke-width="1.4"/>
+  <polyline points="165,303 655,303 673,345" fill="none" stroke="#94A3B8" stroke-width="1.15"/>
+  <line x1="165" y1="495" x2="253" y2="495" stroke="#334155" stroke-width="1.4"/>
+  <polyline points="165,453 655,453 673,495" fill="none" stroke="#94A3B8" stroke-width="1.15"/>
+  <line x1="165" y1="585" x2="253" y2="585" stroke="#334155" stroke-width="1.4"/>
+  <polyline points="165,543 655,543 673,585" fill="none" stroke="#94A3B8" stroke-width="1.15"/>
+  <line x1="165" y1="675" x2="253" y2="675" stroke="#334155" stroke-width="1.4"/>
+  <polyline points="165,633 655,633 673,675" fill="none" stroke="#94A3B8" stroke-width="1.15"/>
+  <line x1="165" y1="765" x2="253" y2="765" stroke="#334155" stroke-width="1.4"/>
+  <polyline points="165,723 655,723 673,765" fill="none" stroke="#94A3B8" stroke-width="1.15"/>
+  <line x1="165" y1="835" x2="450" y2="835" stroke="#334155" stroke-width="1.4"/>
+  <line x1="997" y1="165" x2="1146" y2="265" stroke="#64748B" stroke-width="1.35"/>
+  <line x1="997" y1="255" x2="1146" y2="265" stroke="#64748B" stroke-width="1.35"/>
+  <line x1="997" y1="345" x2="1146" y2="265" stroke="#64748B" stroke-width="1.35"/>
+  <line x1="997" y1="495" x2="1146" y2="265" stroke="#64748B" stroke-width="1.35"/>
+  <polyline points="577,165 595,201 1018,201 1146,265" fill="none" stroke="#CBD5E1" stroke-width="1.05"/>
+  <polyline points="577,255 595,291 1018,291 1146,265" fill="none" stroke="#CBD5E1" stroke-width="1.05"/>
+  <polyline points="577,345 595,381 1018,381 1146,265" fill="none" stroke="#CBD5E1" stroke-width="1.05"/>
+  <polyline points="577,585 595,621 1018,621 1146,265" fill="none" stroke="#CBD5E1" stroke-width="1.05"/>
+  <line x1="997" y1="675" x2="1146" y2="560" stroke="#64748B" stroke-width="1.35"/>
+  <line x1="997" y1="765" x2="1146" y2="560" stroke="#64748B" stroke-width="1.2"/>
+  <polyline points="577,675 596,711 1018,711 1146,560" fill="none" stroke="#CBD5E1" stroke-width="1.1"/>
+  <line x1="997" y1="765" x2="1146" y2="765" stroke="#64748B" stroke-width="1.35"/>
+  <polyline points="577,765 596,798 1018,798 1146,765" fill="none" stroke="#CBD5E1" stroke-width="1.1"/>
+  <line x1="577" y1="165" x2="671" y2="165" stroke="#334155" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+  <rect x="593" y="148" width="64" height="14" rx="4" fill="#FAFBF5"/>
+  <text x="625" y="158" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#1E293B">&lt;&lt;include&gt;&gt;</text>
+  <line x1="415" y1="227" x2="415" y2="195" stroke="#334155" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+  <rect x="421" y="201" width="58" height="14" rx="4" fill="#FAFBF5"/>
+  <text x="450" y="211" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#1E293B">&lt;&lt;extend&gt;&gt;</text>
+  <line x1="538" y1="186" x2="690" y2="233" stroke="#334155" stroke-width="1.4" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+  <rect x="595" y="198" width="58" height="14" rx="4" fill="#FAFBF5"/>
+  <text x="624" y="208" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#1E293B">&lt;&lt;extend&gt;&gt;</text>
+  <path d="M 673 495 C 625 450, 620 350, 540 192" fill="none" stroke="#475569" stroke-width="1.4" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+  <rect x="562" y="380" width="132" height="15" rx="4" fill="#FAFBF5"/>
+  <text x="628" y="391" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#1E293B">&lt;&lt;include&gt;&gt; impacter compte</text>
+  <g class="usecase">
+  <ellipse cx="415" cy="165" rx="162" ry="28" fill="#F7FBE2" stroke="#3A4414" stroke-width="1.8"/>
+  <text x="415" y="161" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#11130C">Gerer les Transactions</text>
+  <text x="415" y="178" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#4C5142">Creer, modifier, supprimer, tags</text>
+  <rect x="263" y="128" width="34" height="17" rx="8" fill="#11130C"/>
+  <text x="280.0" y="140" text-anchor="middle" font-family="Consolas, monospace" font-size="10" font-weight="700" fill="#D4F026">F1</text>
+</g>
+  <g class="usecase">
+  <ellipse cx="835" cy="165" rx="162" ry="28" fill="#F7FBE2" stroke="#3A4414" stroke-width="1.8"/>
+  <text x="835" y="161" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#11130C">Gerer les Comptes</text>
+  <text x="835" y="178" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#4C5142">Soldes &gt;= 0, reordonner</text>
+  <rect x="683" y="128" width="34" height="17" rx="8" fill="#11130C"/>
+  <text x="700.0" y="140" text-anchor="middle" font-family="Consolas, monospace" font-size="10" font-weight="700" fill="#D4F026">F2</text>
+</g>
+  <g class="usecase">
+  <ellipse cx="415" cy="255" rx="162" ry="28" fill="#F7FBE2" stroke="#3A4414" stroke-width="1.8"/>
+  <text x="415" y="251" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#11130C">Gerer Categories &amp; Regles</text>
+  <text x="415" y="268" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#4C5142">Glisser-deposer Si -&gt; Alors</text>
+  <rect x="263" y="218" width="34" height="17" rx="8" fill="#11130C"/>
+  <text x="280.0" y="230" text-anchor="middle" font-family="Consolas, monospace" font-size="10" font-weight="700" fill="#D4F026">F3</text>
+</g>
+  <g class="usecase">
+  <ellipse cx="835" cy="255" rx="162" ry="28" fill="#F7FBE2" stroke="#3A4414" stroke-width="1.8"/>
+  <text x="835" y="251" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#11130C">Suivre Budgets &amp; Tirelires</text>
+  <text x="835" y="268" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#4C5142">Plafonds, jauges et alertes</text>
+  <rect x="683" y="218" width="34" height="17" rx="8" fill="#11130C"/>
+  <text x="700.0" y="230" text-anchor="middle" font-family="Consolas, monospace" font-size="10" font-weight="700" fill="#D4F026">F4</text>
+</g>
+  <g class="usecase">
+  <ellipse cx="415" cy="345" rx="162" ry="28" fill="#F7FBE2" stroke="#3A4414" stroke-width="1.8"/>
+  <text x="415" y="341" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#11130C">Rechercher &amp; Filtrer</text>
+  <text x="415" y="358" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#4C5142">FilterBar, Ctrl+K, RichDateEdit</text>
+  <rect x="263" y="308" width="34" height="17" rx="8" fill="#11130C"/>
+  <text x="280.0" y="320" text-anchor="middle" font-family="Consolas, monospace" font-size="10" font-weight="700" fill="#D4F026">F5</text>
+</g>
+  <g class="usecase">
+  <ellipse cx="835" cy="345" rx="162" ry="28" fill="#FEF2F2" stroke="#B91C1C" stroke-width="1.8"/>
+  <text x="835" y="341" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#11130C">Reinitialiser / Zone de danger</text>
+  <text x="835" y="358" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#4C5142">Remise a zero ou chargement demo</text>
+  <rect x="683" y="308" width="34" height="17" rx="8" fill="#11130C"/>
+  <text x="700.0" y="320" text-anchor="middle" font-family="Consolas, monospace" font-size="10" font-weight="700" fill="#D4F026">F6</text>
+</g>
+  <g class="usecase">
+  <ellipse cx="415" cy="495" rx="162" ry="28" fill="#FFFFFF" stroke="#334155" stroke-width="1.8"/>
+  <text x="415" y="491" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#11130C">Tableau de bord &amp; Valeur Nette</text>
+  <text x="415" y="508" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#4C5142">Safe-to-Spend, Score /100, Heatmap</text>
+  <rect x="263" y="458" width="34" height="17" rx="8" fill="#11130C"/>
+  <text x="280.0" y="470" text-anchor="middle" font-family="Consolas, monospace" font-size="10" font-weight="700" fill="#D4F026">B1</text>
+</g>
+  <g class="usecase">
+  <ellipse cx="835" cy="495" rx="162" ry="28" fill="#FFFFFF" stroke="#334155" stroke-width="1.8"/>
+  <text x="835" y="491" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#11130C">Gerer Dettes &amp; Prets Imputes</text>
+  <text x="835" y="508" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#4C5142">Compte / Depense, Optimiseur</text>
+  <rect x="683" y="458" width="34" height="17" rx="8" fill="#11130C"/>
+  <text x="700.0" y="470" text-anchor="middle" font-family="Consolas, monospace" font-size="10" font-weight="700" fill="#D4F026">B2</text>
+</g>
+  <g class="usecase">
+  <ellipse cx="415" cy="585" rx="162" ry="28" fill="#FFFFFF" stroke="#334155" stroke-width="1.8"/>
+  <text x="415" y="581" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#11130C">Echeances &amp; Radar Abonnements</text>
+  <text x="415" y="598" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#4C5142">Generation auto, cout annuel</text>
+  <rect x="263" y="548" width="34" height="17" rx="8" fill="#11130C"/>
+  <text x="280.0" y="560" text-anchor="middle" font-family="Consolas, monospace" font-size="10" font-weight="700" fill="#D4F026">B5</text>
+</g>
+  <g class="usecase">
+  <ellipse cx="835" cy="585" rx="162" ry="28" fill="#FFFFFF" stroke="#334155" stroke-width="1.8"/>
+  <text x="835" y="581" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#11130C">Analyses Graphiques &amp; FIRE</text>
+  <text x="835" y="598" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#4C5142">Sankey, Camembert, Solde, Barres</text>
+  <rect x="683" y="548" width="34" height="17" rx="8" fill="#11130C"/>
+  <text x="700.0" y="560" text-anchor="middle" font-family="Consolas, monospace" font-size="10" font-weight="700" fill="#D4F026">B4</text>
+</g>
+  <g class="usecase">
+  <ellipse cx="415" cy="675" rx="162" ry="28" fill="#FFFFFF" stroke="#334155" stroke-width="1.8"/>
+  <text x="415" y="671" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#11130C">Suivre Bourse BRVM &amp; Crypto</text>
+  <text x="415" y="688" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#4C5142">Bougies, Devises XOF/EUR, Alertes</text>
+  <rect x="263" y="638" width="34" height="17" rx="8" fill="#11130C"/>
+  <text x="280.0" y="650" text-anchor="middle" font-family="Consolas, monospace" font-size="10" font-weight="700" fill="#D4F026">B7</text>
+</g>
+  <g class="usecase">
+  <ellipse cx="835" cy="675" rx="162" ry="28" fill="#FFFFFF" stroke="#334155" stroke-width="1.8"/>
+  <text x="835" y="671" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#11130C">Simulateur Trading &amp; Credit</text>
+  <text x="835" y="688" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#4C5142">Portefeuille virtuel 1 000 000 XOF</text>
+  <rect x="683" y="638" width="35" height="17" rx="8" fill="#11130C"/>
+  <text x="700.5" y="650" text-anchor="middle" font-family="Consolas, monospace" font-size="10" font-weight="700" fill="#D4F026">B7+</text>
+</g>
+  <g class="usecase">
+  <ellipse cx="415" cy="765" rx="162" ry="28" fill="#FFFFFF" stroke="#334155" stroke-width="1.8"/>
+  <text x="415" y="761" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#11130C">Exporter PDF / CSV / JSON</text>
+  <text x="415" y="778" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#4C5142">Plage Debut/Fin, Compte, Vectoriel</text>
+  <rect x="263" y="728" width="49" height="17" rx="8" fill="#11130C"/>
+  <text x="287.5" y="740" text-anchor="middle" font-family="Consolas, monospace" font-size="10" font-weight="700" fill="#D4F026">B3/B6</text>
+</g>
+  <g class="usecase">
+  <ellipse cx="835" cy="765" rx="162" ry="28" fill="#FFFFFF" stroke="#334155" stroke-width="1.8"/>
+  <text x="835" y="761" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#11130C">Lecteur Audio/Video WMF &amp; PiP</text>
+  <text x="835" y="778" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#4C5142">Multi-fichiers, +-10s, Radio Web</text>
+  <rect x="683" y="728" width="34" height="17" rx="8" fill="#11130C"/>
+  <text x="700.0" y="740" text-anchor="middle" font-family="Consolas, monospace" font-size="10" font-weight="700" fill="#D4F026">B8</text>
+</g>
+  <g class="usecase">
+  <ellipse cx="625" cy="835" rx="175" ry="25" fill="#FFFFFF" stroke="#334155" stroke-width="1.8"/>
+  <text x="625" y="831" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#11130C">Theme Volt Chartreuse, PIN &amp; Discret</text>
+  <text x="625" y="848" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#4C5142">Clair/Sombre Ctrl+T, PIN SHA-256</text>
+  <rect x="460" y="801" width="35" height="17" rx="8" fill="#11130C"/>
+  <text x="477.5" y="813" text-anchor="middle" font-family="Consolas, monospace" font-size="10" font-weight="700" fill="#D4F026">B1+</text>
+</g>
+  <g class="actor">
+  <circle cx="95" cy="441" r="11" fill="#FFFFFF" stroke="#11130C" stroke-width="2.2"/>
+  <line x1="95" y1="452" x2="95" y2="479" stroke="#11130C" stroke-width="2.2" stroke-linecap="round"/>
+  <line x1="79" y1="461" x2="111" y2="461" stroke="#11130C" stroke-width="2.2" stroke-linecap="round"/>
+  <line x1="95" y1="479" x2="82" y2="501" stroke="#11130C" stroke-width="2.2" stroke-linecap="round"/>
+  <line x1="95" y1="479" x2="108" y2="501" stroke="#11130C" stroke-width="2.2" stroke-linecap="round"/>
+  <text x="95" y="521" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#11130C">Utilisateur</text>
+  <text x="95" y="537" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#4C5142">(Acteur principal)</text>
+</g>
+  <g class="actor">
+  <circle cx="1170" cy="241" r="11" fill="#FFFFFF" stroke="#11130C" stroke-width="2.2"/>
+  <line x1="1170" y1="252" x2="1170" y2="279" stroke="#11130C" stroke-width="2.2" stroke-linecap="round"/>
+  <line x1="1154" y1="261" x2="1186" y2="261" stroke="#11130C" stroke-width="2.2" stroke-linecap="round"/>
+  <line x1="1170" y1="279" x2="1157" y2="301" stroke="#11130C" stroke-width="2.2" stroke-linecap="round"/>
+  <line x1="1170" y1="279" x2="1183" y2="301" stroke="#11130C" stroke-width="2.2" stroke-linecap="round"/>
+  <text x="1170" y="321" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#11130C">Base SQLite</text>
+  <text x="1170" y="337" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#4C5142">(Persistance locale)</text>
+</g>
+  <g class="actor">
+  <circle cx="1170" cy="536" r="11" fill="#FFFFFF" stroke="#11130C" stroke-width="2.2"/>
+  <line x1="1170" y1="547" x2="1170" y2="574" stroke="#11130C" stroke-width="2.2" stroke-linecap="round"/>
+  <line x1="1154" y1="556" x2="1186" y2="556" stroke="#11130C" stroke-width="2.2" stroke-linecap="round"/>
+  <line x1="1170" y1="574" x2="1157" y2="596" stroke="#11130C" stroke-width="2.2" stroke-linecap="round"/>
+  <line x1="1170" y1="574" x2="1183" y2="596" stroke="#11130C" stroke-width="2.2" stroke-linecap="round"/>
+  <text x="1170" y="616" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#11130C">APIs Externes</text>
+  <text x="1170" y="632" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#4C5142">(Yahoo, BRVM, Radio)</text>
+</g>
+  <g class="actor">
+  <circle cx="1170" cy="741" r="11" fill="#FFFFFF" stroke="#11130C" stroke-width="2.2"/>
+  <line x1="1170" y1="752" x2="1170" y2="779" stroke="#11130C" stroke-width="2.2" stroke-linecap="round"/>
+  <line x1="1154" y1="761" x2="1186" y2="761" stroke="#11130C" stroke-width="2.2" stroke-linecap="round"/>
+  <line x1="1170" y1="779" x2="1157" y2="801" stroke="#11130C" stroke-width="2.2" stroke-linecap="round"/>
+  <line x1="1170" y1="779" x2="1183" y2="801" stroke="#11130C" stroke-width="2.2" stroke-linecap="round"/>
+  <text x="1170" y="821" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#11130C">Moteur OS</text>
+  <text x="1170" y="837" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#4C5142">(PDF Vectoriel, WMF)</text>
+</g>
+</svg>
