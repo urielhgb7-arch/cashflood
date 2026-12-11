@@ -359,6 +359,27 @@ void WmfMediaBackend::workerMain(const QString &filePath)
     int vidWidth = 0;
     int vidHeight = 0;
     INT32 vidStride = 0;
+
+    auto updateVideoGeometry = [&]() {
+        IMFMediaType *curVid = nullptr;
+        if (FAILED(reader->GetCurrentMediaType(MF_SOURCE_READER_FIRST_VIDEO_STREAM, &curVid)) || curVid == nullptr) {
+            return;
+        }
+        UINT64 frameSize = 0;
+        if (SUCCEEDED(curVid->GetUINT64(MF_MT_FRAME_SIZE, &frameSize))) {
+            vidWidth = static_cast<int>(frameSize >> 32);
+            vidHeight = static_cast<int>(frameSize & 0xFFFFFFFFULL);
+        }
+        UINT32 uStride = 0;
+        if (SUCCEEDED(curVid->GetUINT32(MF_MT_DEFAULT_STRIDE, &uStride))) {
+            vidStride = static_cast<INT32>(uStride);
+        } else {
+            vidStride = vidWidth * 4;
+        }
+        hasVid = (vidWidth > 0 && vidHeight > 0);
+        curVid->Release();
+    };
+
     {
         IMFMediaType *reqVid = nullptr;
         api.createMediaType(&reqVid);
@@ -366,22 +387,7 @@ void WmfMediaBackend::workerMain(const QString &filePath)
             reqVid->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Video);
             reqVid->SetGUID(MF_MT_SUBTYPE, MFVideoFormat_RGB32);
             if (SUCCEEDED(reader->SetCurrentMediaType(MF_SOURCE_READER_FIRST_VIDEO_STREAM, nullptr, reqVid))) {
-                IMFMediaType *curVid = nullptr;
-                if (SUCCEEDED(reader->GetCurrentMediaType(MF_SOURCE_READER_FIRST_VIDEO_STREAM, &curVid)) && curVid != nullptr) {
-                    UINT64 frameSize = 0;
-                    if (SUCCEEDED(curVid->GetUINT64(MF_MT_FRAME_SIZE, &frameSize))) {
-                        vidWidth = static_cast<int>(frameSize >> 32);
-                        vidHeight = static_cast<int>(frameSize & 0xFFFFFFFFULL);
-                    }
-                    UINT32 uStride = 0;
-                    if (SUCCEEDED(curVid->GetUINT32(MF_MT_DEFAULT_STRIDE, &uStride))) {
-                        vidStride = static_cast<INT32>(uStride);
-                    } else {
-                        vidStride = vidWidth * 4;
-                    }
-                    hasVid = (vidWidth > 0 && vidHeight > 0);
-                    curVid->Release();
-                }
+                updateVideoGeometry();
             }
             reqVid->Release();
         }
@@ -518,6 +524,9 @@ void WmfMediaBackend::workerMain(const QString &filePath)
             }
             break;
         }
+        if (flags & MF_SOURCE_READERF_CURRENTMEDIATYPECHANGED) {
+            updateVideoGeometry();
+        }
         if (flags & MF_SOURCE_READERF_ENDOFSTREAM) {
             if (sample != nullptr) {
                 sample->Release();
@@ -533,43 +542,92 @@ void WmfMediaBackend::workerMain(const QString &filePath)
 
         IMFMediaBuffer *buf = nullptr;
         if (SUCCEEDED(sample->ConvertToContiguousBuffer(&buf)) && buf != nullptr) {
-            BYTE *raw = nullptr;
-            DWORD maxLen = 0;
-            DWORD curLen = 0;
-            if (SUCCEEDED(buf->Lock(&raw, &maxLen, &curLen)) && raw != nullptr && curLen > 0) {
-                // Détermine s'il s'agit d'un flux vidéo ou audio
-                bool isVideoSample = false;
-                if (hasVid) {
-                    IMFMediaType *mt = nullptr;
-                    if (SUCCEEDED(reader->GetCurrentMediaType(streamIdx, &mt)) && mt != nullptr) {
-                        GUID major = GUID_NULL;
-                        mt->GetGUID(MF_MT_MAJOR_TYPE, &major);
-                        isVideoSample = (major == MFMediaType_Video);
-                        mt->Release();
+            // Détermine s'il s'agit d'un flux vidéo ou audio
+            bool isVideoSample = false;
+            if (hasVid) {
+                IMFMediaType *mt = nullptr;
+                if (SUCCEEDED(reader->GetCurrentMediaType(streamIdx, &mt)) && mt != nullptr) {
+                    GUID major = GUID_NULL;
+                    mt->GetGUID(MF_MT_MAJOR_TYPE, &major);
+                    isVideoSample = (major == MFMediaType_Video);
+                    mt->Release();
+                }
+            }
+
+            if (isVideoSample) {
+                const double rate = lastRateMilli / 1000.0;
+                // Attente synchronisée jusqu'à l'instant de présentation de la frame
+                while (!m_stopRequested.load() && m_playing.load() && m_seekTargetMs.load() < 0) {
+                    const qint64 curPos = anchorMediaMs + static_cast<qint64>(clock.elapsed() * rate);
+                    const qint64 waitRealMs = static_cast<qint64>((sampleMs - curPos) / rate);
+                    if (waitRealMs <= 2) {
+                        break;
                     }
+                    QThread::msleep(static_cast<unsigned long>(qMin<qint64>(12, waitRealMs)));
                 }
 
-                if (isVideoSample) {
-                    const double rate = lastRateMilli / 1000.0;
-                    // Attente synchronisée jusqu'à l'instant de présentation de la frame
-                    while (!m_stopRequested.load() && m_playing.load() && m_seekTargetMs.load() < 0) {
-                        const qint64 curPos = anchorMediaMs + static_cast<qint64>(clock.elapsed() * rate);
-                        const qint64 waitRealMs = static_cast<qint64>((sampleMs - curPos) / rate);
-                        if (waitRealMs <= 2) {
-                            break;
+                // Lecture prioritaire via IMF2DBuffer::Lock2D pour obtenir le pas ligne exact du décodeur
+                static const GUID kIidIMF2DBuffer = {
+                    0x7dc9d5f9, 0x9ed9, 0x44ec, {0x9b, 0xbf, 0x06, 0x00, 0xbb, 0x58, 0x9f, 0xbb}
+                };
+                bool frameDecoded = false;
+                IMF2DBuffer *buf2d = nullptr;
+                if (SUCCEEDED(buf->QueryInterface(kIidIMF2DBuffer, reinterpret_cast<void **>(&buf2d)))
+                    && buf2d != nullptr) {
+                    BYTE *scan0 = nullptr;
+                    LONG pitch2d = 0;
+                    if (SUCCEEDED(buf2d->Lock2D(&scan0, &pitch2d)) && scan0 != nullptr && pitch2d != 0) {
+                        const int absPitch = qAbs(static_cast<int>(pitch2d));
+                        const int rowBytes = vidWidth * 4;
+                        if (absPitch >= rowBytes) {
+                            QImage copy(vidWidth, vidHeight, QImage::Format_RGB32);
+                            for (int y = 0; y < vidHeight; ++y) {
+                                const BYTE *srcRow = (pitch2d > 0)
+                                                         ? (scan0 + y * absPitch)
+                                                         : (scan0 + (vidHeight - 1 - y) * absPitch);
+                                std::memcpy(copy.scanLine(y), srcRow, static_cast<size_t>(rowBytes));
+                            }
+                            emit frameReady(copy);
+                            frameDecoded = true;
                         }
-                        QThread::msleep(static_cast<unsigned long>(qMin<qint64>(12, waitRealMs)));
+                        buf2d->Unlock2D();
                     }
+                    buf2d->Release();
+                }
 
-                    const int absStride = qAbs(vidStride) > 0 ? qAbs(vidStride) : (vidWidth * 4);
-                    if (static_cast<int>(curLen) >= absStride * vidHeight) {
-                        QImage img(raw, vidWidth, vidHeight, absStride, QImage::Format_RGB32);
-                        QImage copy = (vidStride < 0) ? img.mirrored(false, true) : img.copy();
-                        emit frameReady(copy);
+                if (!frameDecoded) {
+                    BYTE *raw = nullptr;
+                    DWORD maxLen = 0;
+                    DWORD curLen = 0;
+                    if (SUCCEEDED(buf->Lock(&raw, &maxLen, &curLen)) && raw != nullptr && curLen > 0 && vidHeight > 0) {
+                        int absStride = qAbs(vidStride) > 0 ? qAbs(vidStride) : (vidWidth * 4);
+                        const int rowBytes = vidWidth * 4;
+                        if ((static_cast<int>(curLen) % vidHeight) == 0) {
+                            const int exactPitch = static_cast<int>(curLen) / vidHeight;
+                            if (exactPitch >= rowBytes && exactPitch != absStride) {
+                                absStride = exactPitch;
+                            }
+                        }
+                        if (static_cast<int>(curLen) >= absStride * vidHeight && absStride >= rowBytes) {
+                            QImage copy(vidWidth, vidHeight, QImage::Format_RGB32);
+                            for (int y = 0; y < vidHeight; ++y) {
+                                const BYTE *srcRow = (vidStride < 0)
+                                                         ? (raw + (vidHeight - 1 - y) * absStride)
+                                                         : (raw + y * absStride);
+                                std::memcpy(copy.scanLine(y), srcRow, static_cast<size_t>(rowBytes));
+                            }
+                            emit frameReady(copy);
+                        }
+                        buf->Unlock();
                     }
-                    m_positionMs = sampleMs;
-                    emit positionChanged(sampleMs);
-                } else if (hasAud) {
+                }
+                m_positionMs = sampleMs;
+                emit positionChanged(sampleMs);
+            } else if (hasAud) {
+                BYTE *raw = nullptr;
+                DWORD maxLen = 0;
+                DWORD curLen = 0;
+                if (SUCCEEDED(buf->Lock(&raw, &maxLen, &curLen)) && raw != nullptr && curLen > 0) {
                     const double rate = lastRateMilli / 1000.0;
                     const QByteArray pcm = resamplePcm16(raw, static_cast<int>(curLen), channels, rate);
                     m_audioDevice->pushPcm(pcm.constData(), pcm.size());
@@ -577,8 +635,8 @@ void WmfMediaBackend::workerMain(const QString &filePath)
                         m_positionMs = sampleMs;
                         emit positionChanged(sampleMs);
                     }
+                    buf->Unlock();
                 }
-                buf->Unlock();
             }
             buf->Release();
         }

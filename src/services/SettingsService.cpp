@@ -19,6 +19,10 @@
 namespace {
 
 const QString kKeyTheme = QStringLiteral("theme");
+const QString kKeyThemePreset = QStringLiteral("theme_preset");
+const QString kKeyGrainLevel = QStringLiteral("grain_level");
+const QString kKeyAutoStartup = QStringLiteral("auto_generate_startup");
+const QString kKeyDefaultCurrency = QStringLiteral("default_currency");
 const QString kKeyLastDirectory = QStringLiteral("last_directory");
 const QString kKeyDesktopNotifications = QStringLiteral("notifications_enabled");
 const QString kKeyPrivacyMode = QStringLiteral("privacy_mode");
@@ -70,6 +74,65 @@ bool SettingsService::setThemeMode(ThemeMode mode)
     }
     emit themeModeChanged(mode);
     return true;
+}
+
+QString SettingsService::themePreset() const
+{
+    const QString v = m_settingsRepo.value(kKeyThemePreset, QStringLiteral("volt")).trimmed().toLower();
+    if (v == QStringLiteral("sapphire") || v == QStringLiteral("emerald")) {
+        return v;
+    }
+    return QStringLiteral("volt");
+}
+
+bool SettingsService::setThemePreset(const QString &presetId)
+{
+    const QString normalized = (presetId == QStringLiteral("sapphire") || presetId == QStringLiteral("emerald"))
+                                   ? presetId
+                                   : QStringLiteral("volt");
+    if (!m_settingsRepo.setValue(kKeyThemePreset, normalized)) {
+        return false;
+    }
+    emit themePresetChanged(normalized);
+    return true;
+}
+
+int SettingsService::grainLevel() const
+{
+    bool ok = false;
+    const int lvl = m_settingsRepo.value(kKeyGrainLevel, QStringLiteral("1")).toInt(&ok);
+    return ok ? qBound(0, lvl, 2) : 1;
+}
+
+bool SettingsService::setGrainLevel(int level)
+{
+    const int clamped = qBound(0, level, 2);
+    if (!m_settingsRepo.setValue(kKeyGrainLevel, QString::number(clamped))) {
+        return false;
+    }
+    emit grainLevelChanged(clamped);
+    return true;
+}
+
+bool SettingsService::autoGenerateOnStartup() const
+{
+    return m_settingsRepo.value(kKeyAutoStartup, QStringLiteral("1")) != QStringLiteral("0");
+}
+
+bool SettingsService::setAutoGenerateOnStartup(bool enabled)
+{
+    return m_settingsRepo.setValue(kKeyAutoStartup, enabled ? QStringLiteral("1") : QStringLiteral("0"));
+}
+
+QString SettingsService::defaultCurrency() const
+{
+    const QString c = m_settingsRepo.value(kKeyDefaultCurrency, QStringLiteral("XOF")).trimmed().toUpper();
+    return c.isEmpty() ? QStringLiteral("XOF") : c;
+}
+
+bool SettingsService::setDefaultCurrency(const QString &currency)
+{
+    return m_settingsRepo.setValue(kKeyDefaultCurrency, currency.trimmed().toUpper());
 }
 
 QString SettingsService::lastDirectory() const

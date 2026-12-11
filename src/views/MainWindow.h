@@ -23,6 +23,7 @@ class QLabel;
 class QPushButton;
 class QStackedWidget;
 class QSystemTrayIcon;
+class SettingsView;
 class SimulatorWindow;
 class StockView;
 class ThemeManager;
@@ -56,6 +57,7 @@ protected:
 private slots:
     void onToggleThemeAnimated();
     void onQuickAddTransaction();
+    void onQuickTransfer();
     void showBudgetAlert(int budgetId);
     void notifyDesktop(const QString &title, const QString &message, bool isWarning = false);
     void onResetRequested();
@@ -88,6 +90,7 @@ private:
     QSystemTrayIcon *m_trayIcon = nullptr;
     SimulatorWindow *m_simulatorWindow = nullptr;
     StockView *m_stockView = nullptr;
+    SettingsView *m_settingsView = nullptr;
 };
 
 #endif // CASHFLOOD_VIEWS_MAINWINDOW_H

@@ -61,7 +61,13 @@ RecurringView::RecurringView(AppContext &context, QWidget *parent)
     headerRow->addWidget(addBtn);
 
     m_model = new RecurringTableModel(m_context, this);
-    m_table = new QTableView(this);
+    auto *tableCard = new QFrame(this);
+    tableCard->setProperty("card", true);
+    auto *tableCardLay = new QVBoxLayout(tableCard);
+    tableCardLay->setContentsMargins(10, 10, 10, 10);
+
+    m_table = new QTableView(tableCard);
+    m_table->setStyleSheet(QStringLiteral("QTableView { border: none; background: transparent; }"));
     m_table->setModel(m_model);
     m_table->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_table->setSelectionMode(QAbstractItemView::SingleSelection);
@@ -74,6 +80,7 @@ RecurringView::RecurringView(AppContext &context, QWidget *parent)
     m_table->verticalHeader()->setDefaultSectionSize(38);
     m_table->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
     m_table->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    tableCardLay->addWidget(m_table);
 
     m_radarLabel = new QLabel(this);
     m_radarLabel->setWordWrap(true);
@@ -81,7 +88,7 @@ RecurringView::RecurringView(AppContext &context, QWidget *parent)
 
     layout->addLayout(headerRow);
     layout->addWidget(m_radarLabel);
-    layout->addWidget(m_table, 1);
+    layout->addWidget(tableCard, 1);
 
     connect(m_model, &QAbstractItemModel::modelReset, this, &RecurringView::updateRadar);
     connect(&m_context.recurrences(), &RecurrenceService::recurringChanged, this, &RecurringView::updateRadar);

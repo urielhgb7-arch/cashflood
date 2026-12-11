@@ -14,6 +14,7 @@
 #include <QLabel>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QProgressBar>
 #include <QPushButton>
 #include <QStackedWidget>
 #include <QVBoxLayout>
@@ -92,26 +93,26 @@ VideoPipOverlay::VideoPipOverlay(QWidget *hostWindow)
     m_titleLabel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
 
     m_detachBtn = new QPushButton(QStringLiteral("Sortir"), m_headerBar);
-    m_detachBtn->setProperty("mediaIcon", true);
-    m_detachBtn->setFixedHeight(22);
+    m_detachBtn->setProperty("pipChip", true);
+    m_detachBtn->setFixedHeight(23);
     m_detachBtn->setCursor(Qt::PointingHandCursor);
     m_detachBtn->setToolTip(QStringLiteral("Detacher la fenetre video pour la deplacer librement sur tout l'ecran"));
 
     m_cornerBtn = new QPushButton(QStringLiteral("Coin"), m_headerBar);
-    m_cornerBtn->setProperty("mediaIcon", true);
-    m_cornerBtn->setFixedHeight(22);
+    m_cornerBtn->setProperty("pipChip", true);
+    m_cornerBtn->setFixedHeight(23);
     m_cornerBtn->setCursor(Qt::PointingHandCursor);
     m_cornerBtn->setToolTip(QStringLiteral("Changer de coin dans la fenetre"));
 
     m_sizeBtn = new QPushButton(m_headerBar);
-    m_sizeBtn->setProperty("mediaIcon", true);
+    m_sizeBtn->setProperty("pipChip", true);
     m_sizeBtn->setFixedSize(24, 24);
     m_sizeBtn->setIconSize(QSize(13, 13));
     m_sizeBtn->setCursor(Qt::PointingHandCursor);
     m_sizeBtn->setToolTip(QStringLiteral("Agrandir ou reduire la fenetre video"));
 
     m_closeBtn = new QPushButton(m_headerBar);
-    m_closeBtn->setProperty("mediaIcon", true);
+    m_closeBtn->setProperty("pipChip", true);
     m_closeBtn->setFixedSize(24, 24);
     m_closeBtn->setIconSize(QSize(13, 13));
     m_closeBtn->setCursor(Qt::PointingHandCursor);
@@ -130,40 +131,51 @@ VideoPipOverlay::VideoPipOverlay(QWidget *hostWindow)
     m_surfaceStack->addWidget(m_frameSurface);
     m_surfaceStack->addWidget(m_videoWidget);
 
+    m_progressBar = new QProgressBar(this);
+    m_progressBar->setObjectName(QStringLiteral("videoPipProgress"));
+    m_progressBar->setTextVisible(false);
+    m_progressBar->setFixedHeight(4);
+    m_progressBar->setRange(0, 100);
+    m_progressBar->setValue(0);
+
     auto *miniBar = new QFrame(this);
-    miniBar->setObjectName(QStringLiteral("videoPipHeader"));
-    miniBar->setFixedHeight(30);
+    miniBar->setObjectName(QStringLiteral("videoPipFooter"));
+    miniBar->setFixedHeight(36);
     auto *miniLay = new QHBoxLayout(miniBar);
-    miniLay->setContentsMargins(10, 2, 10, 2);
-    miniLay->setSpacing(10);
+    miniLay->setContentsMargins(10, 4, 10, 4);
+    miniLay->setSpacing(8);
+
+    m_timeLabel = new QLabel(QStringLiteral("00:00 / 00:00"), miniBar);
+    m_timeLabel->setObjectName(QStringLiteral("videoPipTime"));
 
     m_rewindBtn = new QPushButton(QStringLiteral("-10s"), miniBar);
-    m_rewindBtn->setProperty("mediaIcon", true);
-    m_rewindBtn->setFixedHeight(22);
+    m_rewindBtn->setProperty("pipChip", true);
+    m_rewindBtn->setFixedHeight(24);
     m_rewindBtn->setCursor(Qt::PointingHandCursor);
     m_rewindBtn->setToolTip(QStringLiteral("Reculer de 10 secondes"));
 
     m_playBtn = new QPushButton(miniBar);
-    m_playBtn->setObjectName(QStringLiteral("mediaPlayBtn"));
-    m_playBtn->setFixedSize(24, 24);
-    m_playBtn->setIconSize(QSize(12, 12));
+    m_playBtn->setObjectName(QStringLiteral("videoPipPlayBtn"));
+    m_playBtn->setFixedSize(28, 28);
+    m_playBtn->setIconSize(QSize(13, 13));
     m_playBtn->setCursor(Qt::PointingHandCursor);
     m_playBtn->setToolTip(QStringLiteral("Lecture / Pause"));
 
     m_forwardBtn = new QPushButton(QStringLiteral("+10s"), miniBar);
-    m_forwardBtn->setProperty("mediaIcon", true);
-    m_forwardBtn->setFixedHeight(22);
+    m_forwardBtn->setProperty("pipChip", true);
+    m_forwardBtn->setFixedHeight(24);
     m_forwardBtn->setCursor(Qt::PointingHandCursor);
     m_forwardBtn->setToolTip(QStringLiteral("Avancer de 10 secondes"));
 
+    miniLay->addWidget(m_timeLabel);
     miniLay->addStretch();
     miniLay->addWidget(m_rewindBtn);
     miniLay->addWidget(m_playBtn);
     miniLay->addWidget(m_forwardBtn);
-    miniLay->addStretch();
 
     layout->addWidget(m_headerBar);
     layout->addWidget(m_surfaceStack, 1);
+    layout->addWidget(m_progressBar);
     layout->addWidget(miniBar);
 
     connect(m_detachBtn, &QPushButton::clicked, this, &VideoPipOverlay::toggleDetached);
@@ -212,11 +224,36 @@ void VideoPipOverlay::setPlayingState(bool playing)
     setDarkTheme(m_dark);
 }
 
+void VideoPipOverlay::setProgress(qint64 posMs, qint64 durMs)
+{
+    auto fmt = [](qint64 ms) {
+        const qint64 secs = qMax<qint64>(0, ms) / 1000;
+        return QStringLiteral("%1:%2")
+            .arg(secs / 60, 2, 10, QLatin1Char('0'))
+            .arg(secs % 60, 2, 10, QLatin1Char('0'));
+    };
+    if (m_progressBar != nullptr) {
+        if (durMs > 0) {
+            m_progressBar->setRange(0, static_cast<int>(durMs));
+            m_progressBar->setValue(static_cast<int>(qBound<qint64>(0, posMs, durMs)));
+        } else {
+            m_progressBar->setRange(0, 100);
+            m_progressBar->setValue(0);
+        }
+    }
+    if (m_timeLabel != nullptr) {
+        m_timeLabel->setText(durMs > 0
+                                 ? QStringLiteral("%1 / %2").arg(fmt(posMs), fmt(durMs))
+                                 : fmt(posMs));
+    }
+}
+
 void VideoPipOverlay::setDarkTheme(bool dark)
 {
     m_dark = dark;
-    const QColor fg = dark ? QColor(QStringLiteral("#E2E8F0")) : QColor(QStringLiteral("#18181B"));
-    const QColor playFg = dark ? QColor(QStringLiteral("#042F2E")) : QColor(QStringLiteral("#FFFFFF"));
+    // La barre PiP reste sombre en verre fume dans les deux themes : icones claires haute lisibilite
+    const QColor fg(QStringLiteral("#F3F5EE"));
+    const QColor playFg(QStringLiteral("#11130C"));
     m_sizeBtn->setIcon(UiIcons::icon(UiIcons::Kind::Expand, fg, 13));
     m_closeBtn->setIcon(UiIcons::icon(UiIcons::Kind::Close, fg, 13));
     m_playBtn->setIcon(UiIcons::icon(m_playing ? UiIcons::Kind::Pause : UiIcons::Kind::Play, playFg, 12));

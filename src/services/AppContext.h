@@ -16,6 +16,7 @@
 #include "db/SettingsRepository.h"
 #include "db/TagRepository.h"
 #include "db/TransactionRepository.h"
+#include "db/TransferRepository.h"
 
 #include <QObject>
 #include <QString>
@@ -34,6 +35,7 @@ class StatisticsService;
 class StockService;
 class TagService;
 class TransactionService;
+class TransferService;
 
 /**
  * @brief Centralise l'initialisation, la durée de vie et le câblage de toutes les couches métier.
@@ -65,6 +67,7 @@ public:
     SettingsService &settings();
     StockService &stocks();
     DebtService &debts();
+    TransferService &transfers();
 
     void pushNotification(const QString &title, const QString &message, bool isWarning = false);
 
@@ -82,6 +85,7 @@ private:
     RecurringTransactionRepository m_recurringRepo;
     SettingsRepository m_settingsRepo;
     DebtRepository m_debtRepo;
+    TransferRepository m_transferRepo;
 
     std::unique_ptr<AccountService> m_accountService;
     std::unique_ptr<CategoryService> m_categoryService;
@@ -96,6 +100,7 @@ private:
     std::unique_ptr<IQuoteProvider> m_quoteProvider;
     std::unique_ptr<StockService> m_stockService;
     std::unique_ptr<DebtService> m_debtService;
+    std::unique_ptr<TransferService> m_transferService;
 
     QString m_lastError;
 };

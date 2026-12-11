@@ -11,13 +11,13 @@
 
 #include <QWidget>
 
+class AmountStepperWidget;
 class AppContext;
 class QCheckBox;
 class QComboBox;
 class RichDateEdit;
 class QLineEdit;
 class QPushButton;
-class QSpinBox;
 
 /**
  * @brief Affiche une barre de recherche simple sur 1 ligne ; les filtres avancés
@@ -54,8 +54,8 @@ private:
     QCheckBox *m_dateCheck = nullptr;
     RichDateEdit *m_fromEdit = nullptr;
     RichDateEdit *m_toEdit = nullptr;
-    QSpinBox *m_minAmountSpin = nullptr;
-    QSpinBox *m_maxAmountSpin = nullptr;
+    AmountStepperWidget *m_minAmountStepper = nullptr;
+    AmountStepperWidget *m_maxAmountStepper = nullptr;
 };
 
 #endif // CASHFLOOD_VIEWS_FILTERBAR_H

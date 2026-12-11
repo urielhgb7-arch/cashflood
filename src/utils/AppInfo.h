@@ -73,6 +73,12 @@ public:
     static QString debtsSqlResourcePath();
 
     /**
+     * @brief Renvoie le chemin virtuel Qt de la migration SQL des virements et transferts automatiques.
+     * @return Chemin de ressource Qt (":/sql/004_transfers.sql").
+     */
+    static QString transfersSqlResourcePath();
+
+    /**
      * @brief Renvoie le chemin virtuel Qt du script SQL de données de démonstration.
      * @return Chemin de ressource Qt (":/sql/demo_data.sql").
      */

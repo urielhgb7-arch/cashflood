@@ -137,7 +137,13 @@ BudgetView::BudgetView(AppContext &context, QWidget *parent)
     headerRow->addWidget(addBtn);
 
     m_model = new BudgetTableModel(m_context, this);
-    m_table = new QTableView(this);
+    auto *tableCard = new QFrame(this);
+    tableCard->setProperty("card", true);
+    auto *tableCardLay = new QVBoxLayout(tableCard);
+    tableCardLay->setContentsMargins(10, 10, 10, 10);
+
+    m_table = new QTableView(tableCard);
+    m_table->setStyleSheet(QStringLiteral("QTableView { border: none; background: transparent; }"));
     m_table->setModel(m_model);
     m_table->setItemDelegate(new BudgetProgressDelegate(*m_model, m_context.settings(), m_table));
     m_table->setSelectionBehavior(QAbstractItemView::SelectRows);
@@ -152,9 +158,10 @@ BudgetView::BudgetView(AppContext &context, QWidget *parent)
     m_table->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
     m_table->setColumnWidth(4, 175);
     m_table->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    tableCardLay->addWidget(m_table);
 
     layout->addLayout(headerRow);
-    layout->addWidget(m_table, 1);
+    layout->addWidget(tableCard, 1);
 
     // Tirelires Actives (Objectifs d'epargne)
     auto *bucketsCard = new QFrame(this);

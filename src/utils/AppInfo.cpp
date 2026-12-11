@@ -107,6 +107,12 @@ QString AppInfo::debtsSqlResourcePath()
     return QStringLiteral(":/sql/003_debts.sql");
 }
 
+QString AppInfo::transfersSqlResourcePath()
+{
+    // Chemin virtuel de la migration 004 (virements et transferts automatiques)
+    return QStringLiteral(":/sql/004_transfers.sql");
+}
+
 QString AppInfo::demoDataSqlResourcePath()
 {
     // Chemin virtuel du jeu de données fictives de démonstration

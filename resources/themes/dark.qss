@@ -260,11 +260,63 @@ QFrame#videoPipHeader {
     border-top-right-radius: 10px;
 }
 
+QFrame#videoPipFooter {
+    background-color: #141611;
+    border-top: 1px solid #24281E;
+    border-bottom-left-radius: 10px;
+    border-bottom-right-radius: 10px;
+}
+
 QLabel#videoPipTitle {
     color: #F3F5EE;
     font-size: 12px;
     font-weight: 600;
     background: transparent;
+}
+
+QLabel#videoPipTime {
+    font-family: "IBM Plex Mono", monospace;
+    color: #C7CCB9;
+    font-size: 11px;
+    background: transparent;
+}
+
+QPushButton[pipChip="true"] {
+    background-color: rgba(255, 255, 255, 22);
+    color: #F3F5EE;
+    border: 1px solid rgba(255, 255, 255, 40);
+    border-radius: 7px;
+    padding: 2px 8px;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+QPushButton[pipChip="true"]:hover {
+    background-color: #E2FA3A;
+    color: #11130C;
+    border-color: #E2FA3A;
+}
+
+QPushButton#videoPipPlayBtn {
+    background-color: #E2FA3A;
+    color: #11130C;
+    border: none;
+    border-radius: 14px;
+    padding: 0px;
+}
+
+QPushButton#videoPipPlayBtn:hover {
+    background-color: #ECFC6B;
+}
+
+QProgressBar#videoPipProgress {
+    background-color: #24281E;
+    border: none;
+    border-radius: 0px;
+}
+
+QProgressBar#videoPipProgress::chunk {
+    background-color: #E2FA3A;
 }
 
 /* --- Typographie Pages --- */
@@ -570,6 +622,78 @@ QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox, QDateEdit, QTextEdit {
 
 QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus, QDateEdit:focus, QTextEdit:focus {
     border: 1.5px solid #E2FA3A;
+}
+
+/* --- Pilule Stepper Graphique (Min / Max / Transferts) --- */
+QFrame#amountStepper {
+    background-color: #11130E;
+    border: 1px solid #2F3427;
+    border-radius: 10px;
+}
+
+QFrame#amountStepper:hover {
+    border-color: #E2FA3A;
+}
+
+QLabel#stepperTag {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 10px;
+    font-weight: 700;
+    color: #8E9481;
+    background: transparent;
+}
+
+QLineEdit#stepperEdit {
+    background: transparent;
+    border: none;
+    padding: 0px 4px;
+    font-family: "IBM Plex Mono", monospace;
+    font-weight: 700;
+    font-size: 12px;
+    color: #F3F5EE;
+}
+
+QPushButton[stepperBtn="true"] {
+    background-color: #1D2018;
+    color: #F3F5EE;
+    border: 1px solid #2F3427;
+    border-radius: 7px;
+    padding: 0px;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+QPushButton[stepperBtn="true"]:hover {
+    background-color: #E2FA3A;
+    color: #0C0F02;
+    border-color: #E2FA3A;
+}
+
+/* --- En-tetes de groupes animés (Transactions & BRVM) --- */
+QFrame[groupCard="true"] {
+    background-color: #141611;
+    border: 1px solid #24281E;
+    border-radius: 12px;
+}
+
+QFrame[groupHeader="true"] {
+    background-color: #1A1D16;
+    border-bottom: 1px solid #24281E;
+    border-top-left-radius: 11px;
+    border-top-right-radius: 11px;
+}
+
+QFrame[groupRow="true"] {
+    background-color: #141611;
+    border-bottom: 1px solid #1E2219;
+}
+
+QFrame[groupRow="true"]:hover {
+    background-color: #212619;
+}
+
+QFrame[groupRow="true"][selected="true"] {
+    background-color: #2F3715;
 }
 
 QComboBox::drop-down {

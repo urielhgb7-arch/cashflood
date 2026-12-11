@@ -28,6 +28,7 @@ struct Transaction
     QDate date;                                      ///< Date de l'opération (ISO AAAA-MM-JJ en base)
     QString description;                             ///< Libellé ou note décrivant l'opération
     int recurringId = 0;                             ///< Identifiant de la règle récurrente source (0 si manuelle)
+    bool isTransfer = false;                         ///< Vrai s'il s'agit d'un virement interne entre comptes
     QList<int> tagIds;                               ///< Identifiants des étiquettes associées (table transaction_tags)
 };
 

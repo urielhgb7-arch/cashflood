@@ -1217,6 +1217,7 @@ void MediaPlayerWidget::playMedia(const QUrl &url, const QString &title, const Q
         m_videoPip->clearFrame();
         m_videoPip->setVisible(false);
         m_videoPip->setTitle(title);
+        m_videoPip->setProgress(0, 0);
     }
 
     // Sur Windows, les fichiers locaux passent par Windows Media Foundation (WMF)
@@ -1281,6 +1282,9 @@ void MediaPlayerWidget::onPositionChanged(qint64 posMs)
     }
     m_elapsedLabel->setText(formatTimeMs(posMs));
     const qint64 dur = usingWmf() ? m_wmf->durationMs() : m_player->duration();
+    if (m_videoPip != nullptr) {
+        m_videoPip->setProgress(posMs, dur);
+    }
     if (dur <= 0 && isCurrentlyPlaying()) {
         m_durationLabel->setText(QStringLiteral("LIVE"));
     }
@@ -1292,6 +1296,9 @@ void MediaPlayerWidget::onDurationChanged(qint64 durMs)
     m_seekSlider->setEnabled(seekable);
     m_seekSlider->setRange(0, seekable ? static_cast<int>(durMs) : 0);
     m_durationLabel->setText(seekable ? formatTimeMs(durMs) : QStringLiteral("LIVE"));
+    if (m_videoPip != nullptr) {
+        m_videoPip->setProgress(seekable ? m_seekSlider->value() : 0, durMs);
+    }
 }
 
 void MediaPlayerWidget::onVideoAvailableChanged(bool available)

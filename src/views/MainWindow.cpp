@@ -31,12 +31,14 @@
 #include "views/RecurringView.h"
 #include "views/ReportDialog.h"
 #include "views/SettingsDialog.h"
+#include "views/SettingsView.h"
 #include "views/SimulatorWindow.h"
 #include "views/StockView.h"
 #include "views/TagManagerDialog.h"
 #include "views/ThemeManager.h"
 #include "views/TransactionDialog.h"
 #include "views/TransactionView.h"
+#include "views/TransferDialog.h"
 #include "views/UiIcons.h"
 #include "views/VideoPipOverlay.h"
 
@@ -186,7 +188,8 @@ const QStringList &routeTitles()
         QStringLiteral("Échéances & Abonnements"),
         QStringLiteral("Dettes & Optimiseur"),
         QStringLiteral("Analyses, Heatmap & Flux"),
-        QStringLiteral("Bourse, BRVM & Crypto")
+        QStringLiteral("Bourse, BRVM & Crypto"),
+        QStringLiteral("Paramètres & Apparence")
     };
     return titles;
 }
@@ -239,6 +242,10 @@ MainWindow::MainWindow(AppContext &context, QWidget *parent)
 
     connect(&m_context.settings(), &SettingsService::themeModeChanged,
             this, &MainWindow::updateThemeChrome);
+    connect(&m_context.settings(), &SettingsService::themePresetChanged,
+            this, [this]() { updateThemeChrome(m_themeManager->currentMode()); });
+    connect(&m_context.settings(), &SettingsService::grainLevelChanged,
+            this, [this]() { update(); });
     connect(&m_context.settings(), &SettingsService::privacyModeChanged,
             this, [this]() { updateTopBalance(); });
     connect(&m_context.budgets(), &BudgetService::budgetExceeded,
@@ -277,7 +284,7 @@ void MainWindow::paintEvent(QPaintEvent *event)
     Q_UNUSED(event)
     QPainter p(this);
     const bool dark = (m_themeManager != nullptr && m_themeManager->currentMode() == ThemeMode::Dark);
-    p.drawTiledPixmap(rect(), ThemeManager::grainTile(dark));
+    p.drawTiledPixmap(rect(), ThemeManager::grainTile(dark, m_context.settings().grainLevel()));
 }
 
 void MainWindow::navigateToPage(int index)
@@ -337,12 +344,14 @@ void MainWindow::openExportCenter()
 }
 
 /**
- * @brief Ouvre la fenêtre des paramètres focalisée sur la Zone de danger.
+ * @brief Ouvre la page Paramètres et focalise la Zone de danger.
  */
 void MainWindow::openDangerZone()
 {
-    SettingsDialog dlg(m_context, *m_themeManager, this, true);
-    dlg.exec();
+    navigateToPage(9);
+    if (m_settingsView != nullptr) {
+        m_settingsView->focusDangerZone();
+    }
 }
 
 void MainWindow::togglePrivacyMode()
@@ -427,6 +436,12 @@ void MainWindow::setupLayout()
     m_privacyBtn->setToolTip(QStringLiteral("Mode discret : masquer / afficher les montants (Ctrl+H)"));
     connect(m_privacyBtn, &QPushButton::clicked, this, &MainWindow::togglePrivacyMode);
 
+    auto *transferBtn = new QPushButton(QStringLiteral("Transférer"), topBar);
+    transferBtn->setFixedHeight(38);
+    transferBtn->setIcon(UiIcons::icon(UiIcons::Kind::Transfer, QColor(QStringLiteral("#2563EB")), 15));
+    transferBtn->setCursor(Qt::PointingHandCursor);
+    transferBtn->setToolTip(QStringLiteral("Transférer de l'argent entre vos comptes (manuel ou automatique)"));
+
     auto *quickAddBtn = new QPushButton(QStringLiteral("+ Ajouter"), topBar);
     quickAddBtn->setProperty("primary", true);
     quickAddBtn->setFixedHeight(38);
@@ -448,6 +463,7 @@ void MainWindow::setupLayout()
 
     barLayout->addWidget(m_balancePill);
     barLayout->addWidget(m_privacyBtn);
+    barLayout->addWidget(transferBtn);
     barLayout->addWidget(quickAddBtn);
     barLayout->addWidget(m_toolsBtn);
     barLayout->addWidget(m_floatingThemeBtn);
@@ -463,6 +479,8 @@ void MainWindow::setupLayout()
     m_stockView = new StockView(m_context, m_stack);
     connect(m_stockView, &StockView::openSimulatorRequested, this, &MainWindow::openSimulator);
 
+    m_settingsView = new SettingsView(m_context, *m_themeManager, m_stack);
+
     m_stack->addWidget(dashboard);
     m_stack->addWidget(new TransactionView(m_context, m_stack));
     m_stack->addWidget(new AccountView(m_context, m_stack));
@@ -472,6 +490,7 @@ void MainWindow::setupLayout()
     m_stack->addWidget(new DebtView(m_context, m_stack));
     m_stack->addWidget(new ChartsView(m_context, m_stack));
     m_stack->addWidget(m_stockView);
+    m_stack->addWidget(m_settingsView);
 
     // Lecteur media en bas (pliable depuis le Dock) + Espace bas reserve au Dock macOS
     m_videoPip = new VideoPipOverlay(this);
@@ -501,6 +520,7 @@ void MainWindow::setupLayout()
     m_dock->addPageItem(QStringLiteral("Dettes"), QStringLiteral("Dettes & Optimiseur"), UiIcons::Kind::Debts, 6);
     m_dock->addPageItem(QStringLiteral("Analyses"), QStringLiteral("Graphiques, Heatmap & Flux"), UiIcons::Kind::Charts, 7);
     m_dock->addPageItem(QStringLiteral("Bourse / Crypto"), QStringLiteral("BRVM, Actions & Pôle Crypto"), UiIcons::Kind::Stocks, 8);
+    m_dock->addPageItem(QStringLiteral("Paramètres"), QStringLiteral("Thèmes visuels, Devise & Sécurité"), UiIcons::Kind::Settings, 9);
     m_dock->addDivider();
     m_dock->addUtilityItem(QStringLiteral("Exports PDF / CSV"), QStringLiteral("Générer états PDF, CSV ou JSON"), UiIcons::Kind::Document, QStringLiteral("export"));
     m_dock->addUtilityItem(QStringLiteral("Simulateur"), QStringLiteral("Simulateur Trading & Paiement"), UiIcons::Kind::Simulator, QStringLiteral("sim"));
@@ -519,6 +539,7 @@ void MainWindow::setupLayout()
             openCommandPalette();
         }
     });
+    connect(transferBtn, &QPushButton::clicked, this, &MainWindow::onQuickTransfer);
     connect(quickAddBtn, &QPushButton::clicked, this, &MainWindow::onQuickAddTransaction);
 
     m_dock->raise();
@@ -553,6 +574,9 @@ void MainWindow::setupToolsMenu(QPushButton *toolsBtn)
             (this->*slotFn)();
         });
     };
+
+    QAction *transferAct = makeAction(QStringLiteral("Virement / Transfert entre comptes..."), UiIcons::Kind::Transfer);
+    connect(transferAct, &QAction::triggered, this, &MainWindow::onQuickTransfer);
 
     QAction *simAct = makeAction(QStringLiteral("Simulateur Trading et Paiement..."), UiIcons::Kind::Simulator);
     connect(simAct, &QAction::triggered, this, &MainWindow::openSimulator);
@@ -618,10 +642,9 @@ void MainWindow::setupToolsMenu(QPushButton *toolsBtn)
 
     menu->addSeparator();
 
-    QAction *settingsAct = makeAction(QStringLiteral("Paramètres..."), UiIcons::Kind::Settings);
+    QAction *settingsAct = makeAction(QStringLiteral("Paramètres & Thèmes..."), UiIcons::Kind::Settings);
     connect(settingsAct, &QAction::triggered, this, [this]() {
-        SettingsDialog dlg(m_context, *m_themeManager, this);
-        dlg.exec();
+        navigateToPage(9);
     });
 
     QAction *aboutAct = makeAction(QStringLiteral("À propos de Ca$hfl00d"), UiIcons::Kind::Dashboard);
@@ -787,6 +810,20 @@ void MainWindow::onToggleThemeAnimated()
     }
 }
 
+void MainWindow::onQuickTransfer()
+{
+    if (m_context.accounts().findAll().size() < 2) {
+        QMessageBox::information(
+            this,
+            QStringLiteral("Deux comptes requis"),
+            QStringLiteral("Créez au moins deux comptes dans l'onglet Comptes pour effectuer un transfert."));
+        navigateToPage(2);
+        return;
+    }
+    TransferDialog dlg(m_context, this);
+    dlg.exec();
+}
+
 void MainWindow::onQuickAddTransaction()
 {
     if (m_context.accounts().findAll().isEmpty()) {
@@ -899,6 +936,10 @@ void MainWindow::updateThemeChrome(ThemeMode mode)
     }
     if (m_dock != nullptr) {
         m_dock->setThemeMode(mode);
+        const ThemePresetInfo preset = m_themeManager->currentPresetInfo();
+        m_dock->setAccentColors(
+            QColor(isDark ? preset.darkAccent : preset.lightAccent),
+            QColor(isDark ? preset.darkAccentInk : preset.lightAccentInk));
     }
     if (m_privacyBtn != nullptr) {
         const bool priv = m_context.settings().privacyModeEnabled();

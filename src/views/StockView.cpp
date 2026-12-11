@@ -10,6 +10,7 @@
 #include "services/AppContext.h"
 #include "services/SettingsService.h"
 #include "services/StockService.h"
+#include "views/AnimatedGroupCard.h"
 #include "views/BrokerTickerWidget.h"
 #include "views/ChartSkeletonWidget.h"
 
@@ -46,6 +47,7 @@
 #include <QPen>
 #include <QPointF>
 #include <QPushButton>
+#include <QScrollArea>
 #include <QScrollBar>
 #include <QShowEvent>
 #include <QStackedWidget>
@@ -348,8 +350,25 @@ StockView::StockView(AppContext &context, QWidget *parent)
     catLay->setContentsMargins(10, 10, 10, 10);
     catLay->setSpacing(6);
 
-    auto *catLabel = new QLabel(QStringLiteral("CATALOGUE DU MARCHÉ (GLISSER)"), catalogCard);
+    auto *catHeadRow = new QHBoxLayout();
+    auto *catLabel = new QLabel(QStringLiteral("CATALOGUE DU MARCHÉ"), catalogCard);
     catLabel->setProperty("kpiTitle", true);
+    auto *grpModeBtn = new QPushButton(QStringLiteral("Groupé"), catalogCard);
+    grpModeBtn->setCheckable(true);
+    grpModeBtn->setChecked(true);
+    grpModeBtn->setProperty("segment", true);
+    grpModeBtn->setCursor(Qt::PointingHandCursor);
+    auto *listModeBtn = new QPushButton(QStringLiteral("Glisser"), catalogCard);
+    listModeBtn->setCheckable(true);
+    listModeBtn->setProperty("segment", true);
+    listModeBtn->setCursor(Qt::PointingHandCursor);
+    auto *catModeGrp = new QButtonGroup(catalogCard);
+    catModeGrp->setExclusive(true);
+    catModeGrp->addButton(grpModeBtn, 0);
+    catModeGrp->addButton(listModeBtn, 1);
+    catHeadRow->addWidget(catLabel, 1);
+    catHeadRow->addWidget(grpModeBtn);
+    catHeadRow->addWidget(listModeBtn);
 
     m_catalogSearch = new QLineEdit(catalogCard);
     m_catalogSearch->setPlaceholderText(QStringLiteral("Filtrer (Sonatel, Apple, BRVM...)"));
@@ -364,7 +383,20 @@ StockView::StockView(AppContext &context, QWidget *parent)
     m_marketFilterCombo->addItem(QStringLiteral("  Crypto - Stablecoins & Alt"), QStringLiteral("Crypto - Stablecoins"));
     m_marketFilterCombo->addItem(QStringLiteral("Indices & Or"), QStringLiteral("Indices & Or"));
 
-    m_catalogList = new MarketCatalogList(catalogCard);
+    m_catalogStack = new QStackedWidget(catalogCard);
+
+    m_catalogScroll = new QScrollArea(m_catalogStack);
+    m_catalogScroll->setWidgetResizable(true);
+    m_catalogScroll->setFrameShape(QFrame::NoFrame);
+    m_catalogGroupsContainer = new QWidget(m_catalogScroll);
+    m_catalogGroupsContainer->setObjectName(QStringLiteral("scrollContent"));
+    auto *catGrpLay = new QVBoxLayout(m_catalogGroupsContainer);
+    catGrpLay->setContentsMargins(0, 0, 2, 0);
+    catGrpLay->setSpacing(8);
+    catGrpLay->addStretch();
+    m_catalogScroll->setWidget(m_catalogGroupsContainer);
+
+    m_catalogList = new MarketCatalogList(m_catalogStack);
     m_catalogList->setStyleSheet(QStringLiteral("border: none; background: transparent;"));
     m_catalogList->setMouseTracking(true);
     m_catalogList->viewport()->setMouseTracking(true);
@@ -372,10 +404,20 @@ StockView::StockView(AppContext &context, QWidget *parent)
     m_catalogList->verticalScrollBar()->setSingleStep(14);
     m_catalogList->setCursor(Qt::OpenHandCursor);
 
-    catLay->addWidget(catLabel);
+    m_catalogStack->addWidget(m_catalogScroll);
+    m_catalogStack->addWidget(m_catalogList);
+    m_catalogStack->setCurrentIndex(0);
+
+    connect(catModeGrp, qOverload<int>(&QButtonGroup::buttonClicked), this, [this](int idx) {
+        m_catalogGroupedMode = (idx == 0);
+        m_catalogStack->setCurrentIndex(m_catalogGroupedMode ? 0 : 1);
+        populateMarketCatalog();
+    });
+
+    catLay->addLayout(catHeadRow);
     catLay->addWidget(m_catalogSearch);
     catLay->addWidget(m_marketFilterCombo);
-    catLay->addWidget(m_catalogList, 1);
+    catLay->addWidget(m_catalogStack, 1);
 
     leftColumn->addWidget(watchCard);
     leftColumn->addWidget(catalogCard, 1);
@@ -546,7 +588,13 @@ StockView::StockView(AppContext &context, QWidget *parent)
     m_cryptoConvCard->setVisible(false);
 
     m_quoteModel = new QuoteTableModel(this);
-    m_table = new QTableView(this);
+    m_historyCard = new QFrame(this);
+    m_historyCard->setProperty("card", true);
+    auto *histLay = new QVBoxLayout(m_historyCard);
+    histLay->setContentsMargins(8, 8, 8, 8);
+
+    m_table = new QTableView(m_historyCard);
+    m_table->setStyleSheet(QStringLiteral("QTableView { border: none; background: transparent; }"));
     m_table->setModel(m_quoteModel);
     m_table->setAlternatingRowColors(true);
     m_table->setShowGrid(false);
@@ -562,11 +610,12 @@ StockView::StockView(AppContext &context, QWidget *parent)
     m_table->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
     m_table->setMinimumHeight(140);
     m_table->setMaximumHeight(210);
-    m_table->setVisible(false);
+    histLay->addWidget(m_table);
+    m_historyCard->setVisible(false);
 
     rightPane->addWidget(chartCard, 1);
     rightPane->addWidget(m_cryptoConvCard);
-    rightPane->addWidget(m_table);
+    rightPane->addWidget(m_historyCard);
 
     body->addLayout(leftColumn);
     body->addLayout(rightPane, 1);
@@ -643,7 +692,7 @@ StockView::StockView(AppContext &context, QWidget *parent)
     connect(m_ticker, &BrokerTickerWidget::symbolClicked, this, &StockView::focusSymbol);
 
     connect(m_toggleTableBtn, &QPushButton::toggled, this, [this](bool visible) {
-        m_table->setVisible(visible);
+        m_historyCard->setVisible(visible);
         m_toggleTableBtn->setText(visible ? QStringLiteral("Historique ▴")
                                           : QStringLiteral("Historique ▾"));
     });
@@ -856,6 +905,8 @@ void StockView::populateMarketCatalog()
     const QString marketFilter = m_marketFilterCombo->currentData().toString();
 
     m_catalogList->clear();
+
+    QList<MarketAsset> filtered;
     for (const MarketAsset &asset : StockService::marketCatalog()) {
         if (marketFilter == QStringLiteral("CRYPTO_ALL")) {
             if (!asset.market.startsWith(QStringLiteral("Crypto"))) {
@@ -870,6 +921,7 @@ void StockView::populateMarketCatalog()
             && !asset.market.contains(query, Qt::CaseInsensitive)) {
             continue;
         }
+        filtered.append(asset);
 
         auto *item = new QListWidgetItem(
             QStringLiteral("%1 - %2 (%3)").arg(asset.symbol, asset.name, asset.currency),
@@ -877,6 +929,68 @@ void StockView::populateMarketCatalog()
         item->setData(Qt::UserRole, asset.symbol);
         item->setToolTip(QStringLiteral("Glissez vers 'Mes valeurs suivies' ou double-cliquez pour suivre"));
     }
+
+    auto *grpLay = static_cast<QVBoxLayout *>(m_catalogGroupsContainer->layout());
+    while (grpLay->count() > 0) {
+        QLayoutItem *it = grpLay->takeAt(0);
+        if (it->widget() != nullptr) {
+            it->widget()->deleteLater();
+        }
+        delete it;
+    }
+
+    if (!m_catalogGroupedMode) {
+        grpLay->addStretch();
+        return;
+    }
+
+    struct MGroup { QString title; QColor color; QList<MarketAsset> assets; };
+    QList<MGroup> groups;
+    QMap<QString, int> gIdx;
+
+    auto marketColor = [](const QString &m) {
+        if (m == QStringLiteral("BRVM")) return QColor(QStringLiteral("#10B981"));
+        if (m.startsWith(QStringLiteral("Crypto"))) return QColor(QStringLiteral("#F59E0B"));
+        if (m == QStringLiteral("US")) return QColor(QStringLiteral("#2563EB"));
+        if (m == QStringLiteral("Europe")) return QColor(QStringLiteral("#6366F1"));
+        return QColor(QStringLiteral("#EC4899"));
+    };
+
+    for (const MarketAsset &asset : filtered) {
+        if (!gIdx.contains(asset.market)) {
+            gIdx.insert(asset.market, groups.size());
+            groups.append({asset.market, marketColor(asset.market), {}});
+        }
+        groups[gIdx.value(asset.market)].assets.append(asset);
+    }
+
+    int cardIdx = 0;
+    for (const MGroup &g : groups) {
+        auto *card = new AnimatedGroupCard(
+            g.title,
+            QString::number(g.assets.size()),
+            QString(),
+            g.color,
+            g.color,
+            qMin(cardIdx * 40, 200),
+            m_catalogGroupsContainer);
+
+        for (const MarketAsset &a : g.assets) {
+            auto *rowBtn = new QPushButton(
+                QStringLiteral("%1  ·  %2 (%3)").arg(a.symbol, a.name, a.currency), card);
+            rowBtn->setProperty("groupRow", true);
+            rowBtn->setStyleSheet(QStringLiteral("text-align: left; padding: 6px 10px; border: none; border-radius: 0px; font-size: 12px;"));
+            rowBtn->setCursor(Qt::PointingHandCursor);
+            rowBtn->setToolTip(QStringLiteral("Cliquer pour afficher %1 sur le graphique").arg(a.symbol));
+            connect(rowBtn, &QPushButton::clicked, this, [this, sym = a.symbol]() {
+                followAndSelectSymbol(sym);
+            });
+            card->addRowWidget(rowBtn);
+        }
+        grpLay->addWidget(card);
+        ++cardIdx;
+    }
+    grpLay->addStretch();
 }
 
 QString StockView::currentSymbol() const

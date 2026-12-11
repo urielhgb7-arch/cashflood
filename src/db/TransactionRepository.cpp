@@ -27,6 +27,7 @@ Transaction transactionFromQuery(const QSqlQuery &query)
     tx.date = QDate::fromString(query.value(5).toString(), Qt::ISODate);
     tx.description = query.value(6).toString();
     tx.recurringId = query.value(7).isNull() ? 0 : query.value(7).toInt();
+    tx.isTransfer = (query.value(8).toInt() != 0);
     return tx;
 }
 
@@ -49,8 +50,8 @@ bool TransactionRepository::insert(Transaction &transaction)
     QSqlQuery query(db);
     query.prepare(QStringLiteral(
         "INSERT INTO transactions "
-        "(account_id, category_id, kind, amount, date, description, recurring_id) "
-        "VALUES (:account_id, :category_id, :kind, :amount, :date, :description, :recurring_id)"));
+        "(account_id, category_id, kind, amount, date, description, recurring_id, is_transfer) "
+        "VALUES (:account_id, :category_id, :kind, :amount, :date, :description, :recurring_id, :is_transfer)"));
     query.bindValue(QStringLiteral(":account_id"), transaction.accountId);
     query.bindValue(QStringLiteral(":category_id"), transaction.categoryId);
     query.bindValue(QStringLiteral(":kind"), toString(transaction.kind));
@@ -60,6 +61,7 @@ bool TransactionRepository::insert(Transaction &transaction)
     query.bindValue(QStringLiteral(":recurring_id"),
                     transaction.recurringId > 0 ? QVariant(transaction.recurringId)
                                                 : QVariant(QVariant::Int));
+    query.bindValue(QStringLiteral(":is_transfer"), transaction.isTransfer ? 1 : 0);
 
     if (!query.exec()) {
         m_lastError = QStringLiteral("Impossible d'insérer la transaction : %1")
@@ -101,8 +103,8 @@ bool TransactionRepository::insertMany(const QList<Transaction> &transactions)
     QSqlQuery query(db);
     query.prepare(QStringLiteral(
         "INSERT INTO transactions "
-        "(account_id, category_id, kind, amount, date, description, recurring_id) "
-        "VALUES (:account_id, :category_id, :kind, :amount, :date, :description, :recurring_id)"));
+        "(account_id, category_id, kind, amount, date, description, recurring_id, is_transfer) "
+        "VALUES (:account_id, :category_id, :kind, :amount, :date, :description, :recurring_id, :is_transfer)"));
 
     for (const Transaction &tx : transactions) {
         query.bindValue(QStringLiteral(":account_id"), tx.accountId);
@@ -114,6 +116,7 @@ bool TransactionRepository::insertMany(const QList<Transaction> &transactions)
         query.bindValue(QStringLiteral(":recurring_id"),
                         tx.recurringId > 0 ? QVariant(tx.recurringId)
                                            : QVariant(QVariant::Int));
+        query.bindValue(QStringLiteral(":is_transfer"), tx.isTransfer ? 1 : 0);
 
         if (!query.exec()) {
             m_lastError = QStringLiteral("Échec de l'insertion en lot : %1")
@@ -155,7 +158,7 @@ bool TransactionRepository::update(const Transaction &transaction)
         "UPDATE transactions "
         "SET account_id = :account_id, category_id = :category_id, kind = :kind, "
         "    amount = :amount, date = :date, description = :description, "
-        "    recurring_id = :recurring_id "
+        "    recurring_id = :recurring_id, is_transfer = :is_transfer "
         "WHERE id = :id"));
     query.bindValue(QStringLiteral(":account_id"), transaction.accountId);
     query.bindValue(QStringLiteral(":category_id"), transaction.categoryId);
@@ -166,6 +169,7 @@ bool TransactionRepository::update(const Transaction &transaction)
     query.bindValue(QStringLiteral(":recurring_id"),
                     transaction.recurringId > 0 ? QVariant(transaction.recurringId)
                                                 : QVariant(QVariant::Int));
+    query.bindValue(QStringLiteral(":is_transfer"), transaction.isTransfer ? 1 : 0);
     query.bindValue(QStringLiteral(":id"), transaction.id);
 
     if (!query.exec()) {
@@ -238,7 +242,7 @@ bool TransactionRepository::findById(int id, Transaction &out) const
     m_lastError.clear();
     QSqlQuery query(m_dbManager.database());
     query.prepare(QStringLiteral(
-        "SELECT id, account_id, category_id, kind, amount, date, description, recurring_id "
+        "SELECT id, account_id, category_id, kind, amount, date, description, recurring_id, is_transfer "
         "FROM transactions WHERE id = :id"));
     query.bindValue(QStringLiteral(":id"), id);
 
@@ -283,6 +287,11 @@ QList<Transaction> TransactionRepository::find(const TransactionFilter &filter) 
     if (filter.kind >= 0) {
         clauses.append(QStringLiteral("t.kind = :kind"));
     }
+    if (filter.transferFilter == 0) {
+        clauses.append(QStringLiteral("t.is_transfer = 0"));
+    } else if (filter.transferFilter == 1) {
+        clauses.append(QStringLiteral("t.is_transfer = 1"));
+    }
     if (filter.minAmount >= 0) {
         clauses.append(QStringLiteral("t.amount >= :minAmount"));
     }
@@ -296,7 +305,7 @@ QList<Transaction> TransactionRepository::find(const TransactionFilter &filter) 
     }
 
     QString sql = QStringLiteral(
-        "SELECT t.id, t.account_id, t.category_id, t.kind, t.amount, t.date, t.description, t.recurring_id "
+        "SELECT t.id, t.account_id, t.category_id, t.kind, t.amount, t.date, t.description, t.recurring_id, t.is_transfer "
         "FROM transactions t");
     if (!clauses.isEmpty()) {
         sql += QStringLiteral(" WHERE ") + clauses.join(QStringLiteral(" AND "));
@@ -394,7 +403,7 @@ qint64 TransactionRepository::totalExpenses(const QList<int> &categoryIds,
 
     QString sql = QStringLiteral(
         "SELECT COALESCE(SUM(amount), 0) FROM transactions "
-        "WHERE kind = 'expense' AND category_id IN (%1)")
+        "WHERE kind = 'expense' AND is_transfer = 0 AND category_id IN (%1)")
                       .arg(placeholders.join(QStringLiteral(", ")));
     if (from.isValid()) {
         sql += QStringLiteral(" AND date >= :fromDate");
@@ -436,7 +445,7 @@ QList<CategoryTotal> TransactionRepository::totalsByCategory(TransactionKind kin
         "SELECT c.id, c.name, COALESCE(c.color, '#64748B'), COALESCE(SUM(t.amount), 0) AS total "
         "FROM transactions t "
         "INNER JOIN categories c ON c.id = t.category_id "
-        "WHERE t.kind = :kind");
+        "WHERE t.kind = :kind AND t.is_transfer = 0");
     if (from.isValid()) {
         sql += QStringLiteral(" AND t.date >= :fromDate");
     }

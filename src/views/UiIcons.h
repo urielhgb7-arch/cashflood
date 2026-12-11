@@ -59,7 +59,8 @@ public:
         Search,
         Calendar,
         Simulator,
-        Document
+        Document,
+        Transfer
     };
 
     static QIcon icon(Kind kind, const QColor &color, int size = 20);

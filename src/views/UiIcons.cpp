@@ -358,6 +358,14 @@ QIcon UiIcons::icon(Kind kind, const QColor &color, int size)
         p.drawLine(QPointF(8.8, 15.8), QPointF(13.8, 15.8));
         break;
     }
+    case Kind::Transfer:
+        p.drawLine(QPointF(4.5, 8.5), QPointF(19.5, 8.5));
+        p.drawLine(QPointF(15.5, 5.0), QPointF(19.5, 8.5));
+        p.drawLine(QPointF(15.5, 12.0), QPointF(19.5, 8.5));
+        p.drawLine(QPointF(19.5, 15.5), QPointF(4.5, 15.5));
+        p.drawLine(QPointF(8.5, 12.0), QPointF(4.5, 15.5));
+        p.drawLine(QPointF(8.5, 19.0), QPointF(4.5, 15.5));
+        break;
     }
 
     return QIcon(pix);

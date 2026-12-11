@@ -19,6 +19,7 @@
 #include "services/StockService.h"
 #include "services/TagService.h"
 #include "services/TransactionService.h"
+#include "services/TransferService.h"
 
 #include <QFile>
 #include <QSignalSpy>
@@ -414,6 +415,61 @@ private slots:
             }
         }
         QVERIFY(hasCryptoMajors);
+    }
+
+    void testManualAndAutomaticAccountTransfers()
+    {
+        AppContext ctx;
+        QVERIFY(ctx.initialize(QStringLiteral(":memory:")));
+
+        QVERIFY(ctx.settings().setThemePreset(QStringLiteral("sapphire")));
+        QCOMPARE(ctx.settings().themePreset(), QStringLiteral("sapphire"));
+        QVERIFY(ctx.settings().setGrainLevel(2));
+        QCOMPARE(ctx.settings().grainLevel(), 2);
+
+        Account src;
+        src.name = QStringLiteral("Courant");
+        src.type = AccountType::Bank;
+        src.initialBalance = 200000;
+        QVERIFY(ctx.accounts().create(src));
+
+        Account dst;
+        dst.name = QStringLiteral("Épargne");
+        dst.type = AccountType::Savings;
+        dst.initialBalance = 50000;
+        QVERIFY(ctx.accounts().create(dst));
+
+        // Transfert manuel valide
+        QVERIFY(ctx.transfers().executeTransfer(
+            src.id, dst.id, 60000, QDate(2026, 12, 11), QStringLiteral("Épargne mensuelle")));
+        QCOMPARE(ctx.accounts().balanceOf(src.id), static_cast<qint64>(140000));
+        QCOMPARE(ctx.accounts().balanceOf(dst.id), static_cast<qint64>(110000));
+        QCOMPARE(ctx.accounts().totalBalance(), static_cast<qint64>(250000));
+
+        // Les virements ne gonflent pas les dépenses statistiques
+        const MonthlySummary summary = ctx.statistics().monthlySummary(QDate(2026, 12, 1));
+        QCOMPARE(summary.expenses, static_cast<qint64>(0));
+
+        // Garde solde négatif : refus si montant > disponible
+        QVERIFY(!ctx.transfers().executeTransfer(src.id, dst.id, 999999, QDate(2026, 12, 11), QStringLiteral("Trop")));
+        QCOMPARE(ctx.accounts().balanceOf(src.id), static_cast<qint64>(140000));
+
+        // Transfert automatique planifié avec génération due
+        RecurringTransfer autoTrf;
+        autoTrf.fromAccountId = src.id;
+        autoTrf.toAccountId = dst.id;
+        autoTrf.amount = 20000;
+        autoTrf.description = QStringLiteral("Virement auto hebdo");
+        autoTrf.frequency = RecurrenceFrequency::Weekly;
+        autoTrf.nextDue = QDate(2026, 12, 1);
+        autoTrf.endDate = QDate(2026, 12, 15);
+        autoTrf.active = true;
+        QVERIFY(ctx.transfers().createAutoTransfer(autoTrf));
+
+        const int ran = ctx.transfers().generateDue(QDate(2026, 12, 10));
+        QCOMPARE(ran, 2); // 1er déc et 8 déc
+        QCOMPARE(ctx.accounts().balanceOf(src.id), static_cast<qint64>(100000));
+        QCOMPARE(ctx.accounts().balanceOf(dst.id), static_cast<qint64>(150000));
     }
 };
 

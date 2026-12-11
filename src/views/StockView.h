@@ -32,6 +32,7 @@ class QLabel;
 class QLineEdit;
 class QListWidget;
 class QPushButton;
+class QScrollArea;
 class QShowEvent;
 class QTableView;
 class QTimer;
@@ -103,6 +104,10 @@ private:
     QLineEdit *m_catalogSearch = nullptr;
     QComboBox *m_marketFilterCombo = nullptr;
     QListWidget *m_catalogList = nullptr;
+    QStackedWidget *m_catalogStack = nullptr;
+    QScrollArea *m_catalogScroll = nullptr;
+    QWidget *m_catalogGroupsContainer = nullptr;
+    bool m_catalogGroupedMode = true;
 
     QLabel *m_symbolHeaderLabel = nullptr;
     QLabel *m_priceLabel = nullptr;
@@ -123,6 +128,7 @@ private:
     QPushButton *m_toggleTableBtn = nullptr;
     BrokerTickerWidget *m_ticker = nullptr;
     QuoteTableModel *m_quoteModel = nullptr;
+    QFrame *m_historyCard = nullptr;
     QTableView *m_table = nullptr;
     QtCharts::QChart *m_chart = nullptr;
     QtCharts::QChartView *m_chartView = nullptr;

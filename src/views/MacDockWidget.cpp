@@ -102,6 +102,17 @@ void MacDockWidget::setThemeMode(ThemeMode mode)
     update();
 }
 
+void MacDockWidget::setAccentColors(const QColor &accent, const QColor &accentInk)
+{
+    if (accent.isValid()) {
+        m_accent = accent;
+    }
+    if (accentInk.isValid()) {
+        m_accentInk = accentInk;
+    }
+    update();
+}
+
 int MacDockWidget::preferredWidth() const
 {
     int w = kDockPadX * 2;
@@ -233,8 +244,8 @@ void MacDockWidget::paintEvent(QPaintEvent *event)
     const QColor iconCardBg = dark ? QColor(29, 32, 24) : QColor(248, 248, 244);
     const QColor iconCardBorder = dark ? QColor(243, 245, 238, 26) : QColor(17, 19, 12, 24);
     const QColor iconFg = dark ? QColor(QStringLiteral("#F3F5EE")) : QColor(QStringLiteral("#11130C"));
-    const QColor activeBg = dark ? QColor(QStringLiteral("#E2FA3A")) : QColor(QStringLiteral("#D4F026"));
-    const QColor activeFg = QColor(QStringLiteral("#0C0F02"));
+    const QColor activeBg = m_accent;
+    const QColor activeFg = m_accentInk;
     const QColor dividerCol = dark ? QColor(243, 245, 238, 40) : QColor(17, 19, 12, 34);
 
     // Calcule la largeur totale dynamique pendant l'effet loupe
@@ -283,11 +294,12 @@ void MacDockWidget::paintEvent(QPaintEvent *event)
 
         const bool isActive = (it.pageIndex >= 0 && it.pageIndex == m_activePage);
         const bool isExport = (!isActive && it.utilityKey == QStringLiteral("export"));
+        const QColor exportTint = dark
+                                      ? QColor(activeBg.red(), activeBg.green(), activeBg.blue(), 42)
+                                      : QColor(activeBg.red(), activeBg.green(), activeBg.blue(), 48);
         const QColor cardFill = isActive
                                     ? activeBg
-                                    : (isExport
-                                           ? (dark ? QColor(34, 41, 16) : QColor(QStringLiteral("#F1F9C2")))
-                                           : iconCardBg);
+                                    : (isExport ? exportTint : iconCardBg);
         const QColor cardBorder = isActive
                                       ? activeBg.darker(115)
                                       : (isExport ? activeBg : iconCardBorder);

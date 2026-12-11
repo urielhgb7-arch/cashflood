@@ -49,11 +49,13 @@ Le projet **Ca$hfl00d** a été porté par le **Groupe 08** selon une organisati
   * Export PDF A4 vectoriel via `QPdfWriter` + `QPainter` (`ReportService::exportPeriodPdf`) filtrable par **plage de dates (`Début` / `Fin` ou semaine ISO)** et par **compte** (`DocumentExportDialog`, `ReportDialog`) ;
   * Import et export **CSV** (UTF-8, séparateur `;`) et **JSON** avec rapport de validation ligne par ligne (`ImportExportService`, `ImportExportDialog`).
 * **Étiquettes colorées (`TagManagerDialog`)** : création, suppression et association multiple d'étiquettes colorées aux transactions (`tags`, `transaction_tags`).
-* **Interface personnalisable & thèmes (`ThemeManager`, `MacDockWidget`)** :
-  * Palette **60/30/10 Volt Chartreuse** (`#D2FF28`) avec texture grainée mat et polices embarquées (`Outfit`, `DM Sans`, `IBM Plex Mono`) ;
+* **Interface personnalisable & thèmes (`ThemeManager`, `SettingsView`, `MacDockWidget`)** :
+  * Page **Paramètres** intégrée dans le Dock avec **3 thèmes visuels par mini-écrans** (`Volt Chartreuse`, `Saphir & Ivoire`, `Émeraude Studio`), intensité de texture grainée configurable et polices embarquées (`Outfit`, `DM Sans`, `IBM Plex Mono`) ;
   * Bascule **Thème Clair / Thème Sombre** (`Ctrl+T`) via le bouton lune flottant animé (`FloatingThemeButton`) ;
-  * Barre de navigation inférieure en **Dock style macOS** à effet loupe cosinus (`MacDockWidget`) ;
+  * Barre de navigation inférieure en **Dock style macOS** à effet loupe cosinus (`MacDockWidget`) incluant l'accès direct aux paramètres ;
+  * Cartes bordées unifiées et **regroupement automatique animé** (`AnimatedGroupCard`) sur les transactions (par Mois, Catégorie, Compte, Type) et sur le catalogue BRVM/Crypto, avec sélecteurs de montants `AmountStepperWidget` (`Min`/`Max`) ;
   * **Mode Discret (`Ctrl+H`)** masquant/floutant les montants et **Verrouillage PIN local** chiffré par SHA-256 salé (`PinLockDialog`).
+* **Transferts entre comptes & virements automatiques (`TransferService`, `TransferDialog`)** : virement atomique compte source -> compte destination avec aperçu des soldes résultants sous garde solde non-négatif, exclusion des statistiques de dépenses (`is_transfer`) et programmation périodique automatique (`recurring_transfers`).
 * **Transactions récurrentes et échéances (`RecurrenceService`, `RecurringView`)** : fréquences quotidienne, hebdomadaire, mensuelle et annuelle, rattrapage automatique (`generateDue()`) et radar du coût annuel des abonnements.
 * **Dettes, créances & imputation des prêts (`DebtService`, `DebtView`)** :
   * Suivi des dettes (`Payable`) et créances (`Receivable`), paiements partiels ou totaux liés à un compte, et optimiseur de remboursement ;
@@ -94,6 +96,7 @@ Les migrations s'exécutent automatiquement au démarrage via `DatabaseManager::
 * **`001_init.sql` (v1)** : `accounts`, `categories` (avec catégorie protégée `id = 1`), `transactions`, `budgets`, `budget_categories`.
 * **`002_extensions.sql` (v2)** : `tags`, `transaction_tags`, `recurring_transactions` (et colonne `recurring_id` sur `transactions`), `settings`.
 * **`003_debts.sql` (v3)** : `debts`.
+* **`004_transfers.sql` (v4)** : colonne `is_transfer` sur `transactions` et table `recurring_transfers` pour les virements automatiques.
 
 ### 3.3 Qualité, tests automatiques et CI
 

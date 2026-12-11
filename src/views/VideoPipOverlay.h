@@ -13,6 +13,7 @@
 #include <QPointer>
 
 class QLabel;
+class QProgressBar;
 class QPushButton;
 class QStackedWidget;
 class QVideoWidget;
@@ -41,6 +42,7 @@ public:
     void showNativeVideoSurface();
     void setTitle(const QString &title);
     void setPlayingState(bool playing);
+    void setProgress(qint64 posMs, qint64 durMs);
     void setDarkTheme(bool dark);
     void setBottomReservedHeight(int px);
     void setDetached(bool detached);
@@ -67,6 +69,8 @@ private:
     QPointer<QWidget> m_hostWindow;
     QFrame *m_headerBar = nullptr;
     QLabel *m_titleLabel = nullptr;
+    QLabel *m_timeLabel = nullptr;
+    QProgressBar *m_progressBar = nullptr;
     QPushButton *m_detachBtn = nullptr;
     QPushButton *m_cornerBtn = nullptr;
     QPushButton *m_sizeBtn = nullptr;

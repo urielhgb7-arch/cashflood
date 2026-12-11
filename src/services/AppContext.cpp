@@ -19,6 +19,7 @@
 #include "services/StockService.h"
 #include "services/TagService.h"
 #include "services/TransactionService.h"
+#include "services/TransferService.h"
 
 AppContext::AppContext(QObject *parent)
     : QObject(parent)
@@ -30,6 +31,7 @@ AppContext::AppContext(QObject *parent)
     , m_recurringRepo(m_database)
     , m_settingsRepo(m_database)
     , m_debtRepo(m_database)
+    , m_transferRepo(m_database)
     , m_accountService(new AccountService(m_accountRepo, m_transactionRepo))
     , m_categoryService(new CategoryService(m_categoryRepo))
     , m_budgetService(new BudgetService(m_budgetRepo, m_transactionRepo))
@@ -43,6 +45,7 @@ AppContext::AppContext(QObject *parent)
     , m_quoteProvider(new HttpQuoteProvider())
     , m_stockService(new StockService(m_quoteProvider.get(), m_settingsService.get()))
     , m_debtService(new DebtService(m_debtRepo, m_transactionService.get()))
+    , m_transferService(new TransferService(m_database, m_transferRepo, m_accountRepo, m_transactionRepo, *m_accountService, *m_transactionService))
 {
     // Lorsque des transactions changent, les soldes de comptes et l'état des budgets changent aussi
     connect(m_transactionService.get(), &TransactionService::transactionsChanged,
@@ -116,6 +119,7 @@ ReportService &AppContext::reports() { return *m_reportService; }
 SettingsService &AppContext::settings() { return *m_settingsService; }
 StockService &AppContext::stocks() { return *m_stockService; }
 DebtService &AppContext::debts() { return *m_debtService; }
+TransferService &AppContext::transfers() { return *m_transferService; }
 
 void AppContext::pushNotification(const QString &title, const QString &message, bool isWarning)
 {

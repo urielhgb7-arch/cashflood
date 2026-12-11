@@ -10,6 +10,7 @@
 #include "services/AppContext.h"
 #include "services/CategoryService.h"
 #include "services/TagService.h"
+#include "views/AmountStepperWidget.h"
 #include "views/RichDateEdit.h"
 
 #include <QCheckBox>
@@ -17,7 +18,6 @@
 #include <QHBoxLayout>
 #include <QLineEdit>
 #include <QPushButton>
-#include <QSpinBox>
 #include <QVBoxLayout>
 #include <QVariant>
 
@@ -41,6 +41,7 @@ FilterBar::FilterBar(AppContext &context, QWidget *parent)
     m_kindCombo->addItem(QStringLiteral("Tous types"), -1);
     m_kindCombo->addItem(QStringLiteral("Revenus"), static_cast<int>(TransactionKind::Income));
     m_kindCombo->addItem(QStringLiteral("Dépenses"), static_cast<int>(TransactionKind::Expense));
+    m_kindCombo->addItem(QStringLiteral("Virements"), 2);
 
     m_advancedToggleBtn = new QPushButton(QStringLiteral("Filtres ▾"), this);
     m_advancedToggleBtn->setCheckable(true);
@@ -72,23 +73,28 @@ FilterBar::FilterBar(AppContext &context, QWidget *parent)
     m_toEdit = new RichDateEdit(QDate::currentDate(), m_advancedPane);
     m_toEdit->setEnabled(false);
 
-    m_minAmountSpin = new QSpinBox(m_advancedPane);
-    m_minAmountSpin->setRange(-1, 1000000000);
-    m_minAmountSpin->setSpecialValueText(QStringLiteral("Min"));
-    m_minAmountSpin->setValue(-1);
+    m_minAmountStepper = new AmountStepperWidget(QStringLiteral("Min"), 10000, true, m_advancedPane);
+    m_maxAmountStepper = new AmountStepperWidget(QStringLiteral("Max"), 25000, true, m_advancedPane);
 
-    m_maxAmountSpin = new QSpinBox(m_advancedPane);
-    m_maxAmountSpin->setRange(-1, 1000000000);
-    m_maxAmountSpin->setSpecialValueText(QStringLiteral("Max"));
-    m_maxAmountSpin->setValue(-1);
+    auto *quick20_100Btn = new QPushButton(QStringLiteral("20k - 100k"), m_advancedPane);
+    quick20_100Btn->setProperty("segment", true);
+    quick20_100Btn->setCursor(Qt::PointingHandCursor);
+    quick20_100Btn->setToolTip(QStringLiteral("Filtrer les opérations entre 20 000 et 100 000"));
+
+    auto *quick50kBtn = new QPushButton(QStringLiteral("> 50k"), m_advancedPane);
+    quick50kBtn->setProperty("segment", true);
+    quick50kBtn->setCursor(Qt::PointingHandCursor);
+    quick50kBtn->setToolTip(QStringLiteral("Filtrer les opérations d'au moins 50 000"));
 
     advRow->addWidget(m_categoryCombo);
     advRow->addWidget(m_tagCombo);
     advRow->addWidget(m_dateCheck);
     advRow->addWidget(m_fromEdit);
     advRow->addWidget(m_toEdit);
-    advRow->addWidget(m_minAmountSpin);
-    advRow->addWidget(m_maxAmountSpin);
+    advRow->addWidget(m_minAmountStepper);
+    advRow->addWidget(m_maxAmountStepper);
+    advRow->addWidget(quick20_100Btn);
+    advRow->addWidget(quick50kBtn);
     m_advancedPane->setVisible(false);
 
     root->addLayout(primaryRow);
@@ -120,8 +126,18 @@ FilterBar::FilterBar(AppContext &context, QWidget *parent)
         m_toEdit->setDate(sun);
         emitFilter();
     });
-    connect(m_minAmountSpin, qOverload<int>(&QSpinBox::valueChanged), this, &FilterBar::emitFilter);
-    connect(m_maxAmountSpin, qOverload<int>(&QSpinBox::valueChanged), this, &FilterBar::emitFilter);
+    connect(m_minAmountStepper, &AmountStepperWidget::valueChanged, this, &FilterBar::emitFilter);
+    connect(m_maxAmountStepper, &AmountStepperWidget::valueChanged, this, &FilterBar::emitFilter);
+    connect(quick20_100Btn, &QPushButton::clicked, this, [this]() {
+        m_minAmountStepper->setValue(20000);
+        m_maxAmountStepper->setValue(100000);
+        emitFilter();
+    });
+    connect(quick50kBtn, &QPushButton::clicked, this, [this]() {
+        m_minAmountStepper->setValue(50000);
+        m_maxAmountStepper->setValue(-1);
+        emitFilter();
+    });
     connect(resetBtn, &QPushButton::clicked, this, &FilterBar::resetFilters);
 
     connect(&m_context.accounts(), &AccountService::accountsChanged, this, &FilterBar::reloadOptions);
@@ -138,14 +154,21 @@ TransactionFilter FilterBar::currentFilter() const
     f.text = m_textEdit->text().trimmed();
     f.accountId = m_accountCombo->currentData().toInt();
     f.categoryId = m_categoryCombo->currentData().toInt();
-    f.kind = m_kindCombo->currentData().toInt();
+    const int kindSel = m_kindCombo->currentData().toInt();
+    if (kindSel == 2) {
+        f.kind = -1;
+        f.transferFilter = 1;
+    } else {
+        f.kind = kindSel;
+        f.transferFilter = -1;
+    }
     f.tagId = m_tagCombo->currentData().toInt();
     if (m_dateCheck->isChecked()) {
         f.from = m_fromEdit->date();
         f.to = m_toEdit->date();
     }
-    f.minAmount = m_minAmountSpin->value();
-    f.maxAmount = m_maxAmountSpin->value();
+    f.minAmount = m_minAmountStepper->value();
+    f.maxAmount = m_maxAmountStepper->value();
     return f;
 }
 
@@ -194,8 +217,8 @@ void FilterBar::resetFilters()
     m_kindCombo->setCurrentIndex(0);
     m_tagCombo->setCurrentIndex(0);
     m_dateCheck->setChecked(false);
-    m_minAmountSpin->setValue(-1);
-    m_maxAmountSpin->setValue(-1);
+    m_minAmountStepper->setValue(-1);
+    m_maxAmountStepper->setValue(-1);
     emitFilter();
 }
 

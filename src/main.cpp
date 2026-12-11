@@ -7,6 +7,7 @@
 #include "services/AppContext.h"
 #include "services/RecurrenceService.h"
 #include "services/SettingsService.h"
+#include "services/TransferService.h"
 #include "utils/AppInfo.h"
 #include "views/MainWindow.h"
 #include "views/PinLockDialog.h"
@@ -48,7 +49,10 @@ int main(int argc, char *argv[])
         }
     }
 
-    context.recurrences().generateDue(QDate::currentDate());
+    if (context.settings().autoGenerateOnStartup()) {
+        context.recurrences().generateDue(QDate::currentDate());
+        context.transfers().generateDue(QDate::currentDate());
+    }
 
     MainWindow window(context);
     window.show();

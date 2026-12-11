@@ -107,13 +107,16 @@ QVariant TransactionTableModel::data(const QModelIndex &index, int role) const
     }
 
     if (role == Qt::ForegroundRole && index.column() == AmountColumn) {
+        if (tx.isTransfer) {
+            return QBrush(QColor(QStringLiteral("#2563EB")));
+        }
         return (tx.kind == TransactionKind::Income)
                    ? QBrush(QColor(QStringLiteral("#15803D")))
                    : QBrush(QColor(QStringLiteral("#DC2626")));
     }
 
     if (role == Qt::DecorationRole && index.column() == CategoryColumn) {
-        return colorSwatch(m_categoryColors.value(tx.categoryId));
+        return colorSwatch(tx.isTransfer ? QStringLiteral("#2563EB") : m_categoryColors.value(tx.categoryId));
     }
 
     if (role == Qt::ToolTipRole) {
@@ -134,7 +137,9 @@ QVariant TransactionTableModel::data(const QModelIndex &index, int role) const
     case DescriptionColumn:
         return tx.description;
     case CategoryColumn:
-        return m_categoryNames.value(tx.categoryId, QStringLiteral("Non catégorisé"));
+        return tx.isTransfer
+                   ? QStringLiteral("Virement")
+                   : m_categoryNames.value(tx.categoryId, QStringLiteral("Non catégorisé"));
     case AccountColumn:
         return m_accountNames.value(tx.accountId);
     case TagsColumn: {

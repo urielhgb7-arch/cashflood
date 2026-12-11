@@ -70,6 +70,7 @@ QMap<QDate, qint64> StatisticsService::dailyExpenses(const QDate &from, const QD
 
     TransactionFilter filter;
     filter.kind = static_cast<int>(TransactionKind::Expense);
+    filter.transferFilter = 0;
     filter.from = from;
     filter.to = to;
 
@@ -90,6 +91,7 @@ QMap<QDate, DailyCashFlow> StatisticsService::dailyCashFlow(const QDate &from, c
     }
 
     TransactionFilter filter;
+    filter.transferFilter = 0;
     filter.from = from;
     filter.to = to;
 

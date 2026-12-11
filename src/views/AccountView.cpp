@@ -12,6 +12,7 @@
 #include "services/SettingsService.h"
 #include "utils/AppInfo.h"
 #include "views/AccountDialog.h"
+#include "views/TransferDialog.h"
 #include "views/UiIcons.h"
 
 #include <QFont>
@@ -194,12 +195,24 @@ AccountView::AccountView(AppContext &context, QWidget *parent)
     titleCol->addWidget(title);
     titleCol->addWidget(subtitle);
 
+    auto *transferBtn = new QPushButton(QStringLiteral("  Transférer"), this);
+    transferBtn->setIcon(UiIcons::icon(UiIcons::Kind::Transfer, QColor(QStringLiteral("#2563EB")), 16));
+    transferBtn->setCursor(Qt::PointingHandCursor);
+    transferBtn->setToolTip(QStringLiteral("Effectuer un virement immédiat ou automatique entre deux comptes"));
+    connect(transferBtn, &QPushButton::clicked, this, [this]() {
+        const QModelIndex idx = m_listView->currentIndex();
+        const int srcId = idx.isValid() ? m_model->accountAt(idx.row()).id : 0;
+        TransferDialog dlg(m_context, this, srcId);
+        dlg.exec();
+    });
+
     auto *addBtn = new QPushButton(QStringLiteral("  Nouveau compte"), this);
     addBtn->setProperty("primary", true);
     addBtn->setIcon(UiIcons::icon(UiIcons::Kind::Plus, QColor(Qt::white), 16));
     addBtn->setCursor(Qt::PointingHandCursor);
 
     headerRow->addLayout(titleCol, 1);
+    headerRow->addWidget(transferBtn);
     headerRow->addWidget(addBtn);
 
     // --- Carte récapitulative du patrimoine consolidé ---

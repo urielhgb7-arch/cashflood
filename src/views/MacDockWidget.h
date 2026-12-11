@@ -57,6 +57,8 @@ public:
     void setActivePage(int pageIndex);
     void setBadgeCount(int pageIndex, int count);
     void setThemeMode(ThemeMode mode);
+    /** @brief Met à jour la couleur d'accent du Dock selon le thème visuel choisi. */
+    void setAccentColors(const QColor &accent, const QColor &accentInk);
 
     QSize sizeHint() const override;
 
@@ -81,6 +83,8 @@ private:
     int m_hoveredIndex = -1;
     bool m_mouseInside = false;
     ThemeMode m_theme = ThemeMode::Light;
+    QColor m_accent = QColor(QStringLiteral("#D4F026"));
+    QColor m_accentInk = QColor(QStringLiteral("#0E1102"));
     QTimer *m_animTimer = nullptr;
 };
 
