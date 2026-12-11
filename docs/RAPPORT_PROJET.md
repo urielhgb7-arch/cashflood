@@ -58,10 +58,10 @@ Le projet **Ca$hfl00d** a été conçu et développé par les quatre membres du 
 * **Dettes, créances & imputation des prêts (`DebtService`, `DebtView`)** :
   * Suivi des dettes (`Payable`) et créances (`Receivable`), paiements partiels ou totaux liés à un compte, et optimiseur de remboursement ;
   * À la création d'un prêt (`DebtEditDialog`), choix explicite via `DebtInitialImpact` (`CreditAccount` pour créditer le compte cible en revenu, `ExpenseAccount` pour débiter un compte en dépense sous garde `canAfford`, ou `None` pour suivi seul).
-* **Suivi boursier, BRVM & Pôle Crypto (`StockService`, `StockView`, `BrokerTickerWidget`)** :
+* **Suivi boursier, BRVM & Pôle Crypto (`StockService`, `StockView`, `BrokerTickerWidget`, `ChartSkeletonWidget`)** :
   * Cotations réelles via Yahoo Finance et RichBourse (BRVM, actions US/Europe, Crypto) avec repli automatique hors ligne (`FileQuoteProvider`) et protection anti-chevauchement (`m_inFlight`) ;
   * Ruban boursier défilant en continu 60 fps type broker (`BrokerTickerWidget`) avec pause au survol, molette et sélection au clic, plus tableaux fluides (`ScrollPerPixel`) préservant la position de défilement et colonne `Variation %` ;
-  * Affichage Courbe/Aire ou Chandeliers japonais (`QCandlestickSeries`) sur 8 horizons (`1h` à `Max`) avec graduations temporelles complètes sans troncature, mise à jour progressive en place sans scintillement, polling rapide toutes les **2 secondes**, convertisseur multi-devises (`XOF`, `EUR`, `USD`, `GBP`) et alertes de seuil.
+  * Affichage instantané des bougies (`QCandlestickSeries`) et courbe rapide (`140 ms`) sur 8 horizons (`1h` à `Max`) avec graduations temporelles complètes sans troncature, chargement par **reconstruction squelette animée (`ChartSkeletonWidget`)**, polling rapide toutes les **2 secondes**, convertisseur multi-devises (`XOF`, `EUR`, `USD`, `GBP`) et alertes de seuil.
 * **Simulateur Trading, Paiement & Crédit (`SimulatorWindow`)** : portefeuille virtuel isolé (`1 000 000 XOF`) permettant d'acheter/vendre aux cours réels et de calculer un échéancier de crédit ou placement sans modifier la base SQLite réelle.
 * **Lecteur Audio / Vidéo WMF & Radio Web (`MediaPlayerWidget`, `WmfMediaBackend`, `VideoPipOverlay`)** : lecture multi-fichiers avec glisser-déposer, décodage natif Windows Media Foundation (32 bits et 64 bits), contrôles `-10 s / +10 s`, vitesse `0.5x..2x`, mode fenêtre vidéo détachable sur tout l'écran (PiP) et flux radio configurables.
 

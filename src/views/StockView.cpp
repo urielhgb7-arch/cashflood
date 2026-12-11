@@ -11,6 +11,7 @@
 #include "services/SettingsService.h"
 #include "services/StockService.h"
 #include "views/BrokerTickerWidget.h"
+#include "views/ChartSkeletonWidget.h"
 
 #include <QtCharts/QAreaSeries>
 #include <QtCharts/QCandlestickSeries>
@@ -47,6 +48,7 @@
 #include <QPushButton>
 #include <QScrollBar>
 #include <QShowEvent>
+#include <QStackedWidget>
 #include <QStyle>
 #include <QTableView>
 #include <QTime>
@@ -500,19 +502,26 @@ StockView::StockView(AppContext &context, QWidget *parent)
     m_chart->legend()->hide();
     m_chart->setBackgroundVisible(false);
     m_chart->setMargins(QMargins(6, 8, 22, 6));
-    m_chart->setAnimationOptions(QtCharts::QChart::SeriesAnimations);
-    m_chart->setAnimationDuration(360);
+    m_chart->setAnimationDuration(140);
     m_chart->setAnimationEasingCurve(QEasingCurve::OutCubic);
     m_chartView = new QtCharts::QChartView(m_chart, chartCard);
     m_chartView->setRenderHint(QPainter::Antialiasing, true);
     m_chartView->setStyleSheet(QStringLiteral("background: transparent; border: none;"));
+
+    m_skeletonWidget = new ChartSkeletonWidget(chartCard);
+    m_skeletonWidget->setDarkMode(m_context.settings().themeMode() == ThemeMode::Dark);
+
+    m_chartStack = new QStackedWidget(chartCard);
+    m_chartStack->addWidget(m_chartView);
+    m_chartStack->addWidget(m_skeletonWidget);
+    m_chartStack->setCurrentIndex(1);
 
     m_statusLabel = new QLabel(QStringLiteral("Survolez les bougies pour inspecter une séance."), chartCard);
     m_statusLabel->setProperty("muted", true);
 
     chartCardLay->addLayout(topBar);
     chartCardLay->addLayout(tfBar);
-    chartCardLay->addWidget(m_chartView, 1);
+    chartCardLay->addWidget(m_chartStack, 1);
     chartCardLay->addWidget(m_statusLabel);
 
     // Panneau Convertisseur Crypto / Devises instantane (visible sur actifs Crypto ou sur demande)
@@ -653,9 +662,7 @@ StockView::StockView(AppContext &context, QWidget *parent)
         if (sym.isEmpty()) {
             return;
         }
-        if (!m_context.stocks().quotes(sym, m_timeframe).isEmpty()) {
-            displaySymbolQuotes(sym);
-        }
+        displaySymbolQuotes(sym);
         m_statusLabel->setText(QStringLiteral("Actualisation en direct de %1...").arg(sym));
         m_context.stocks().refresh(sym, m_timeframe);
         preloadWatchedQuotes();
@@ -694,6 +701,9 @@ StockView::StockView(AppContext &context, QWidget *parent)
         }
     });
     connect(&m_context.settings(), &SettingsService::themeModeChanged, this, [this]() {
+        if (m_skeletonWidget != nullptr) {
+            m_skeletonWidget->setDarkMode(m_context.settings().themeMode() == ThemeMode::Dark);
+        }
         const QString sym = currentSymbol();
         if (!sym.isEmpty()) {
             displaySymbolQuotes(sym);
@@ -954,6 +964,13 @@ void StockView::displaySymbolQuotes(const QString &symbol)
                            && m_chartDark == dark);
 
     if (list.isEmpty()) {
+        if (m_skeletonWidget != nullptr) {
+            m_skeletonWidget->setDarkMode(dark);
+            m_skeletonWidget->setLoadingSymbol(symbol);
+        }
+        if (m_chartStack != nullptr) {
+            m_chartStack->setCurrentIndex(1);
+        }
         m_chart->removeAllSeries();
         for (QtCharts::QAbstractAxis *axis : m_chart->axes()) {
             m_chart->removeAxis(axis);
@@ -968,9 +985,14 @@ void StockView::displaySymbolQuotes(const QString &symbol)
         return;
     }
 
+    if (m_chartStack != nullptr) {
+        m_chartStack->setCurrentIndex(0);
+    }
     if (m_chartStyle == StockChartStyle::Candlestick) {
+        m_chart->setAnimationOptions(QtCharts::QChart::NoAnimation);
         renderCandlestickChart(list, dark, canPatch);
     } else {
+        m_chart->setAnimationOptions(QtCharts::QChart::SeriesAnimations);
         renderLineChart(list, dark, canPatch);
     }
     m_chartSymbol = symbol;

@@ -9,6 +9,7 @@
 
 #include "models/StockQuote.h"
 #include "views/BrokerTickerWidget.h"
+#include "views/ChartSkeletonWidget.h"
 
 #include <QtCharts/QBarCategoryAxis>
 #include <QtCharts/QCandlestickSeries>
@@ -19,6 +20,7 @@
 #include <QtCharts/QValueAxis>
 #include <QHideEvent>
 #include <QMap>
+#include <QStackedWidget>
 #include <QWidget>
 
 class AppContext;
@@ -124,6 +126,8 @@ private:
     QTableView *m_table = nullptr;
     QtCharts::QChart *m_chart = nullptr;
     QtCharts::QChartView *m_chartView = nullptr;
+    ChartSkeletonWidget *m_skeletonWidget = nullptr;
+    QStackedWidget *m_chartStack = nullptr;
     QTimer *m_liveTimer = nullptr;
     int m_liveTickCount = 0;
     int m_tickerCursor = 0;
