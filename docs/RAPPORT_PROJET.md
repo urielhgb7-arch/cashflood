@@ -472,7 +472,11 @@ sequenceDiagram
 
 * **Système :** Windows 10/11 (32 bits ou 64 bits) ou Linux (Ubuntu 22.04+).
 * **Dépendances de compilation :** Qt `5.12.12` (`Core`, `Gui`, `Widgets`, `Sql`, `Test`, `Charts`, `Network`, `PrintSupport`, `Multimedia`, `MultimediaWidgets`), compilateur C++14 (MinGW 7.3.0 / MSVC 2017+ / GCC 7+), CMake `>= 3.12`.
-* **Compilation rapide (Windows 64 bits PowerShell) :**
+* **Ouverture directe dans Qt Creator :**
+  1. Lancer **Qt Creator** et ouvrir `CMakeLists.txt` à la racine du dossier projet (`cashflood/`).
+  2. Sélectionner le kit `Desktop Qt 5.12.12 MinGW 64-bit` (ou `32-bit`), choisir un répertoire de compilation vide, puis cliquer sur **Configurer le projet**.
+  3. Cliquer sur le bouton **Exécuter** (ou `Ctrl+R`) pour compiler et lancer `Cashflood`.
+* **Compilation rapide en ligne de commande (Windows 64 bits PowerShell) :**
 ```powershell
 $env:PATH = "D:\Qt\5.12.12\mingw73_64\bin;D:\Qt\Tools\mingw730_64\bin;D:\Qt\Tools\CMake_64\bin;" + $env:PATH
 cmake -S . -B build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release
@@ -494,25 +498,29 @@ Au premier lancement, Ca$hfl00d crée automatiquement sa base SQLite locale dans
 
 ### 4.3 Navigation et interface principale
 
-* **Dock inférieur style macOS :** permet d'ouvrir les 9 écrans principaux (`Accueil`, `Opérations`, `Comptes`, `Catégories`, `Budgets`, `Échéances`, `Dettes`, `Analyses`, `Bourse / Crypto`) et les 4 utilitaires à droite (`Exports PDF / CSV`, `Simulateur`, `Lecteur Média`, `Palette Ctrl+K`).
+* **Dock inférieur style macOS :** permet d'ouvrir les 10 écrans principaux (`Accueil`, `Opérations`, `Comptes`, `Catégories`, `Budgets`, `Échéances`, `Dettes`, `Analyses`, `Bourse / Crypto`, `Paramètres`) et les 4 utilitaires à droite (`Exports PDF / CSV`, `Simulateur`, `Lecteur Média`, `Palette Ctrl+K`).
 * **Barre supérieure :**
   * **Recherche rapide (`Ctrl+K`)** : filtre les écrans, actifs boursiers et actions rapides, ou saisit une opération express (ex. `-4500 transport` puis `Entrée`).
   * **Solde consolidé & Mode Discret (`Ctrl+H`)** : masque ou affiche les montants sensibles.
+  * **`Transférer`** : ouvre le dialogue de virement immédiat ou automatique entre deux comptes.
   * **`+ Ajouter`** : ouvre la fenêtre de saisie rapide d'une transaction.
   * **Bouton Lune / Soleil (`Ctrl+T`)** : bascule entre thème clair et thème sombre.
 
 ### 4.4 Utilisation des modules clés
 
-1. **Ajouter / modifier / filtrer une transaction (`Opérations`) :**
+1. **Ajouter / modifier / filtrer / regrouper une transaction (`Opérations`) :**
    * Cliquer sur **`+ Ajouter`**, choisir `Dépense` ou `Revenu`, saisir le montant, le compte, la catégorie, les étiquettes et la date (via le calendrier `RichDateEdit` gérant année, mois, semaine ISO `S01..S53` et jour).
    * Une dépense supérieure au solde du compte sélectionné est bloquée pour éviter tout solde négatif incohérent.
-   * La barre `FilterBar` permet de filtrer par texte, compte, type, ou d'ouvrir les filtres avancés (catégorie, étiquette, période, montants).
-2. **Gérer comptes, catégories et règles automatiques (`Comptes`, `Catégories`) :**
+   * La barre `FilterBar` permet de filtrer par texte, compte, type (y compris `Virements`), ou d'ouvrir les filtres avancés (catégorie, étiquette, période, bornes `Min` / `Max` à boutons `-` / `+`).
+   * Utiliser la barre **`Organiser par :`** (`Mois`, `Catégorie`, `Compte`, `Type`, `Liste simple`) pour regrouper visuellement les opérations par blocs colorés dépliables.
+2. **Gérer comptes, transferts, catégories et règles automatiques (`Comptes`, `Catégories`) :**
    * Créer des comptes (Mobile Money, Épargne, Portefeuille, Banque) et ajuster leur ordre d'affichage avec la souris ou `Monter` / `Descendre`.
+   * Cliquer sur **`Transférer`** pour déplacer des fonds d'un compte source vers un compte cible avec aperçu des soldes résultants, ou programmer un **virement automatique** périodique.
    * Dans `Catégories`, glisser un mot-clé depuis la liste de gauche vers une catégorie pour automatiser le classement des futures opérations contenant ce mot-clé.
-3. **Suivre budgets, échéances et prêts (`Budgets`, `Échéances`, `Dettes`) :**
+3. **Suivre budgets, échéances, prêts et paramètres visuels (`Budgets`, `Échéances`, `Dettes`, `Paramètres`) :**
    * Fixer un plafond mensuel sur une ou plusieurs catégories ; une alerte s'affiche à partir de `85 %` et en cas de dépassement.
    * Dans `Dettes`, lors de la création d'un prêt, choisir si le montant doit **créditer un compte**, **débiter un compte en dépense** ou rester en **suivi seul**.
+   * Dans **`Paramètres`** (icône engrenage du Dock), choisir un des 3 thèmes visuels (`Volt Chartreuse`, `Saphir & Ivoire`, `Émeraude Studio`) via les mini-écrans d'aperçu, régler le grain de fond, la devise et gérer la `Zone de danger`.
 4. **Exporter un rapport PDF, CSV ou JSON :**
    * Cliquer sur **Exports PDF / CSV** dans le Dock, sélectionner la date de **Début** (ou une semaine `Sxx`), la date de **Fin** et le **Compte** cible, puis cliquer sur **`Générer PDF...`**, **`Exporter CSV...`** ou **`Exporter JSON...`**.
 5. **Bourse, Simulateur et Lecteur Média :**
