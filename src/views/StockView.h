@@ -8,7 +8,9 @@
 #define CASHFLOOD_VIEWS_STOCKVIEW_H
 
 #include "models/StockQuote.h"
+#include "views/BrokerTickerWidget.h"
 
+#include <QHideEvent>
 #include <QMap>
 #include <QWidget>
 
@@ -50,6 +52,8 @@ signals:
 
 protected:
     void showEvent(QShowEvent *event) override;
+    /** @brief Met en pause le ruban défilant lorsque la vue bourse est masquée. */
+    void hideEvent(QHideEvent *event) override;
 
 private slots:
     void onAddSymbol();
@@ -64,6 +68,12 @@ private:
     void followAndSelectSymbol(const QString &symbol);
     void reloadSymbolsList();
     void populateMarketCatalog();
+    /** @brief Précharge les cotations de tous les actifs affichés dans le ruban broker. */
+    void preloadWatchedQuotes();
+    /** @brief Met à jour les prix et variations du bandeau boursier continu. */
+    void refreshTickerItems();
+    /** @brief Renvoie la liste unifiée des symboles affichés dans le ruban défilant. */
+    QStringList tickerSymbols() const;
     void displaySymbolQuotes(const QString &symbol);
     void updateQuoteHeader(const QString &symbol, const QList<StockQuote> &list);
     void updateCryptoConverter(double currentUnitPrice);
@@ -100,12 +110,15 @@ private:
     QButtonGroup *m_timeframeGroup = nullptr;
     QPushButton *m_liveBtn = nullptr;
     QPushButton *m_toggleTableBtn = nullptr;
+    BrokerTickerWidget *m_ticker = nullptr;
     QuoteTableModel *m_quoteModel = nullptr;
     QTableView *m_table = nullptr;
     QtCharts::QChart *m_chart = nullptr;
     QtCharts::QChartView *m_chartView = nullptr;
     QTimer *m_liveTimer = nullptr;
     int m_liveTickCount = 0;
+    int m_tickerCursor = 0;
+    QString m_lastRenderedSymbol;
 };
 
 #endif // CASHFLOOD_VIEWS_STOCKVIEW_H

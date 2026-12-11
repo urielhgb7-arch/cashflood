@@ -22,7 +22,15 @@ class QuoteTableModel : public QAbstractTableModel
 public:
     explicit QuoteTableModel(QObject *parent = nullptr);
 
-    void setQuotes(const QList<StockQuote> &quotes);
+    /**
+     * @brief Remplace la liste des cotations affichées dans le tableau boursier.
+     * @param quotes Cotations chronologiques à afficher.
+     * @param newestFirst Affiche les séances les plus récentes en haut si true.
+     * @param currency Devise affichée dans l'en-tête et pour les décimales.
+     */
+    void setQuotes(const QList<StockQuote> &quotes,
+                   bool newestFirst = false,
+                   const QString &currency = QString());
     StockQuote quoteAt(int row) const;
 
     int rowCount(const QModelIndex &parent = QModelIndex()) const override;
@@ -32,6 +40,7 @@ public:
 
 private:
     QList<StockQuote> m_quotes;
+    QString m_currency;
 };
 
 #endif // CASHFLOOD_QTMODELS_QUOTETABLEMODEL_H

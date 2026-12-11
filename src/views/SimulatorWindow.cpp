@@ -214,6 +214,8 @@ SimulatorWindow::SimulatorWindow(AppContext &context, QWidget *parent)
     m_positionsTable->setAlternatingRowColors(true);
     m_positionsTable->setMouseTracking(true);
     m_positionsTable->viewport()->setMouseTracking(true);
+    m_positionsTable->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+    m_positionsTable->setHorizontalScrollMode(QAbstractItemView::ScrollPerPixel);
     m_positionsTable->verticalHeader()->setVisible(false);
     m_positionsTable->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
 
@@ -233,6 +235,8 @@ SimulatorWindow::SimulatorWindow(AppContext &context, QWidget *parent)
     m_historyTable->setAlternatingRowColors(true);
     m_historyTable->setMouseTracking(true);
     m_historyTable->viewport()->setMouseTracking(true);
+    m_historyTable->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+    m_historyTable->setHorizontalScrollMode(QAbstractItemView::ScrollPerPixel);
     m_historyTable->verticalHeader()->setVisible(false);
     m_historyTable->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
 

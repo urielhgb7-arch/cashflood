@@ -10,6 +10,7 @@
 #include "services/AppContext.h"
 #include "services/SettingsService.h"
 #include "services/StockService.h"
+#include "views/BrokerTickerWidget.h"
 
 #include <QtCharts/QAreaSeries>
 #include <QtCharts/QBarCategoryAxis>
@@ -33,6 +34,7 @@
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QHeaderView>
+#include <QHideEvent>
 #include <QLabel>
 #include <QLinearGradient>
 #include <QLineEdit>
@@ -42,6 +44,7 @@
 #include <QPainter>
 #include <QPen>
 #include <QPushButton>
+#include <QScrollBar>
 #include <QShowEvent>
 #include <QStyle>
 #include <QTableView>
@@ -326,6 +329,8 @@ StockView::StockView(AppContext &context, QWidget *parent)
         [this](const QString &sym) { followAndSelectSymbol(sym); }, watchCard);
     m_symbolsList->setStyleSheet(QStringLiteral("border: none; background: transparent;"));
     m_symbolsList->setCursor(Qt::PointingHandCursor);
+    m_symbolsList->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+    m_symbolsList->verticalScrollBar()->setSingleStep(14);
     m_symbolsList->setMaximumHeight(165);
 
     watchLay->addLayout(watchHeader);
@@ -359,6 +364,8 @@ StockView::StockView(AppContext &context, QWidget *parent)
     m_catalogList->setStyleSheet(QStringLiteral("border: none; background: transparent;"));
     m_catalogList->setMouseTracking(true);
     m_catalogList->viewport()->setMouseTracking(true);
+    m_catalogList->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+    m_catalogList->verticalScrollBar()->setSingleStep(14);
     m_catalogList->setCursor(Qt::OpenHandCursor);
 
     catLay->addWidget(catLabel);
@@ -531,11 +538,16 @@ StockView::StockView(AppContext &context, QWidget *parent)
     m_table->setShowGrid(false);
     m_table->setMouseTracking(true);
     m_table->viewport()->setMouseTracking(true);
+    m_table->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+    m_table->setHorizontalScrollMode(QAbstractItemView::ScrollPerPixel);
+    m_table->verticalScrollBar()->setSingleStep(14);
+    m_table->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_table->setCursor(Qt::PointingHandCursor);
     m_table->verticalHeader()->setVisible(false);
     m_table->verticalHeader()->setDefaultSectionSize(32);
     m_table->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
-    m_table->setMaximumHeight(185);
+    m_table->setMinimumHeight(140);
+    m_table->setMaximumHeight(210);
     m_table->setVisible(false);
 
     rightPane->addWidget(chartCard, 1);
@@ -545,8 +557,11 @@ StockView::StockView(AppContext &context, QWidget *parent)
     body->addLayout(leftColumn);
     body->addLayout(rightPane, 1);
 
+    m_ticker = new BrokerTickerWidget(this);
+
     layout->addLayout(headerRow);
     layout->addLayout(marketTabRow);
+    layout->addWidget(m_ticker);
     layout->addLayout(body, 1);
 
     connect(addBtn, &QPushButton::clicked, this, &StockView::onAddSymbol);
@@ -605,11 +620,13 @@ StockView::StockView(AppContext &context, QWidget *parent)
 
     connect(m_currencyCombo, &QComboBox::currentTextChanged, this, [this](const QString &cur) {
         m_context.stocks().setDisplayCurrency(cur);
+        refreshTickerItems();
         const QString sym = currentSymbol();
         if (!sym.isEmpty()) {
             displaySymbolQuotes(sym);
         }
     });
+    connect(m_ticker, &BrokerTickerWidget::symbolClicked, this, &StockView::focusSymbol);
 
     connect(m_toggleTableBtn, &QPushButton::toggled, this, [this](bool visible) {
         m_table->setVisible(visible);
@@ -636,6 +653,8 @@ StockView::StockView(AppContext &context, QWidget *parent)
         }
         m_statusLabel->setText(QStringLiteral("Actualisation en direct de %1...").arg(sym));
         m_context.stocks().refresh(sym, m_timeframe);
+        preloadWatchedQuotes();
+        refreshTickerItems();
     });
 
     connect(m_symbolsList, &QListWidget::currentTextChanged, this, [this](const QString &sym) {
@@ -649,6 +668,9 @@ StockView::StockView(AppContext &context, QWidget *parent)
     m_liveTimer->setInterval(8000);
     connect(m_liveTimer, &QTimer::timeout, this, &StockView::onLiveTick);
     connect(m_liveBtn, &QPushButton::toggled, this, [this](bool enabled) {
+        if (m_ticker != nullptr) {
+            m_ticker->setRunning(enabled && isVisible());
+        }
         if (enabled) {
             m_liveTimer->start();
             onLiveTick();
@@ -660,6 +682,7 @@ StockView::StockView(AppContext &context, QWidget *parent)
     connect(&m_context.stocks(), &StockService::quotesUpdated, this, &StockView::onQuotesUpdated);
     connect(&m_context.stocks(), &StockService::refreshFailed, this, &StockView::onRefreshFailed);
     connect(&m_context.stocks(), &StockService::fxRatesUpdated, this, [this]() {
+        refreshTickerItems();
         const QString sym = currentSymbol();
         if (!sym.isEmpty()) {
             displaySymbolQuotes(sym);
@@ -674,6 +697,8 @@ StockView::StockView(AppContext &context, QWidget *parent)
 
     populateMarketCatalog();
     reloadSymbolsList();
+    preloadWatchedQuotes();
+    refreshTickerItems();
     m_context.stocks().refreshFxRates();
     m_liveTimer->start();
 }
@@ -681,7 +706,19 @@ StockView::StockView(AppContext &context, QWidget *parent)
 void StockView::showEvent(QShowEvent *event)
 {
     QWidget::showEvent(event);
+    if (m_ticker != nullptr) {
+        m_ticker->setRunning(m_liveBtn->isChecked());
+    }
+    preloadWatchedQuotes();
     onLiveTick();
+}
+
+void StockView::hideEvent(QHideEvent *event)
+{
+    QWidget::hideEvent(event);
+    if (m_ticker != nullptr) {
+        m_ticker->setRunning(false);
+    }
 }
 
 void StockView::onLiveTick()
@@ -692,6 +729,14 @@ void StockView::onLiveTick()
     const QString sym = currentSymbol();
     if (!sym.isEmpty()) {
         m_context.stocks().refresh(sym, m_timeframe);
+    }
+    const QStringList watched = m_context.stocks().watchedSymbols();
+    if (watched.size() > 1) {
+        const QString extra = watched.at(m_tickerCursor % watched.size());
+        m_tickerCursor = (m_tickerCursor + 1) % watched.size();
+        if (extra.compare(sym, Qt::CaseInsensitive) != 0) {
+            m_context.stocks().refresh(extra, m_timeframe);
+        }
     }
     ++m_liveTickCount;
     if (m_liveTickCount % 4 == 0) {
@@ -738,6 +783,7 @@ void StockView::onRemoveSymbol()
     }
     if (m_context.stocks().removeSymbol(sym)) {
         reloadSymbolsList();
+        refreshTickerItems();
     }
 }
 
@@ -758,8 +804,11 @@ void StockView::onCatalogFilterChanged()
 
 void StockView::onQuotesUpdated(const QString &symbol, StockTimeframe timeframe)
 {
-    if (timeframe == m_timeframe && currentSymbol().compare(symbol, Qt::CaseInsensitive) == 0) {
-        displaySymbolQuotes(symbol);
+    if (timeframe == m_timeframe) {
+        refreshTickerItems();
+        if (currentSymbol().compare(symbol, Qt::CaseInsensitive) == 0) {
+            displaySymbolQuotes(symbol);
+        }
     }
 }
 
@@ -821,10 +870,77 @@ QString StockView::currentSymbol() const
     return item ? item->text() : QString();
 }
 
+QStringList StockView::tickerSymbols() const
+{
+    QStringList symbols = m_context.stocks().watchedSymbols();
+    static const char *kDefaultStream[] = {"SNTS.BRVM", "AAPL", "MSFT", "BTC-USD", "ETH-USD", "MC.PA"};
+    for (const char *s : kDefaultStream) {
+        const QString qs = QString::fromLatin1(s);
+        if (!symbols.contains(qs, Qt::CaseInsensitive)) {
+            symbols.append(qs);
+        }
+    }
+    return symbols;
+}
+
+void StockView::preloadWatchedQuotes()
+{
+    for (const QString &sym : tickerSymbols()) {
+        if (m_context.stocks().quotes(sym, m_timeframe).isEmpty()) {
+            m_context.stocks().refresh(sym, m_timeframe);
+        }
+    }
+}
+
+void StockView::refreshTickerItems()
+{
+    if (m_ticker == nullptr) {
+        return;
+    }
+    const QStringList symbols = tickerSymbols();
+
+    const QString cur = m_context.stocks().displayCurrency();
+    const int decimals = (cur == QStringLiteral("XOF")) ? 0 : 2;
+    QList<BrokerTickerItem> items;
+    items.reserve(symbols.size());
+
+    for (const QString &sym : symbols) {
+        const QList<StockQuote> list = m_context.stocks().convertedQuotes(sym, m_timeframe);
+        BrokerTickerItem item;
+        item.symbol = sym;
+        if (list.isEmpty()) {
+            item.priceText = QStringLiteral("---");
+            item.hasData = false;
+        } else {
+            const double openVal = (list.first().open > 0.0) ? list.first().open : list.first().close;
+            const double closeVal = list.last().close;
+            const double pct = (openVal > 0.0) ? ((closeVal - openVal) / openVal * 100.0) : 0.0;
+            item.isUp = (pct >= 0.0);
+            item.hasData = true;
+            item.priceText = QStringLiteral("%1 %2").arg(QString::number(closeVal, 'f', decimals), cur);
+            item.changeText = QStringLiteral("%1 %2%3 %")
+                                  .arg(item.isUp ? QStringLiteral("▲") : QStringLiteral("▼"),
+                                       item.isUp ? QStringLiteral("+") : QString(),
+                                       QString::number(pct, 'f', 2));
+        }
+        items.append(item);
+    }
+    m_ticker->setItems(items);
+}
+
 void StockView::displaySymbolQuotes(const QString &symbol)
 {
     const QList<StockQuote> list = m_context.stocks().convertedQuotes(symbol, m_timeframe);
-    m_quoteModel->setQuotes(list);
+    const QString cur = m_context.stocks().displayCurrency();
+    const bool sameSymbol = (m_lastRenderedSymbol.compare(symbol, Qt::CaseInsensitive) == 0);
+    const int prevScroll = (m_table != nullptr && sameSymbol)
+                               ? m_table->verticalScrollBar()->value()
+                               : 0;
+    m_quoteModel->setQuotes(list, true, cur);
+    if (m_table != nullptr) {
+        m_table->verticalScrollBar()->setValue(sameSymbol ? prevScroll : 0);
+    }
+    m_lastRenderedSymbol = symbol;
     updateQuoteHeader(symbol, list);
 
     const bool dark = (m_context.settings().themeMode() == ThemeMode::Dark);

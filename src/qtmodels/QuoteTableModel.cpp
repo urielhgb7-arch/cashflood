@@ -6,15 +6,24 @@
 
 #include "qtmodels/QuoteTableModel.h"
 
+#include <QColor>
+#include <algorithm>
+
 QuoteTableModel::QuoteTableModel(QObject *parent)
     : QAbstractTableModel(parent)
 {
 }
 
-void QuoteTableModel::setQuotes(const QList<StockQuote> &quotes)
+void QuoteTableModel::setQuotes(const QList<StockQuote> &quotes,
+                                bool newestFirst,
+                                const QString &currency)
 {
     beginResetModel();
     m_quotes = quotes;
+    if (newestFirst && m_quotes.size() > 1) {
+        std::reverse(m_quotes.begin(), m_quotes.end());
+    }
+    m_currency = currency.trimmed().toUpper();
     endResetModel();
 }
 
@@ -33,7 +42,7 @@ int QuoteTableModel::rowCount(const QModelIndex &parent) const
 
 int QuoteTableModel::columnCount(const QModelIndex &parent) const
 {
-    return parent.isValid() ? 0 : 3;
+    return parent.isValid() ? 0 : 4;
 }
 
 QVariant QuoteTableModel::data(const QModelIndex &index, int role) const
@@ -43,13 +52,20 @@ QVariant QuoteTableModel::data(const QModelIndex &index, int role) const
     }
 
     const StockQuote &q = m_quotes.at(index.row());
-    if (role == Qt::TextAlignmentRole && index.column() == 2) {
+    const double base = (q.open > 0.0) ? q.open : q.close;
+    const double pct = (base > 0.0) ? ((q.close - base) / base * 100.0) : 0.0;
+
+    if (role == Qt::TextAlignmentRole && (index.column() == 2 || index.column() == 3)) {
         return static_cast<int>(Qt::AlignRight | Qt::AlignVCenter);
+    }
+    if (role == Qt::ForegroundRole && index.column() == 3) {
+        return (pct >= 0.0) ? QColor(QStringLiteral("#10B981")) : QColor(QStringLiteral("#EF4444"));
     }
     if (role != Qt::DisplayRole) {
         return QVariant();
     }
 
+    const int decimals = (m_currency == QStringLiteral("XOF")) ? 0 : 2;
     switch (index.column()) {
     case 0:
         return q.symbol;
@@ -58,7 +74,11 @@ QVariant QuoteTableModel::data(const QModelIndex &index, int role) const
                    ? q.timestamp.toString(QStringLiteral("dd/MM/yyyy HH:mm"))
                    : q.date.toString(QStringLiteral("dd/MM/yyyy"));
     case 2:
-        return QString::number(q.close, 'f', 2);
+        return QString::number(q.close, 'f', decimals);
+    case 3:
+        return QStringLiteral("%1%2 %")
+            .arg(pct >= 0.0 ? QStringLiteral("+") : QString())
+            .arg(QString::number(pct, 'f', 2));
     default:
         return QVariant();
     }
@@ -74,9 +94,13 @@ QVariant QuoteTableModel::headerData(int section, Qt::Orientation orientation, i
     case 0:
         return QStringLiteral("Symbole");
     case 1:
-        return QStringLiteral("Date");
+        return QStringLiteral("Date / Séance");
     case 2:
-        return QStringLiteral("Clôture");
+        return m_currency.isEmpty()
+                   ? QStringLiteral("Clôture")
+                   : QStringLiteral("Clôture (%1)").arg(m_currency);
+    case 3:
+        return QStringLiteral("Variation");
     default:
         return QVariant();
     }
