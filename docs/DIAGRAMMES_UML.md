@@ -9,7 +9,37 @@ Ce document présente l'architecture logicielle et comportementale complète de 
 
 ## 1. Diagramme de Cas d'Utilisation
 
-### Acteurs du système
+### Version simplifiée (Vue macro)
+
+```mermaid
+flowchart LR
+    U(["Utilisateur"])
+    SYS(["Base SQLite & OS"])
+
+    UC1("Gerer Comptes & Soldes")
+    UC2("Saisir & Filtrer Transactions")
+    UC3("Gerer Categories & Budgets")
+    UC4("Suivre Dettes, Prets & Echeances")
+    UC5("Consulter Analyses, Bourse & Simulateur")
+    UC6("Exporter PDF/CSV/JSON & Reinitialiser")
+
+    U --> UC1
+    U --> UC2
+    U --> UC3
+    U --> UC4
+    U --> UC5
+    U --> UC6
+
+    UC1 --- SYS
+    UC2 --- SYS
+    UC3 --- SYS
+    UC4 --- SYS
+    UC6 --- SYS
+```
+
+### Version détaillée
+
+#### Acteurs du système
 | Acteur | Rôle |
 |---|---|
 | **Utilisateur** | Gère ses comptes, saisit ses opérations, suit ses budgets/dettes, consulte les analyses et génère ses exports. |
@@ -92,6 +122,51 @@ flowchart LR
 ## 2. Diagramme de Classes (Architecture en couches)
 
 L'application applique une séparation stricte **Vues (`src/views/`) -> Modèles Qt (`src/qtmodels/`) -> Services (`src/services/`) -> Dépôts (`src/db/`) -> SQLite**. Aucune vue ne contient de requête SQL.
+
+### Version simplifiée (Vue macro)
+
+```mermaid
+classDiagram
+    class MainWindow {
+        +navigateToPage(index) void
+        +openCommandPalette() void
+        +openDangerZone() void
+    }
+
+    class AppContext {
+        +initialize(dbPath) bool
+        +resetAllData() bool
+        +loadDemoData() bool
+    }
+
+    class AccountService
+    class TransactionService
+    class BudgetService
+    class DebtService
+    class ReportService
+    class StockService
+    class DatabaseManager
+    class Account
+    class Transaction
+    class Budget
+    class Debt
+
+    MainWindow --> AppContext : pilote
+    AppContext *-- DatabaseManager
+    AppContext *-- AccountService
+    AppContext *-- TransactionService
+    AppContext *-- BudgetService
+    AppContext *-- DebtService
+    AppContext *-- ReportService
+    AppContext *-- StockService
+
+    Account "1" -- "0..*" Transaction : contient
+    Budget "0..*" -- "1..*" Transaction : surveille
+    DebtService ..> Debt : gere
+    DebtService ..> TransactionService : impute
+```
+
+### Version détaillée
 
 ```mermaid
 classDiagram
@@ -281,7 +356,31 @@ classDiagram
 
 ## 3. Diagrammes de Séquences
 
-### Séquence 1 : Ajout d'une dépense avec garde de solde non-négatif & alertes Valeur Nette
+### Version simplifiée (Flux nominal bout en bout)
+
+```mermaid
+sequenceDiagram
+    actor U as Utilisateur
+    participant UI as Interface Qt (Vues)
+    participant Svc as Services Metier
+    participant DB as Base SQLite
+
+    U->>UI: Saisit une operation / action
+    UI->>Svc: Valide regles metier (solde >= 0, budget, pret)
+    alt Validation refusee
+        Svc-->>UI: Retourne erreur explicite
+        UI-->>U: Affiche avertissement / blocage
+    else Validation acceptee
+        Svc->>DB: Execute requete SQL preparee
+        DB-->>Svc: Confirmation commit
+        Svc-->>UI: Emet signal Qt (Changed)
+        UI-->>U: Rafraichit soldes, tableaux et graphiques
+    end
+```
+
+### Versions détaillées
+
+#### Séquence 1 : Ajout d'une dépense avec garde de solde non-négatif & alertes Valeur Nette
 ```mermaid
 sequenceDiagram
     actor U as Utilisateur

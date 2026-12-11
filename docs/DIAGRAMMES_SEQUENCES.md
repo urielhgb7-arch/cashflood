@@ -3,7 +3,31 @@
 Les cinq scénarios comportementaux clés de l'application **Ca$hfl00d**.
 Voir également [`DIAGRAMMES_UML.md`](DIAGRAMMES_UML.md) et [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
-## Séquence 1 : Ajout d'une dépense avec garde de solde non-négatif & alertes Valeur Nette
+## 1. Version simplifiée (Flux nominal bout en bout)
+
+```mermaid
+sequenceDiagram
+    actor U as Utilisateur
+    participant UI as Interface Qt (Vues)
+    participant Svc as Services Metier
+    participant DB as Base SQLite
+
+    U->>UI: Saisit une operation / action
+    UI->>Svc: Valide regles metier (solde >= 0, budget, pret)
+    alt Validation refusee
+        Svc-->>UI: Retourne erreur explicite
+        UI-->>U: Affiche avertissement / blocage
+    else Validation acceptee
+        Svc->>DB: Execute requete SQL preparee
+        DB-->>Svc: Confirmation commit
+        Svc-->>UI: Emet signal Qt (Changed)
+        UI-->>U: Rafraichit soldes, tableaux et graphiques
+    end
+```
+
+## 2. Versions détaillées
+
+### Séquence 1 : Ajout d'une dépense avec garde de solde non-négatif & alertes Valeur Nette
 
 ```mermaid
 sequenceDiagram

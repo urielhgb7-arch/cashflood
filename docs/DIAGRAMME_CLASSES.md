@@ -4,7 +4,50 @@ Architecture en couches strictement isolée : **Vues (`src/views/`) -> Modèles 
 Aucune vue ne contient de requête SQL et la couche métier reste indépendante des widgets.
 Voir également [`DIAGRAMMES_UML.md`](DIAGRAMMES_UML.md) et [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
-## Diagramme UML (Mermaid)
+## 1. Version simplifiée (Vue macro des couches)
+
+```mermaid
+classDiagram
+    class MainWindow {
+        +navigateToPage(index) void
+        +openCommandPalette() void
+        +openDangerZone() void
+    }
+
+    class AppContext {
+        +initialize(dbPath) bool
+        +resetAllData() bool
+        +loadDemoData() bool
+    }
+
+    class AccountService
+    class TransactionService
+    class BudgetService
+    class DebtService
+    class ReportService
+    class StockService
+    class DatabaseManager
+    class Account
+    class Transaction
+    class Budget
+    class Debt
+
+    MainWindow --> AppContext : pilote
+    AppContext *-- DatabaseManager
+    AppContext *-- AccountService
+    AppContext *-- TransactionService
+    AppContext *-- BudgetService
+    AppContext *-- DebtService
+    AppContext *-- ReportService
+    AppContext *-- StockService
+
+    Account "1" -- "0..*" Transaction : contient
+    Budget "0..*" -- "1..*" Transaction : surveille
+    DebtService ..> Debt : gere
+    DebtService ..> TransactionService : impute
+```
+
+## 2. Version détaillée (Diagramme UML complet)
 
 ```mermaid
 classDiagram

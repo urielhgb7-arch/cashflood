@@ -11,16 +11,14 @@
 
 ## 1. Présentation de l'équipe (Groupe 08)
 
-Le projet **Ca$hfl00d** a été conçu et développé selon une répartition modulaire en quatre rôles techniques définis dans [`docs/suivi.html`](suivi.html) et [`CONTRIBUTING.md`](../CONTRIBUTING.md) :
+Le projet **Ca$hfl00d** a été conçu et développé par les quatre membres du **Groupe 08**, selon la répartition des rôles définie dans [`docs/suivi.html`](suivi.html) et [`CONTRIBUTING.md`](../CONTRIBUTING.md) :
 
-| Rôle dans le projet | Membre (Nom & Prénom) | Périmètre technique principal |
+| Membre (Nom & Prénom) | Rôle dans le projet | Missions et réalisations concrètes |
 |---|---|---|
-| **L'Architecte** | `[À compléter : Nom Prénom 1]` | Structure CMake/Qt, modèles (`src/models/`), `DatabaseManager`, migrations SQLite (`001` à `003`), dépôts DAO, récurrences, diagrammes UML et intégration Git/CI. |
-| **Le Trésorier** | `[À compléter : Nom Prénom 2]` | Gestion des transactions (`F1`), `TransactionTableModel`, `TransactionDialog`, recherche et filtrage multicritère (`F5`), étiquettes colorées et validation des saisies. |
-| **Le Gardien** | `[À compléter : Nom Prénom 3]` | Gestion des comptes (`F2`) et réorganisation, catégories personnalisables (`F3`) avec règles glisser-déposer, budgets et plafonds (`F4`), `AccountService` (solde non négatif) et gestion des dettes/prêts. |
-| **Le Joaillier** | `[À compléter : Nom Prénom 4]` | Navigation (`MainWindow`, Dock macOS), thèmes clair/sombre (`ThemeManager`), graphiques interactifs (`ChartsView`, Heatmap, Sankey, FIRE), import/export CSV/JSON, rapports PDF vectoriels, suivi boursier, simulateur et manuel final. |
-
-*(Remarque : remplacer les champs `[À compléter : Nom Prénom X]` par les identités exactes avant l'export final.)*
+| **HOUEGBELO Uriel** | **L'Architecte** *(Architecture, base de données & socle technique)* | Structuration CMake/Qt (`CMakeLists.txt`, bibliothèque statique `cashflood_core`), modélisation typée (`src/models/`), moteur SQLite et migrations versionnées (`DatabaseManager`, scripts `001_init.sql`, `002_extensions.sql`, `003_debts.sql`), dépôts DAO à requêtes préparées (`src/db/`), orchestration centrale `AppContext`, récurrences (`RecurrenceService`), réinitialisation des données (`F6`), diagrammes UML et intégration Git / CI GitHub Actions. |
+| **HOUMBIE Daurice** | **Le Trésorier** *(Transactions `F1`, recherche & filtrage `F5`)* | Conception de l'écran et du modèle des opérations (`TransactionView`, `TransactionTableModel`), fenêtre modale de création/édition (`TransactionDialog` avec bascule Dépense/Revenu et validation de saisie), suppression sécurisée avec infobulles, recherche et filtrage multicritère (`FilterBar`, `TransactionFilter`, `TransactionFilterProxyModel`, calendrier avancé `RichDateEdit`), palette rapide `Ctrl+K` (`CommandPaletteDialog`), gestion des étiquettes colorées (`TagManagerDialog`, `TagService`) et rédaction des scénarios de saisie. |
+| **FANDIGBE Marcus Digrand** | **Le Gardien** *(Comptes `F2`, catégories `F3`, budgets `F4` & dettes/prêts)* | Écran et modèle des comptes (`AccountView`, `AccountListModel`, `AccountDialog`, réorganisation par glisser-déposer et boutons Monter/Descendre), règles métier des soldes non négatifs (`AccountService::balanceOf`, `canAfford`), gestion des catégories personnalisables et règles automatiques glisser-déposer `Si -> Alors` (`CategoryView`, `CategoryService`), suivi des budgets, plafonds, alertes de dépassement et tirelires actives (`BudgetView`, `BudgetService`), ainsi que gestion des dettes et prêts imputables sur compte ou en dépense (`DebtView`, `DebtService`, `DebtInitialImpact`). |
+| **AHOSSI Arlette** | **Le Joaillier** *(Interface, thèmes, bonus analytiques, bourse, exports & documentation)* | Fenêtre principale (`MainWindow`) et Dock macOS (`MacDockWidget`), système de thèmes Clair/Sombre 60/30/10 Volt Chartreuse et bouton lune flottant (`ThemeManager`, `FloatingThemeButton`), sécurité locale (Mode Discret `Ctrl+H`, `PinLockDialog`, Zone de danger `SettingsDialog`), graphiques interactifs (`ChartsView`, `CategoryPieChart`, `BalanceLineChart`, `BudgetBarChart`, `DebtBarChart`, `GitHubHeatmapWidget`, `SankeyFlowWidget`, projection FIRE), suivi boursier BRVM/Crypto (`StockView`, `StockService`), simulateur virtuel (`SimulatorWindow`), lecteur média WMF/PiP (`MediaPlayerWidget`, `VideoPipOverlay`), import/export CSV/JSON (`ImportExportService`), rapports PDF vectoriels (`ReportService`, `DocumentExportDialog`), tests `ctest` et coordination du manuel final. |
 
 ---
 
@@ -107,6 +105,36 @@ Cinq suites `Qt5::Test` exécutées par `ctest` valident la couche cœur sur Win
 
 ### 3.4 Diagramme de Cas d'Utilisation
 
+#### 3.4.1 Version simplifiée (Vue macro)
+
+```mermaid
+flowchart LR
+    U(["Utilisateur"])
+    SYS(["Base SQLite & OS"])
+
+    UC1("Gerer Comptes & Soldes")
+    UC2("Saisir & Filtrer Transactions")
+    UC3("Gerer Categories & Budgets")
+    UC4("Suivre Dettes, Prets & Echeances")
+    UC5("Consulter Analyses, Bourse & Simulateur")
+    UC6("Exporter PDF/CSV/JSON & Reinitialiser")
+
+    U --> UC1
+    U --> UC2
+    U --> UC3
+    U --> UC4
+    U --> UC5
+    U --> UC6
+
+    UC1 --- SYS
+    UC2 --- SYS
+    UC3 --- SYS
+    UC4 --- SYS
+    UC6 --- SYS
+```
+
+#### 3.4.2 Version détaillée (Socle F1 à F6 et modules bonus)
+
 ```mermaid
 flowchart LR
     U(["Utilisateur"])
@@ -167,6 +195,51 @@ flowchart LR
 ```
 
 ### 3.5 Diagramme de Classes
+
+#### 3.5.1 Version simplifiée (Vue macro des couches)
+
+```mermaid
+classDiagram
+    class MainWindow {
+        +navigateToPage(index) void
+        +openCommandPalette() void
+        +openDangerZone() void
+    }
+
+    class AppContext {
+        +initialize(dbPath) bool
+        +resetAllData() bool
+        +loadDemoData() bool
+    }
+
+    class AccountService
+    class TransactionService
+    class BudgetService
+    class DebtService
+    class ReportService
+    class StockService
+    class DatabaseManager
+    class Account
+    class Transaction
+    class Budget
+    class Debt
+
+    MainWindow --> AppContext : pilote
+    AppContext *-- DatabaseManager
+    AppContext *-- AccountService
+    AppContext *-- TransactionService
+    AppContext *-- BudgetService
+    AppContext *-- DebtService
+    AppContext *-- ReportService
+    AppContext *-- StockService
+
+    Account "1" -- "0..*" Transaction : contient
+    Budget "0..*" -- "1..*" Transaction : surveille
+    DebtService ..> Debt : gere
+    DebtService ..> TransactionService : impute
+```
+
+#### 3.5.2 Version détaillée (Architecture complète)
 
 ```mermaid
 classDiagram
@@ -354,7 +427,31 @@ classDiagram
 
 ### 3.6 Diagrammes de Séquences clés
 
-#### Saisie d'une dépense avec garde de solde non-négatif
+#### 3.6.1 Version simplifiée (Flux nominal bout en bout)
+
+```mermaid
+sequenceDiagram
+    actor U as Utilisateur
+    participant UI as Interface Qt (Vues)
+    participant Svc as Services Metier
+    participant DB as Base SQLite
+
+    U->>UI: Saisit une operation / action
+    UI->>Svc: Valide regles metier (solde >= 0, budget, pret)
+    alt Validation refusee
+        Svc-->>UI: Retourne erreur explicite
+        UI-->>U: Affiche avertissement / blocage
+    else Validation acceptee
+        Svc->>DB: Execute requete SQL preparee
+        DB-->>Svc: Confirmation commit
+        Svc-->>UI: Emet signal Qt (Changed)
+        UI-->>U: Rafraichit soldes, tableaux et graphiques
+    end
+```
+
+#### 3.6.2 Versions détaillées
+
+##### Saisie d'une dépense avec garde de solde non-négatif
 ```mermaid
 sequenceDiagram
     actor U as Utilisateur

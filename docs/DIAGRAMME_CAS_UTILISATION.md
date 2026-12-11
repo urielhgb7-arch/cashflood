@@ -3,7 +3,37 @@
 Vue fonctionnelle complète du socle obligatoire (**F1 à F6**) et des modules avancés (**B1 à B8**) de **Ca$hfl00d**.
 Voir également la vue consolidée [`DIAGRAMMES_UML.md`](DIAGRAMMES_UML.md) et l'architecture des couches [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
-## Acteurs du système
+## 1. Version simplifiée (Vue macro)
+
+```mermaid
+flowchart LR
+    U(["Utilisateur"])
+    SYS(["Base SQLite & OS"])
+
+    UC1("Gerer Comptes & Soldes")
+    UC2("Saisir & Filtrer Transactions")
+    UC3("Gerer Categories & Budgets")
+    UC4("Suivre Dettes, Prets & Echeances")
+    UC5("Consulter Analyses, Bourse & Simulateur")
+    UC6("Exporter PDF/CSV/JSON & Reinitialiser")
+
+    U --> UC1
+    U --> UC2
+    U --> UC3
+    U --> UC4
+    U --> UC5
+    U --> UC6
+
+    UC1 --- SYS
+    UC2 --- SYS
+    UC3 --- SYS
+    UC4 --- SYS
+    UC6 --- SYS
+```
+
+## 2. Version détaillée
+
+### Acteurs du système
 
 | Acteur | Rôle |
 |---|---|
