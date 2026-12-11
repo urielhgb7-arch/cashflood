@@ -10,6 +10,13 @@
 #include "models/StockQuote.h"
 #include "views/BrokerTickerWidget.h"
 
+#include <QtCharts/QBarCategoryAxis>
+#include <QtCharts/QCandlestickSeries>
+#include <QtCharts/QCategoryAxis>
+#include <QtCharts/QChart>
+#include <QtCharts/QChartView>
+#include <QtCharts/QLineSeries>
+#include <QtCharts/QValueAxis>
 #include <QHideEvent>
 #include <QMap>
 #include <QWidget>
@@ -27,11 +34,6 @@ class QShowEvent;
 class QTableView;
 class QTimer;
 class QuoteTableModel;
-
-namespace QtCharts {
-class QChart;
-class QChartView;
-} // namespace QtCharts
 
 /**
  * @brief Affiche les cours boursiers (BRVM, US, Europe, Crypto) avec actualisation automatique,
@@ -78,8 +80,15 @@ private:
     void updateQuoteHeader(const QString &symbol, const QList<StockQuote> &list);
     void updateCryptoConverter(double currentUnitPrice);
     void checkPriceAlert(const QString &symbol, double currentPrice);
-    void renderLineChart(const QList<StockQuote> &list, bool dark);
-    void renderCandlestickChart(const QList<StockQuote> &list, bool dark);
+    void renderLineChart(const QList<StockQuote> &list, bool dark, bool canPatch);
+    void renderCandlestickChart(const QList<StockQuote> &list, bool dark, bool canPatch);
+    /** @brief Construit ou met à jour l'axe des divisions temporelles sans troncature "...". */
+    void populateDivisionAxis(QtCharts::QCategoryAxis *axisX,
+                              const QList<StockQuote> &points,
+                              double minX,
+                              double maxX,
+                              const QColor &labelCol,
+                              const QColor &gridCol) const;
     QString formatAxisLabel(const StockQuote &q) const;
     QString currentSymbol() const;
 
@@ -119,6 +128,17 @@ private:
     int m_liveTickCount = 0;
     int m_tickerCursor = 0;
     QString m_lastRenderedSymbol;
+
+    QString m_chartSymbol;
+    StockTimeframe m_chartTimeframe = StockTimeframe::Days30;
+    StockChartStyle m_chartStyleState = StockChartStyle::Candlestick;
+    bool m_chartDark = false;
+    QtCharts::QLineSeries *m_activeLineSeries = nullptr;
+    QtCharts::QCandlestickSeries *m_activeCandleSeries = nullptr;
+    QtCharts::QBarCategoryAxis *m_activeBarAxis = nullptr;
+    QtCharts::QCategoryAxis *m_activeAxisX = nullptr;
+    QtCharts::QValueAxis *m_activeAxisY = nullptr;
+    QList<StockQuote> m_displayedQuotes;
 };
 
 #endif // CASHFLOOD_VIEWS_STOCKVIEW_H

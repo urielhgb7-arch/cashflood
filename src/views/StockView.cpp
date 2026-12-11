@@ -13,7 +13,6 @@
 #include "views/BrokerTickerWidget.h"
 
 #include <QtCharts/QAreaSeries>
-#include <QtCharts/QBarCategoryAxis>
 #include <QtCharts/QCandlestickSeries>
 #include <QtCharts/QCandlestickSet>
 #include <QtCharts/QCategoryAxis>
@@ -30,6 +29,7 @@
 #include <QDoubleSpinBox>
 #include <QDragEnterEvent>
 #include <QDropEvent>
+#include <QEasingCurve>
 #include <QFont>
 #include <QFrame>
 #include <QHBoxLayout>
@@ -43,6 +43,7 @@
 #include <QMimeData>
 #include <QPainter>
 #include <QPen>
+#include <QPointF>
 #include <QPushButton>
 #include <QScrollBar>
 #include <QShowEvent>
@@ -52,6 +53,7 @@
 #include <QTimer>
 #include <QVBoxLayout>
 #include <QVariant>
+#include <QVector>
 #include <functional>
 
 namespace {
@@ -440,7 +442,7 @@ StockView::StockView(AppContext &context, QWidget *parent)
     m_liveBtn->setChecked(true);
     m_liveBtn->setProperty("segment", true);
     m_liveBtn->setCursor(Qt::PointingHandCursor);
-    m_liveBtn->setToolTip(QStringLiteral("Actualisation automatique toutes les 8 secondes"));
+    m_liveBtn->setToolTip(QStringLiteral("Actualisation rapide en continu toutes les 2 secondes"));
 
     topBar->addWidget(m_symbolHeaderLabel);
     topBar->addWidget(m_priceLabel);
@@ -497,7 +499,10 @@ StockView::StockView(AppContext &context, QWidget *parent)
     m_chart = new QtCharts::QChart();
     m_chart->legend()->hide();
     m_chart->setBackgroundVisible(false);
-    m_chart->setMargins(QMargins(4, 6, 4, 4));
+    m_chart->setMargins(QMargins(6, 8, 22, 6));
+    m_chart->setAnimationOptions(QtCharts::QChart::SeriesAnimations);
+    m_chart->setAnimationDuration(360);
+    m_chart->setAnimationEasingCurve(QEasingCurve::OutCubic);
     m_chartView = new QtCharts::QChartView(m_chart, chartCard);
     m_chartView->setRenderHint(QPainter::Antialiasing, true);
     m_chartView->setStyleSheet(QStringLiteral("background: transparent; border: none;"));
@@ -665,7 +670,7 @@ StockView::StockView(AppContext &context, QWidget *parent)
     });
 
     m_liveTimer = new QTimer(this);
-    m_liveTimer->setInterval(8000);
+    m_liveTimer->setInterval(2000);
     connect(m_liveTimer, &QTimer::timeout, this, &StockView::onLiveTick);
     connect(m_liveBtn, &QPushButton::toggled, this, [this](bool enabled) {
         if (m_ticker != nullptr) {
@@ -730,16 +735,16 @@ void StockView::onLiveTick()
     if (!sym.isEmpty()) {
         m_context.stocks().refresh(sym, m_timeframe);
     }
-    const QStringList watched = m_context.stocks().watchedSymbols();
-    if (watched.size() > 1) {
+    ++m_liveTickCount;
+    const QStringList watched = tickerSymbols();
+    if (watched.size() > 1 && m_liveTickCount % 2 == 0) {
         const QString extra = watched.at(m_tickerCursor % watched.size());
         m_tickerCursor = (m_tickerCursor + 1) % watched.size();
         if (extra.compare(sym, Qt::CaseInsensitive) != 0) {
             m_context.stocks().refresh(extra, m_timeframe);
         }
     }
-    ++m_liveTickCount;
-    if (m_liveTickCount % 4 == 0) {
+    if (m_liveTickCount % 15 == 0) {
         m_context.stocks().refreshFxRates();
     }
 }
@@ -918,9 +923,8 @@ void StockView::refreshTickerItems()
             item.isUp = (pct >= 0.0);
             item.hasData = true;
             item.priceText = QStringLiteral("%1 %2").arg(QString::number(closeVal, 'f', decimals), cur);
-            item.changeText = QStringLiteral("%1 %2%3 %")
-                                  .arg(item.isUp ? QStringLiteral("▲") : QStringLiteral("▼"),
-                                       item.isUp ? QStringLiteral("+") : QString(),
+            item.changeText = QStringLiteral("%1%2 %")
+                                  .arg(item.isUp ? QStringLiteral("+") : QString(),
                                        QString::number(pct, 'f', 2));
         }
         items.append(item);
@@ -944,20 +948,35 @@ void StockView::displaySymbolQuotes(const QString &symbol)
     updateQuoteHeader(symbol, list);
 
     const bool dark = (m_context.settings().themeMode() == ThemeMode::Dark);
-    m_chart->removeAllSeries();
-    for (QtCharts::QAbstractAxis *axis : m_chart->axes()) {
-        m_chart->removeAxis(axis);
-    }
+    const bool canPatch = (m_chartSymbol.compare(symbol, Qt::CaseInsensitive) == 0
+                           && m_chartTimeframe == m_timeframe
+                           && m_chartStyleState == m_chartStyle
+                           && m_chartDark == dark);
 
     if (list.isEmpty()) {
+        m_chart->removeAllSeries();
+        for (QtCharts::QAbstractAxis *axis : m_chart->axes()) {
+            m_chart->removeAxis(axis);
+        }
+        m_activeLineSeries = nullptr;
+        m_activeCandleSeries = nullptr;
+        m_activeBarAxis = nullptr;
+        m_activeAxisX = nullptr;
+        m_activeAxisY = nullptr;
+        m_displayedQuotes.clear();
+        m_chartSymbol.clear();
         return;
     }
 
     if (m_chartStyle == StockChartStyle::Candlestick) {
-        renderCandlestickChart(list, dark);
+        renderCandlestickChart(list, dark, canPatch);
     } else {
-        renderLineChart(list, dark);
+        renderLineChart(list, dark, canPatch);
     }
+    m_chartSymbol = symbol;
+    m_chartTimeframe = m_timeframe;
+    m_chartStyleState = m_chartStyle;
+    m_chartDark = dark;
 }
 
 void StockView::updateQuoteHeader(const QString &symbol, const QList<StockQuote> &list)
@@ -1047,45 +1066,105 @@ void StockView::checkPriceAlert(const QString &symbol, double currentPrice)
     }
 }
 
-void StockView::renderLineChart(const QList<StockQuote> &list, bool dark)
+void StockView::populateDivisionAxis(QtCharts::QCategoryAxis *axisX,
+                                     const QList<StockQuote> &points,
+                                     double minX,
+                                     double maxX,
+                                     const QColor &labelCol,
+                                     const QColor &gridCol) const
+{
+    if (axisX == nullptr || points.isEmpty()) {
+        return;
+    }
+    const QStringList existing = axisX->categoriesLabels();
+    for (const QString &lbl : existing) {
+        axisX->remove(lbl);
+    }
+    axisX->setLabelsPosition(QtCharts::QCategoryAxis::AxisLabelsPositionOnValue);
+    axisX->setLabelsFont(QFont(QStringLiteral("IBM Plex Mono"), 8));
+    axisX->setStartValue(minX);
+    axisX->setRange(minX, maxX);
+    axisX->setLabelsColor(labelCol);
+    axisX->setGridLineColor(gridCol);
+    axisX->setLinePenColor(gridCol);
+
+    const int n = points.size();
+    const int divCount = qMin(5, qMax(1, n - 1));
+    const int step = qMax(1, (n - 1) / divCount);
+    QString lastLabel;
+    int lastIdx = -1;
+
+    for (int i = 0; i < n; i += step) {
+        if (n > 1 && i > 0 && (n - 1 - i) < qMax(1, step / 2)) {
+            continue;
+        }
+        const QString lbl = formatAxisLabel(points.at(i));
+        if (lbl != lastLabel) {
+            axisX->append(lbl, static_cast<qreal>(i));
+            lastLabel = lbl;
+            lastIdx = i;
+        }
+    }
+    if (n > 1 && lastIdx != (n - 1)) {
+        const QString endLbl = formatAxisLabel(points.last());
+        if (endLbl != lastLabel) {
+            axisX->append(endLbl, static_cast<qreal>(n - 1));
+        }
+    }
+}
+
+void StockView::renderLineChart(const QList<StockQuote> &list, bool dark, bool canPatch)
 {
     const QColor labelCol = dark ? QColor(QStringLiteral("#94A3B8")) : QColor(QStringLiteral("#71717A"));
     const QColor gridCol = dark ? QColor(QStringLiteral("#1F2937")) : QColor(QStringLiteral("#E4E4E7"));
 
-    const double firstVal = list.first().close;
-    const double lastVal = list.last().close;
-    const bool isUp = (lastVal >= firstVal);
+    m_displayedQuotes = list;
+    QVector<QPointF> pts;
+    pts.reserve(list.size());
+    double minClose = list.first().close;
+    double maxClose = list.first().close;
+    for (int i = 0; i < list.size(); ++i) {
+        const double v = list.at(i).close;
+        pts.append(QPointF(i, v));
+        minClose = qMin(minClose, v);
+        maxClose = qMax(maxClose, v);
+    }
+    const double pad = (maxClose == minClose) ? 2.0 : ((maxClose - minClose) * 0.12);
+    const double maxX = list.size() > 1 ? static_cast<double>(list.size() - 1) : 1.0;
+
+    if (canPatch && m_activeLineSeries != nullptr && m_activeAxisX != nullptr && m_activeAxisY != nullptr) {
+        m_activeLineSeries->replace(pts);
+        m_activeAxisY->setRange(minClose - pad, maxClose + pad);
+        populateDivisionAxis(m_activeAxisX, list, 0.0, maxX, labelCol, gridCol);
+        return;
+    }
+
+    m_chart->removeAllSeries();
+    for (QtCharts::QAbstractAxis *axis : m_chart->axes()) {
+        m_chart->removeAxis(axis);
+    }
+    m_activeCandleSeries = nullptr;
+    m_activeBarAxis = nullptr;
+
+    const bool isUp = (list.last().close >= list.first().close);
     const QColor trendCol = isUp
                                 ? QColor(dark ? QStringLiteral("#34D399") : QStringLiteral("#059669"))
                                 : QColor(dark ? QStringLiteral("#F87171") : QColor(QStringLiteral("#DC2626")));
 
-    auto *lineSeries = new QtCharts::QLineSeries(m_chart);
-    auto *axisX = new QtCharts::QCategoryAxis(m_chart);
-    auto *axisY = new QtCharts::QValueAxis(m_chart);
+    m_activeLineSeries = new QtCharts::QLineSeries(m_chart);
+    m_activeLineSeries->replace(pts);
+    m_activeAxisX = new QtCharts::QCategoryAxis(m_chart);
+    m_activeAxisY = new QtCharts::QValueAxis(m_chart);
 
-    double minClose = list.first().close;
-    double maxClose = list.first().close;
-    const int labelStep = qMax(1, list.size() / 6);
-
-    for (int i = 0; i < list.size(); ++i) {
-        const StockQuote &q = list.at(i);
-        lineSeries->append(i, q.close);
-        if (i % labelStep == 0 || i == list.size() - 1) {
-            axisX->append(formatAxisLabel(q), i);
-        }
-        minClose = qMin(minClose, q.close);
-        maxClose = qMax(maxClose, q.close);
-    }
-
-    const QString cur = m_context.stocks().displayCurrency();
-    const int decimals = (cur == QStringLiteral("XOF")) ? 0 : 2;
-    connect(lineSeries, &QtCharts::QLineSeries::hovered, this,
-            [this, list, cur, decimals](const QPointF &pt, bool state) {
-                if (!state || list.isEmpty()) {
+    connect(m_activeLineSeries, &QtCharts::QLineSeries::hovered, this,
+            [this](const QPointF &pt, bool state) {
+                if (!state || m_displayedQuotes.isEmpty()) {
                     return;
                 }
-                const int idx = qBound(0, qRound(pt.x()), list.size() - 1);
-                const StockQuote &q = list.at(idx);
+                const QString cur = m_context.stocks().displayCurrency();
+                const int decimals = (cur == QStringLiteral("XOF")) ? 0 : 2;
+                const int idx = qBound(0, qRound(pt.x()), m_displayedQuotes.size() - 1);
+                const StockQuote &q = m_displayedQuotes.at(idx);
                 m_statusLabel->setText(
                     QStringLiteral("%1 | Cours : %2 %3 (Ouv : %4, Haut : %5, Bas : %6)")
                         .arg(formatAxisLabel(q))
@@ -1095,7 +1174,7 @@ void StockView::renderLineChart(const QList<StockQuote> &list, bool dark)
                         .arg(QString::number(q.low, 'f', decimals)));
             });
 
-    auto *areaSeries = new QtCharts::QAreaSeries(lineSeries);
+    auto *areaSeries = new QtCharts::QAreaSeries(m_activeLineSeries);
     areaSeries->setPen(QPen(trendCol, 2.3));
     QLinearGradient fillGrad(0, 0, 0, 1);
     fillGrad.setCoordinateMode(QGradient::ObjectBoundingMode);
@@ -1107,93 +1186,113 @@ void StockView::renderLineChart(const QList<StockQuote> &list, bool dark)
     fillGrad.setColorAt(1.0, botFill);
     areaSeries->setBrush(fillGrad);
 
-    const double pad = (maxClose == minClose) ? 2.0 : ((maxClose - minClose) * 0.12);
-    axisX->setRange(0, list.size() > 1 ? (list.size() - 1) : 1);
-    axisY->setRange(minClose - pad, maxClose + pad);
-    axisX->setLabelsColor(labelCol);
-    axisX->setGridLineColor(gridCol);
-    axisX->setLinePenColor(gridCol);
-    axisY->setLabelsColor(labelCol);
-    axisY->setGridLineColor(gridCol);
-    axisY->setLinePenColor(gridCol);
+    populateDivisionAxis(m_activeAxisX, list, 0.0, maxX, labelCol, gridCol);
+    m_activeAxisY->setRange(minClose - pad, maxClose + pad);
+    m_activeAxisY->setLabelsColor(labelCol);
+    m_activeAxisY->setGridLineColor(gridCol);
+    m_activeAxisY->setLinePenColor(gridCol);
 
     m_chart->addSeries(areaSeries);
-    m_chart->addAxis(axisX, Qt::AlignBottom);
-    m_chart->addAxis(axisY, Qt::AlignLeft);
-    areaSeries->attachAxis(axisX);
-    areaSeries->attachAxis(axisY);
+    m_chart->addAxis(m_activeAxisX, Qt::AlignBottom);
+    m_chart->addAxis(m_activeAxisY, Qt::AlignLeft);
+    areaSeries->attachAxis(m_activeAxisX);
+    areaSeries->attachAxis(m_activeAxisY);
 }
 
-void StockView::renderCandlestickChart(const QList<StockQuote> &list, bool dark)
+void StockView::renderCandlestickChart(const QList<StockQuote> &list, bool dark, bool canPatch)
 {
     const QColor labelCol = dark ? QColor(QStringLiteral("#94A3B8")) : QColor(QStringLiteral("#71717A"));
     const QColor gridCol = dark ? QColor(QStringLiteral("#1F2937")) : QColor(QStringLiteral("#E4E4E7"));
     const QColor upCol(dark ? QColor(QStringLiteral("#34D399")) : QColor(QStringLiteral("#10B981")));
     const QColor downCol(dark ? QColor(QStringLiteral("#F87171")) : QColor(QStringLiteral("#EF4444")));
 
-    const QString cur = m_context.stocks().displayCurrency();
-    const int decimals = (cur == QStringLiteral("XOF")) ? 0 : 2;
     const QList<StockQuote> candles = bucketCandles(list, 36);
+    m_displayedQuotes = candles;
 
-    auto *series = new QtCharts::QCandlestickSeries(m_chart);
-    series->setIncreasingColor(upCol);
-    series->setDecreasingColor(downCol);
-    series->setBodyOutlineVisible(false);
-    series->setCapsVisible(false);
-    series->setBodyWidth(0.62);
-    series->setPen(QPen(dark ? QColor(QStringLiteral("#94A3B8")) : QColor(QStringLiteral("#64748B")), 1.2));
-
-    QStringList categories;
-    categories.reserve(candles.size());
     double minLow = candles.first().low;
     double maxHigh = candles.first().high;
-    const int labelStep = qMax(1, candles.size() / 6);
-
-    for (int i = 0; i < candles.size(); ++i) {
-        const StockQuote &q = candles.at(i);
-        auto *set = new QtCharts::QCandlestickSet(q.open, q.high, q.low, q.close, i, series);
-        const QString timeStr = formatAxisLabel(q);
-        connect(set, &QtCharts::QCandlestickSet::hovered, this, [this, q, timeStr, cur, decimals](bool on) {
-            if (on) {
-                m_statusLabel->setText(
-                    QStringLiteral("%1 (%2) | Ouv : %3 | Haut : %4 | Bas : %5 | Clot : %6")
-                        .arg(timeStr, cur)
-                        .arg(QString::number(q.open, 'f', decimals))
-                        .arg(QString::number(q.high, 'f', decimals))
-                        .arg(QString::number(q.low, 'f', decimals))
-                        .arg(QString::number(q.close, 'f', decimals)));
-            }
-        });
-        series->append(set);
-
-        const QString catLabel = (i % labelStep == 0 || i == candles.size() - 1)
-                                     ? timeStr
-                                     : QString(i + 1, QLatin1Char(' '));
-        categories.append(catLabel);
-
+    for (const StockQuote &q : candles) {
         minLow = qMin(minLow, q.low);
         maxHigh = qMax(maxHigh, q.high);
     }
-
-    auto *axisX = new QtCharts::QBarCategoryAxis(m_chart);
-    axisX->append(categories);
-    auto *axisY = new QtCharts::QValueAxis(m_chart);
-
     const double pad = (maxHigh == minLow) ? 2.0 : ((maxHigh - minLow) * 0.12);
-    axisY->setRange(minLow - pad, maxHigh + pad);
+    const double minX = -0.6;
+    const double maxX = static_cast<double>(candles.size()) - 0.4;
 
-    axisX->setLabelsColor(labelCol);
-    axisX->setGridLineVisible(false);
-    axisX->setLinePenColor(gridCol);
-    axisY->setLabelsColor(labelCol);
-    axisY->setGridLineColor(gridCol);
-    axisY->setLinePenColor(gridCol);
+    if (canPatch && m_activeCandleSeries != nullptr && m_activeBarAxis != nullptr
+        && m_activeAxisX != nullptr && m_activeAxisY != nullptr) {
+        const QList<QtCharts::QCandlestickSet *> existing = m_activeCandleSeries->sets();
+        if (existing.size() == candles.size()) {
+            for (int i = 0; i < candles.size(); ++i) {
+                const StockQuote &q = candles.at(i);
+                QtCharts::QCandlestickSet *s = existing.at(i);
+                s->setOpen(q.open);
+                s->setHigh(q.high);
+                s->setLow(q.low);
+                s->setClose(q.close);
+            }
+            m_activeAxisY->setRange(minLow - pad, maxHigh + pad);
+            populateDivisionAxis(m_activeAxisX, candles, minX, maxX, labelCol, gridCol);
+            return;
+        }
+    }
 
-    m_chart->addSeries(series);
-    m_chart->addAxis(axisX, Qt::AlignBottom);
-    m_chart->addAxis(axisY, Qt::AlignLeft);
-    series->attachAxis(axisX);
-    series->attachAxis(axisY);
+    m_chart->removeAllSeries();
+    for (QtCharts::QAbstractAxis *axis : m_chart->axes()) {
+        m_chart->removeAxis(axis);
+    }
+    m_activeLineSeries = nullptr;
+
+    m_activeCandleSeries = new QtCharts::QCandlestickSeries(m_chart);
+    m_activeCandleSeries->setIncreasingColor(upCol);
+    m_activeCandleSeries->setDecreasingColor(downCol);
+    m_activeCandleSeries->setBodyOutlineVisible(false);
+    m_activeCandleSeries->setCapsVisible(false);
+    m_activeCandleSeries->setBodyWidth(0.62);
+    m_activeCandleSeries->setPen(QPen(dark ? QColor(QStringLiteral("#94A3B8")) : QColor(QStringLiteral("#64748B")), 1.2));
+
+    QStringList barCats;
+    barCats.reserve(candles.size());
+    for (int i = 0; i < candles.size(); ++i) {
+        const StockQuote &q = candles.at(i);
+        auto *set = new QtCharts::QCandlestickSet(q.open, q.high, q.low, q.close, i, m_activeCandleSeries);
+        connect(set, &QtCharts::QCandlestickSet::hovered, this, [this, i](bool on) {
+            if (!on || i < 0 || i >= m_displayedQuotes.size()) {
+                return;
+            }
+            const StockQuote &cq = m_displayedQuotes.at(i);
+            const QString cur = m_context.stocks().displayCurrency();
+            const int decimals = (cur == QStringLiteral("XOF")) ? 0 : 2;
+            m_statusLabel->setText(
+                QStringLiteral("%1 (%2) | Ouv : %3 | Haut : %4 | Bas : %5 | Clot : %6")
+                    .arg(formatAxisLabel(cq), cur)
+                    .arg(QString::number(cq.open, 'f', decimals))
+                    .arg(QString::number(cq.high, 'f', decimals))
+                    .arg(QString::number(cq.low, 'f', decimals))
+                    .arg(QString::number(cq.close, 'f', decimals)));
+        });
+        m_activeCandleSeries->append(set);
+        barCats.append(QString::number(i));
+    }
+
+    m_activeBarAxis = new QtCharts::QBarCategoryAxis(m_chart);
+    m_activeBarAxis->append(barCats);
+    m_activeBarAxis->setVisible(false);
+
+    m_activeAxisX = new QtCharts::QCategoryAxis(m_chart);
+    populateDivisionAxis(m_activeAxisX, candles, minX, maxX, labelCol, gridCol);
+    m_activeAxisX->setGridLineVisible(false);
+    m_activeAxisY = new QtCharts::QValueAxis(m_chart);
+    m_activeAxisY->setRange(minLow - pad, maxHigh + pad);
+    m_activeAxisY->setLabelsColor(labelCol);
+    m_activeAxisY->setGridLineColor(gridCol);
+    m_activeAxisY->setLinePenColor(gridCol);
+    m_chart->addSeries(m_activeCandleSeries);
+    m_chart->addAxis(m_activeBarAxis, Qt::AlignBottom);
+    m_chart->addAxis(m_activeAxisX, Qt::AlignBottom);
+    m_chart->addAxis(m_activeAxisY, Qt::AlignLeft);
+    m_activeCandleSeries->attachAxis(m_activeBarAxis);
+    m_activeCandleSeries->attachAxis(m_activeAxisY);
 }
 
 QString StockView::formatAxisLabel(const StockQuote &q) const

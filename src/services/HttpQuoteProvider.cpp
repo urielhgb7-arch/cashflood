@@ -17,6 +17,7 @@
 #include <QRegularExpression>
 #include <QSslSocket>
 #include <QTime>
+#include <QTimer>
 #include <QUrl>
 
 namespace {
@@ -127,6 +128,12 @@ void HttpQuoteProvider::request(const QString &symbol,
         return;
     }
 
+    const QPair<QString, int> flightKey(cleanSymbol, static_cast<int>(timeframe));
+    if (m_inFlight.contains(flightKey)) {
+        return;
+    }
+    m_inFlight.insert(flightKey);
+
     const bool isBrvm = cleanSymbol.endsWith(QStringLiteral(".BRVM"));
     QUrl url;
     if (isBrvm) {
@@ -153,7 +160,9 @@ void HttpQuoteProvider::request(const QString &symbol,
     req.setAttribute(QNetworkRequest::FollowRedirectsAttribute, true);
 
     QNetworkReply *reply = m_network->get(req);
-    connect(reply, &QNetworkReply::finished, this, [this, reply, cleanSymbol, timeframe, isBrvm, from, to]() {
+    QTimer::singleShot(4500, reply, &QNetworkReply::abort);
+    connect(reply, &QNetworkReply::finished, this, [this, reply, cleanSymbol, timeframe, flightKey, isBrvm, from, to]() {
+        m_inFlight.remove(flightKey);
         reply->deleteLater();
 
         if (reply->error() != QNetworkReply::NoError) {
@@ -364,10 +373,12 @@ void HttpQuoteProvider::requestViaCurl(const QString &cleanSymbol,
                                        const QDate &to)
 {
     auto *proc = new QProcess(this);
+    const QPair<QString, int> flightKey(cleanSymbol, static_cast<int>(timeframe));
     connect(proc,
             qOverload<int, QProcess::ExitStatus>(&QProcess::finished),
             this,
-            [this, proc, cleanSymbol, timeframe, isBrvm, from, to](int exitCode, QProcess::ExitStatus exitStatus) {
+            [this, proc, cleanSymbol, timeframe, flightKey, isBrvm, from, to](int exitCode, QProcess::ExitStatus exitStatus) {
+                m_inFlight.remove(flightKey);
                 const QByteArray output = proc->readAllStandardOutput();
                 const QString errText = QString::fromUtf8(proc->readAllStandardError()).trimmed();
                 proc->deleteLater();
@@ -394,7 +405,8 @@ void HttpQuoteProvider::requestViaCurl(const QString &cleanSymbol,
                 emit quotesReady(cleanSymbol, timeframe, quotes);
             });
 
-    connect(proc, &QProcess::errorOccurred, this, [this, proc, cleanSymbol, timeframe](QProcess::ProcessError) {
+    connect(proc, &QProcess::errorOccurred, this, [this, proc, cleanSymbol, timeframe, flightKey](QProcess::ProcessError) {
+        m_inFlight.remove(flightKey);
         proc->deleteLater();
         emit failed(cleanSymbol, timeframe, QStringLiteral("Client HTTPS indisponible pour %1.").arg(cleanSymbol));
     });
@@ -404,7 +416,9 @@ void HttpQuoteProvider::requestViaCurl(const QString &cleanSymbol,
                             QStringLiteral("-L"),
                             QStringLiteral("-A"),
                             QStringLiteral("Mozilla/5.0 (Cashflood Qt Client)"),
+                            QStringLiteral("--connect-timeout"),
+                            QStringLiteral("3"),
                             QStringLiteral("--max-time"),
-                            QStringLiteral("10"),
+                            QStringLiteral("4"),
                             url.toString()});
 }

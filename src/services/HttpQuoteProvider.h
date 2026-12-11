@@ -10,6 +10,8 @@
 #include "services/IQuoteProvider.h"
 
 #include <QByteArray>
+#include <QPair>
+#include <QSet>
 
 class QNetworkAccessManager;
 
@@ -54,6 +56,7 @@ private:
                         const QDate &to);
 
     QNetworkAccessManager *m_network = nullptr;
+    QSet<QPair<QString, int>> m_inFlight;
 };
 
 #endif // CASHFLOOD_SERVICES_HTTPQUOTEPROVIDER_H

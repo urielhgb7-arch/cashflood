@@ -42,7 +42,7 @@ TickerLayoutMetrics computeItemMetrics(const BrokerTickerItem &it,
     TickerLayoutMetrics m;
     m.symW = symFm.horizontalAdvance(it.symbol);
     m.priceW = priceFm.horizontalAdvance(it.priceText);
-    m.chgW = it.hasData ? (chgFm.horizontalAdvance(it.changeText) + 14) : 0;
+    m.chgW = it.hasData ? (chgFm.horizontalAdvance(it.changeText) + 24) : 0;
     m.chipW = m.symW + m.priceW + m.chgW + kItemPadding + 14;
     m.totalStep = m.chipW + 10;
     return m;
@@ -85,9 +85,21 @@ void drawTickerChip(QPainter &p,
         p.setPen(Qt::NoPen);
         p.drawRoundedRect(pillRect, 5.0, 5.0);
 
+        const QColor chgCol = it.isUp ? QColor(QStringLiteral("#34D399")) : QColor(QStringLiteral("#FCA5A5"));
+        p.setBrush(chgCol);
+        const qreal tx = pillRect.left() + 8.0;
+        const qreal ty = pillRect.center().y();
+        QPolygonF tri;
+        if (it.isUp) {
+            tri << QPointF(tx, ty - 3.0) << QPointF(tx - 3.5, ty + 2.5) << QPointF(tx + 3.5, ty + 2.5);
+        } else {
+            tri << QPointF(tx, ty + 3.0) << QPointF(tx - 3.5, ty - 2.5) << QPointF(tx + 3.5, ty - 2.5);
+        }
+        p.drawPolygon(tri);
+
         p.setFont(chgFont);
-        p.setPen(it.isUp ? QColor(QStringLiteral("#34D399")) : QColor(QStringLiteral("#FCA5A5")));
-        p.drawText(pillRect, Qt::AlignCenter, it.changeText);
+        p.setPen(chgCol);
+        p.drawText(pillRect.adjusted(13.0, 0.0, -4.0, 0.0), Qt::AlignCenter, it.changeText);
     }
 
     p.setPen(QPen(QColor(QStringLiteral("#2B3023")), 1.0));
