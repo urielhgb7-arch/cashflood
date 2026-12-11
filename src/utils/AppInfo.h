@@ -7,6 +7,7 @@
 #ifndef CASHFLOOD_UTILS_APPINFO_H
 #define CASHFLOOD_UTILS_APPINFO_H
 
+#include <QIcon>
 #include <QString>
 #include <QtGlobal>
 
@@ -22,6 +23,12 @@ public:
      *        Ne échoue jamais ; indispensable quand le cœur est lié sous forme de bibliothèque statique.
      */
     static void ensureResourcesLoaded();
+
+    /**
+     * @brief Construit l'icône applicative multi-tailles (16 à 256 px) depuis :/icons/app_icon.png.
+     * @return QIcon prêt pour fenêtres, barre des tâches, zone de notification et alertes Windows.
+     */
+    static QIcon appIcon();
 
     /**
      * @brief Renvoie l'identifiant technique de l'application pour les dossiers système (QStandardPaths).

@@ -9,6 +9,7 @@
 #include "services/AppContext.h"
 #include "services/SettingsService.h"
 #include "services/StockService.h"
+#include "utils/AppInfo.h"
 
 #include <QtCharts/QBarCategoryAxis>
 #include <QtCharts/QBarSeries>
@@ -45,6 +46,7 @@ SimulatorWindow::SimulatorWindow(AppContext &context, QWidget *parent)
     , m_context(context)
 {
     setWindowTitle(QStringLiteral("Simulateur Trading, Investissement & Paiement"));
+    setWindowIcon(AppInfo::appIcon());
     setWindowFlags((windowFlags() | Qt::WindowMinMaxButtonsHint) & ~Qt::WindowContextHelpButtonHint);
     resize(1080, 700);
     setMinimumSize(900, 580);

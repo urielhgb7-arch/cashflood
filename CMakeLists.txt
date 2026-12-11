@@ -55,6 +55,8 @@ file(GLOB_RECURSE VIEW_FILES CONFIGURE_DEPENDS
 set(APP_ICON_RESOURCE "")
 if(WIN32)
     set(APP_ICON_RESOURCE ${CMAKE_SOURCE_DIR}/resources/cashflood.rc)
+    set_source_files_properties(${APP_ICON_RESOURCE} PROPERTIES
+        OBJECT_DEPENDS ${CMAKE_SOURCE_DIR}/resources/icons/app_icon.ico)
 endif()
 
 add_executable(Cashflood ${CMAKE_SOURCE_DIR}/src/main.cpp ${VIEW_FILES} ${APP_ICON_RESOURCE})

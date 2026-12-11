@@ -29,7 +29,7 @@ int main(int argc, char *argv[])
     QCoreApplication::setApplicationName(AppInfo::appName());
     QCoreApplication::setApplicationVersion(AppInfo::version());
     QCoreApplication::setOrganizationName(AppInfo::organizationName());
-    app.setWindowIcon(QIcon(QStringLiteral(":/icons/app_icon.png")));
+    app.setWindowIcon(AppInfo::appIcon());
 
     AppContext context;
     if (!context.initialize()) {

@@ -199,7 +199,7 @@ MainWindow::MainWindow(AppContext &context, QWidget *parent)
     , m_themeManager(new ThemeManager(context.settings(), this))
 {
     setWindowTitle(AppInfo::displayName());
-    setWindowIcon(QIcon(QStringLiteral(":/icons/app_icon.png")));
+    setWindowIcon(AppInfo::appIcon());
     resize(1380, 860);
     setMinimumSize(1100, 680);
 
@@ -679,7 +679,7 @@ void MainWindow::setupSystemTray()
         return;
     }
 
-    m_trayIcon = new QSystemTrayIcon(QIcon(QStringLiteral(":/icons/app_icon.png")), this);
+    m_trayIcon = new QSystemTrayIcon(AppInfo::appIcon(), this);
     m_trayIcon->setToolTip(AppInfo::displayName());
 
     auto *trayMenu = new QMenu(this);
@@ -717,7 +717,7 @@ void MainWindow::notifyDesktop(const QString &title, const QString &message, boo
     if (m_trayIcon != nullptr && QSystemTrayIcon::supportsMessages()) {
         m_trayIcon->showMessage(title,
                                 message,
-                                QIcon(QStringLiteral(":/icons/app_icon.png")),
+                                AppInfo::appIcon(),
                                 5500);
     }
 }

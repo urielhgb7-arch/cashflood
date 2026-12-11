@@ -6,6 +6,7 @@
 
 #include "views/VideoPipOverlay.h"
 
+#include "utils/AppInfo.h"
 #include "views/UiIcons.h"
 
 #include <QEvent>
@@ -67,6 +68,7 @@ VideoPipOverlay::VideoPipOverlay(QWidget *hostWindow)
     , m_hostWindow(hostWindow)
 {
     setObjectName(QStringLiteral("videoPip"));
+    setWindowIcon(AppInfo::appIcon());
     setFrameShape(QFrame::NoFrame);
     setFixedSize(372, 260);
     setVisible(false);

@@ -6,6 +6,8 @@
 
 #include "utils/AppInfo.h"
 
+#include <QPixmap>
+
 /**
  * @brief Enregistre la table des ressources Qt compilées depuis resources/resources.qrc.
  *        La macro Q_INIT_RESOURCE doit obligatoirement être appelée hors de tout namespace C++.
@@ -23,6 +25,24 @@ void AppInfo::ensureResourcesLoaded()
 {
     // Délègue à la fonction globale afin de respecter la contrainte de portée de Q_INIT_RESOURCE
     initCashfloodResources();
+}
+
+/**
+ * @brief Retourne l'icône multi-résolutions de Ca$hfl00d (Double Cascade) pour toutes les surfaces OS.
+ */
+QIcon AppInfo::appIcon()
+{
+    ensureResourcesLoaded();
+    QIcon ico;
+    const QPixmap base(QStringLiteral(":/icons/app_icon.png"));
+    if (base.isNull()) {
+        return ico;
+    }
+    static const int kSizes[] = {16, 20, 24, 32, 48, 64, 128, 256};
+    for (int sz : kSizes) {
+        ico.addPixmap(base.scaled(sz, sz, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+    }
+    return ico;
 }
 
 /**
